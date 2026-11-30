@@ -3,6 +3,9 @@ export interface VenteProspect {
   nom: string;
   prenom: string | null;
   email: string | null;
+  telephone?: string | null;
+  /** Compte d'espace client du client ; absent ou `null` tant que son accès n'est pas ouvert. */
+  clientUser?: { id: string; createdAt: string; lastLoginAt: string | null } | null;
 }
 
 export interface VenteTerrain {
@@ -171,7 +174,11 @@ export interface VenteOptions {
   statuts: string[];
   transitions: Record<string, string[]>;
   modesPaiement: string[];
-  reglesCommissions: { id: string; typeRegle: 'pourcentage' | 'montant_fixe'; description: string }[];
+  reglesCommissions: {
+    id: string;
+    typeRegle: 'pourcentage' | 'montant_fixe';
+    description: string;
+  }[];
   /** Types de documents acceptés sur un dossier (paramètre ventes.documentTypes). */
   documentTypes: string[];
   /** Sous-ensemble que l'API sait produire en PDF à partir du dossier. */
@@ -179,4 +186,3 @@ export interface VenteOptions {
   /** Durée de blocage par défaut d'une réservation (paramètre reservations.dureeBlocageJours). */
   dureeReservationJours: number;
 }
-

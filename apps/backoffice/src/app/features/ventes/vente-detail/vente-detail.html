@@ -18,7 +18,14 @@
         <p class="eyebrow">Dossier de vente · {{ reference() }}</p>
         <h1>
           @if (canSeeProspect) {
-            <button type="button" class="link-button" (click)="openProspect()" matTooltip="Ouvrir la fiche du client">{{ client() }}</button>
+            <button
+              type="button"
+              class="link-button"
+              (click)="openProspect()"
+              matTooltip="Ouvrir la fiche du client"
+            >
+              {{ client() }}
+            </button>
           } @else {
             {{ client() }}
           }
@@ -28,7 +35,9 @@
             <svg lucideLandPlot aria-hidden="true"></svg>
             @if (d.terrain) {
               @if (canSeeTerrain) {
-                <button type="button" class="link-button" (click)="openTerrain()">{{ d.terrain.referenceInterne }} — {{ d.terrain.nom }}</button>
+                <button type="button" class="link-button" (click)="openTerrain()">
+                  {{ d.terrain.referenceInterne }} — {{ d.terrain.nom }}
+                </button>
               } @else {
                 {{ d.terrain.referenceInterne }} — {{ d.terrain.nom }}
               }
@@ -37,19 +46,34 @@
             }
           </span>
           @if (d.commercialResponsable) {
-            <span><svg lucideUser aria-hidden="true"></svg>Suivi par {{ d.commercialResponsable.firstName }} {{ d.commercialResponsable.lastName }}</span>
+            <span
+              ><svg lucideUser aria-hidden="true"></svg>Suivi par
+              {{ d.commercialResponsable.firstName }} {{ d.commercialResponsable.lastName }}</span
+            >
           }
           <span>Ouvert le {{ d.createdAt | date: 'dd/MM/yyyy' }}</span>
         </p>
         <div class="status-line">
-          <span [class]="statusPill(d.statut)" [matTooltip]="statusHelp(d.statut)">{{ statusLabel(d.statut) }}</span>
+          <span [class]="statusPill(d.statut)" [matTooltip]="statusHelp(d.statut)">{{
+            statusLabel(d.statut)
+          }}</span>
           @if (reservation(); as r) {
-            <span class="status-pill" [class.status-pill--warning]="(reservationDays() ?? 99) > 7" [class.status-pill--danger]="(reservationDays() ?? 99) <= 7" [matTooltip]="'Terrain bloqué jusqu’au ' + (r.dateExpiration | date: 'dd/MM/yyyy')">
+            <span
+              class="status-pill"
+              [class.status-pill--warning]="(reservationDays() ?? 99) > 7"
+              [class.status-pill--danger]="(reservationDays() ?? 99) <= 7"
+              [matTooltip]="'Terrain bloqué jusqu’au ' + (r.dateExpiration | date: 'dd/MM/yyyy')"
+            >
               Réservé · expire dans {{ reservationDays() }} j
             </span>
           }
           @if (pendingPayments().length) {
-            <span class="status-pill status-pill--warning">{{ pendingPayments().length }} paiement{{ pendingPayments().length > 1 ? 's' : '' }} à valider</span>
+            <span class="status-pill status-pill--warning"
+              >{{ pendingPayments().length }} paiement{{
+                pendingPayments().length > 1 ? 's' : ''
+              }}
+              à valider</span
+            >
           }
         </div>
       </div>
@@ -64,11 +88,18 @@
         }
         @if (canModify) {
           @if (!closed()) {
-            <button mat-stroked-button type="button" (click)="editDossier()" matTooltip="Terrain, prix, commercial, notes">
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="editDossier()"
+              matTooltip="Terrain, prix, commercial, notes"
+            >
               <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>Compléter
             </button>
           }
-          <button mat-flat-button color="primary" type="button" (click)="changeStatus()">Changer le statut</button>
+          <button mat-flat-button color="primary" type="button" (click)="changeStatus()">
+            Changer le statut
+          </button>
           <app-menu-actions [groupes]="actionsPlus()" />
         }
       </div>
@@ -79,7 +110,10 @@
         <strong>À faire sur ce dossier :</strong>
         <ul>
           @for (item of todo(); track item.label) {
-            <li><span>{{ item.label }}</span><small>{{ item.hint }}</small></li>
+            <li>
+              <span>{{ item.label }}</span
+              ><small>{{ item.hint }}</small>
+            </li>
           }
         </ul>
       </aside>
@@ -92,18 +126,32 @@
         aria-label="Protocole et signature"
       >
         <div class="alert-banner__head">
-          <strong>{{ signatureManquante() ? 'PAIEMENT REÇU – SIGNATURE MANQUANTE' : 'Protocole et signature' }}</strong>
-          <a class="alert-banner__lien" [routerLink]="['/protocoles']" [queryParams]="{ q: d.referenceInterne }">Suivre dans Protocoles</a>
+          <strong>{{
+            signatureManquante() ? 'PAIEMENT REÇU – SIGNATURE MANQUANTE' : 'Protocole et signature'
+          }}</strong>
+          <a
+            class="alert-banner__lien"
+            [routerLink]="['/protocoles']"
+            [queryParams]="{ q: d.referenceInterne }"
+            >Suivre dans Protocoles</a
+          >
         </div>
         @if (signatureManquante()) {
-          <p class="alert-banner__texte">Un paiement est enregistré, mais aucun protocole de ce dossier n'est signé. Un paiement ne remplace pas la signature.</p>
+          <p class="alert-banner__texte">
+            Un paiement est enregistré, mais aucun protocole de ce dossier n'est signé. Un paiement
+            ne remplace pas la signature.
+          </p>
         }
         @if (protocoles()?.length) {
           <ul class="alert-banner__list">
             @for (protocole of protocoles(); track protocole.id) {
               <li>
                 <span>{{ protocole.titre || 'Protocole' }}</span>
-                <span class="status-pill" [class]="'status-pill ' + tonProtocole(protocole.statut)">{{ protocole.libelleStatut }}</span>
+                <span
+                  class="status-pill"
+                  [class]="'status-pill ' + tonProtocole(protocole.statut)"
+                  >{{ protocole.libelleStatut }}</span
+                >
               </li>
             }
           </ul>
@@ -111,6 +159,52 @@
           <p class="alert-banner__texte">Aucun protocole n'est encore déposé pour ce dossier.</p>
         }
       </aside>
+    }
+
+    <!-- Espace client : l'acheteur peut-il déjà suivre son dossier en ligne ? -->
+    @if (espaceClient(); as espace) {
+      @if (espace.compte || canCreateClient) {
+        <aside
+          class="espace-client"
+          [class.espace-client--ouvert]="!!espace.compte"
+          aria-label="Espace client"
+        >
+          <svg class="espace-client__icone" lucideKeyRound aria-hidden="true"></svg>
+          <div class="espace-client__texte">
+            @if (espace.compte; as compte) {
+              <strong>Espace client ouvert</strong>
+              <span>
+                Depuis le {{ compte.createdAt | date: 'dd/MM/yyyy' }} ·
+                {{
+                  compte.lastLoginAt
+                    ? 'dernière connexion le ' + (compte.lastLoginAt | date: 'dd/MM/yyyy à HH:mm')
+                    : 'jamais connecté'
+                }}. Le client suit son dossier, ses paiements et ses documents.
+              </span>
+            } @else {
+              <strong>Espace client</strong>
+              <span>
+                @if (espace.aUnContact) {
+                  {{ client() }} ne peut pas encore suivre ce dossier en ligne. L’invitation part
+                  par e-mail, ou par WhatsApp / SMS s’il n’a que son numéro.
+                } @else {
+                  Ni e-mail ni téléphone sur la fiche du client : ajoutez-en un pour pouvoir lui
+                  ouvrir son espace.
+                }
+              </span>
+            }
+          </div>
+          @if (espace.peutOuvrir) {
+            <button mat-flat-button color="primary" type="button" (click)="ouvrirEspaceClient()">
+              Ouvrir l’espace client
+            </button>
+          } @else if (espace.manqueContact && canSeeProspect) {
+            <a mat-stroked-button [routerLink]="['/crm/prospects', d.prospect.id]"
+              >Compléter sa fiche</a
+            >
+          }
+        </aside>
+      }
     }
 
     <!-- Où en est le paiement -->
@@ -129,7 +223,12 @@
           <strong>{{ d.montantPaye | mtmMoney }}</strong>
         </div>
         @if (percent() !== null) {
-          <span class="chiffre__anneau" [style.--taux]="percent()" role="img" [attr.aria-label]="percent() + ' % du prix encaissé'">
+          <span
+            class="chiffre__anneau"
+            [style.--taux]="percent()"
+            role="img"
+            [attr.aria-label]="percent() + ' % du prix encaissé'"
+          >
             <span>{{ percent() }} %</span>
           </span>
         }
@@ -161,12 +260,14 @@
     @switch (onglet()) {
       @case ('paiements') {
         <section class="content-grid">
-    <!-- Paiements -->
+          <!-- Paiements -->
           <section class="page-card detail-section detail-section--wide">
             <div class="detail-section__head">
               <div>
                 <h2>Paiements</h2>
-                <p class="detail-section__hint">Chaque paiement reçu est enregistré puis validé par une personne habilitée.</p>
+                <p class="detail-section__hint">
+                  Chaque paiement reçu est enregistré puis validé par une personne habilitée.
+                </p>
               </div>
               @if (canModify && !closed()) {
                 <button mat-stroked-button type="button" (click)="addPayment()">
@@ -193,17 +294,40 @@
                         <td>{{ payment.datePaiement | date: 'dd/MM/yyyy' }}</td>
                         <td>{{ mode(payment) }}</td>
                         <td>{{ payment.reference || '—' }}</td>
-                        <td class="is-right"><strong>{{ payment.montant | mtmMoney }}</strong></td>
-                        <td><span [class]="paymentPill(payment)">{{ paymentLabel(payment) }}</span></td>
+                        <td class="is-right">
+                          <strong>{{ payment.montant | mtmMoney }}</strong>
+                        </td>
+                        <td>
+                          <span [class]="paymentPill(payment)">{{ paymentLabel(payment) }}</span>
+                        </td>
                         <td class="is-right">
                           @if (payment.statut === 'en_attente' && canValidate) {
-                            <button mat-stroked-button type="button" (click)="validatePayment(payment)" [matTooltip]="validateHint()">
+                            <button
+                              mat-stroked-button
+                              type="button"
+                              (click)="validatePayment(payment)"
+                              [matTooltip]="validateHint()"
+                            >
                               <svg class="btn-icon" lucideCheck aria-hidden="true"></svg>Valider
                             </button>
-                            <button mat-button type="button" (click)="refusePayment(payment)" matTooltip="Refuser ce paiement (le motif est conservé)">Refuser</button>
+                            <button
+                              mat-button
+                              type="button"
+                              (click)="refusePayment(payment)"
+                              matTooltip="Refuser ce paiement (le motif est conservé)"
+                            >
+                              Refuser
+                            </button>
                           }
                           @if (payment.statut === 'valide' && canAdminister) {
-                            <button mat-button type="button" (click)="reversePayment(payment)" matTooltip="Annuler ce paiement validé (erreur de saisie, rejet bancaire, remboursement) : les montants du dossier sont recalculés">Annuler le paiement</button>
+                            <button
+                              mat-button
+                              type="button"
+                              (click)="reversePayment(payment)"
+                              matTooltip="Annuler ce paiement validé (erreur de saisie, rejet bancaire, remboursement) : les montants du dossier sont recalculés"
+                            >
+                              Annuler le paiement
+                            </button>
                           }
                         </td>
                       </tr>
@@ -215,7 +339,9 @@
               <div class="detail-note">
                 Aucun paiement enregistré.
                 @if (canModify && !closed()) {
-                  <button mat-button type="button" (click)="addPayment()">Enregistrer le premier paiement</button>
+                  <button mat-button type="button" (click)="addPayment()">
+                    Enregistrer le premier paiement
+                  </button>
                 }
               </div>
             }
@@ -240,7 +366,11 @@
                         <td>{{ echeance.dateEcheance | date: 'dd/MM/yyyy' }}</td>
                         <td class="is-right">{{ echeance.montantPrevu | mtmMoney }}</td>
                         <td class="is-right">{{ echeance.montantPaye | mtmMoney }}</td>
-                        <td><span [class]="echeancePill(echeance)">{{ echeanceLabel(echeance) }}</span></td>
+                        <td>
+                          <span [class]="echeancePill(echeance)">{{
+                            echeanceLabel(echeance)
+                          }}</span>
+                        </td>
                       </tr>
                     }
                   </tbody>
@@ -252,12 +382,14 @@
       }
       @case ('reservation') {
         <section class="content-grid">
-    <!-- Réservation -->
+          <!-- Réservation -->
           <section class="page-card detail-section">
             <div class="detail-section__head">
               <div>
                 <h2>Réservation</h2>
-                <p class="detail-section__hint">Bloque le bien pour ce client pendant une durée convenue.</p>
+                <p class="detail-section__hint">
+                  Bloque le bien pour ce client pendant une durée convenue.
+                </p>
               </div>
               @if (canReserve()) {
                 <button mat-stroked-button type="button" (click)="reserve()">Réserver</button>
@@ -272,7 +404,8 @@
                       <strong>{{ r.montantAcompte | mtmMoney }} d’acompte</strong>
                     </div>
                     <small>
-                      {{ r.reference || 'Sans référence' }} · {{ r.dureeBlocageJours }} jours · expire le {{ r.dateExpiration | date: 'dd/MM/yyyy' }}
+                      {{ r.reference || 'Sans référence' }} · {{ r.dureeBlocageJours }} jours ·
+                      expire le {{ r.dateExpiration | date: 'dd/MM/yyyy' }}
                     </small>
                   </li>
                 }
@@ -281,69 +414,124 @@
               <div class="detail-note">
                 Définissez d’abord le terrain vendu.
                 @if (canModify && !closed()) {
-                  <button mat-button type="button" (click)="editDossier()">Compléter le dossier</button>
-                }
-              </div>
-            } @else {
-              <p class="detail-section__text">Aucune réservation. Réservez dès que le client verse un acompte : le bien est alors retiré du site public.</p>
-            }
-          </section>
-    <!-- Commissions -->
-          <section class="page-card detail-section">
-              <div class="detail-section__head">
-                <div>
-                  <h2>Commissions</h2>
-                  <p class="detail-section__hint">Estimée par le responsable → validée par le manager (jamais son auteur) → payée par la comptabilité une fois le dossier soldé.</p>
-                </div>
-                @if (canAdminister) {
-                  <button mat-stroked-button type="button" (click)="addCommission()">
-                    <svg class="btn-icon" lucidePercent aria-hidden="true"></svg>Créer
+                  <button mat-button type="button" (click)="editDossier()">
+                    Compléter le dossier
                   </button>
                 }
               </div>
-              @if (commissions().length) {
-                <ul class="stack-list">
-                  @for (commission of commissions(); track commission.id) {
-                    <li>
-                      <div class="stack-list__line">
-                        <span [class]="commissionPill(commission)" [matTooltip]="commissionHelp(commission)">{{ commissionLabel(commission) }}</span>
-                        <strong>{{ (commission.montantPaye ?? commission.montantValide ?? commission.montantEstime) | mtmMoney }}</strong>
-                        <span class="stack-list__who">{{ commission.commercial ? commission.commercial.firstName + ' ' + commission.commercial.lastName : 'Commercial' }}</span>
-                      </div>
-                      <small>
-                        {{ commission.typeRegle | mtmLabel }}
-                        @if (commission.taux !== null) { · {{ commission.taux }} % }
-                        @if (commission.montantFixe !== null) { · {{ commission.montantFixe | mtmMoney }} }
-                        · estimée {{ commission.montantEstime | mtmMoney }}
-                      </small>
-                      @if (canValidateCommission(commission)) {
-                        <button mat-stroked-button type="button" (click)="validateCommission(commission)">Valider</button>
-                      } @else if (commission.statut === 'estimee') {
-                        <small class="stack-list__who">{{ canApproveCommissions ? 'À valider par un autre manager (vous l’avez créée)' : 'En attente de validation par le manager' }}</small>
-                      } @else if (commission.statut === 'validee' && canPay) {
-                        <button mat-stroked-button type="button" (click)="payCommission(commission)" [disabled]="d.statut !== 'solde'" [matTooltip]="d.statut !== 'solde' ? 'Payable une fois le dossier soldé' : ''">Marquer payée</button>
-                      }
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p class="detail-section__text">Aucune commission. Un responsable peut en créer une à partir des règles paramétrées.</p>
+            } @else {
+              <p class="detail-section__text">
+                Aucune réservation. Réservez dès que le client verse un acompte : le bien est alors
+                retiré du site public.
+              </p>
+            }
+          </section>
+          <!-- Commissions -->
+          <section class="page-card detail-section">
+            <div class="detail-section__head">
+              <div>
+                <h2>Commissions</h2>
+                <p class="detail-section__hint">
+                  Estimée par le responsable → validée par le manager (jamais son auteur) → payée
+                  par la comptabilité une fois le dossier soldé.
+                </p>
+              </div>
+              @if (canAdminister) {
+                <button mat-stroked-button type="button" (click)="addCommission()">
+                  <svg class="btn-icon" lucidePercent aria-hidden="true"></svg>Créer
+                </button>
               }
-            </section>
+            </div>
+            @if (commissions().length) {
+              <ul class="stack-list">
+                @for (commission of commissions(); track commission.id) {
+                  <li>
+                    <div class="stack-list__line">
+                      <span
+                        [class]="commissionPill(commission)"
+                        [matTooltip]="commissionHelp(commission)"
+                        >{{ commissionLabel(commission) }}</span
+                      >
+                      <strong>{{
+                        commission.montantPaye ??
+                          commission.montantValide ??
+                          commission.montantEstime | mtmMoney
+                      }}</strong>
+                      <span class="stack-list__who">{{
+                        commission.commercial
+                          ? commission.commercial.firstName + ' ' + commission.commercial.lastName
+                          : 'Commercial'
+                      }}</span>
+                    </div>
+                    <small>
+                      {{ commission.typeRegle | mtmLabel }}
+                      @if (commission.taux !== null) {
+                        · {{ commission.taux }} %
+                      }
+                      @if (commission.montantFixe !== null) {
+                        · {{ commission.montantFixe | mtmMoney }}
+                      }
+                      · estimée {{ commission.montantEstime | mtmMoney }}
+                    </small>
+                    @if (canValidateCommission(commission)) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="validateCommission(commission)"
+                      >
+                        Valider
+                      </button>
+                    } @else if (commission.statut === 'estimee') {
+                      <small class="stack-list__who">{{
+                        canApproveCommissions
+                          ? 'À valider par un autre manager (vous l’avez créée)'
+                          : 'En attente de validation par le manager'
+                      }}</small>
+                    } @else if (commission.statut === 'validee' && canPay) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="payCommission(commission)"
+                        [disabled]="d.statut !== 'solde'"
+                        [matTooltip]="
+                          d.statut !== 'solde' ? 'Payable une fois le dossier soldé' : ''
+                        "
+                      >
+                        Marquer payée
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="detail-section__text">
+                Aucune commission. Un responsable peut en créer une à partir des règles paramétrées.
+              </p>
+            }
+          </section>
         </section>
       }
       @case ('documents') {
         <section class="content-grid">
-    <!-- Documents -->
+          <!-- Documents -->
           <section class="page-card detail-section detail-section--wide">
             <div class="detail-section__head">
               <div>
                 <h2>Documents</h2>
-                <p class="detail-section__hint">Générés par MTM (bon de réservation, reçu, facture, contrat, état de paiement) ou déposés (contrat signé, justificatifs).</p>
+                <p class="detail-section__hint">
+                  Générés par MTM (bon de réservation, reçu, facture, contrat, état de paiement) ou
+                  déposés (contrat signé, justificatifs).
+                </p>
               </div>
               @if (canModify) {
                 <span class="detail-section__buttons">
-                  <button mat-stroked-button type="button" (click)="openDocumentDialog('generate')" [disabled]="!d.terrain" matTooltip="PDF produit à partir des informations du dossier">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="openDocumentDialog('generate')"
+                    [disabled]="!d.terrain"
+                    matTooltip="PDF produit à partir des informations du dossier"
+                  >
                     <svg class="btn-icon" lucideSparkles aria-hidden="true"></svg>Générer
                   </button>
                   <button mat-stroked-button type="button" (click)="openDocumentDialog('upload')">
@@ -357,14 +545,29 @@
                 @for (document of d.documents; track document.id) {
                   <li>
                     <svg lucideFileText aria-hidden="true"></svg>
-                    <a [href]="document.secureUrl" target="_blank" rel="noopener">{{ document.title || (document.type | mtmLabel) }}</a>
+                    <a [href]="document.secureUrl" target="_blank" rel="noopener">{{
+                      document.title || (document.type | mtmLabel)
+                    }}</a>
                     <span class="status-pill">{{ document.type | mtmLabel }}</span>
                     @if (document.isPublic) {
-                      <span class="status-pill status-pill--info" matTooltip="Visible par le client dans son espace">Client</span>
+                      <span
+                        class="status-pill status-pill--info"
+                        matTooltip="Visible par le client dans son espace"
+                        >Client</span
+                      >
                     }
-                    <small>v{{ document.version }} · {{ document.createdAt | date: 'dd/MM/yyyy' }}</small>
+                    <small
+                      >v{{ document.version }} ·
+                      {{ document.createdAt | date: 'dd/MM/yyyy' }}</small
+                    >
                     @if (canModify) {
-                      <button mat-icon-button type="button" (click)="removeDocument(document.id)" aria-label="Supprimer" matTooltip="Supprimer">
+                      <button
+                        mat-icon-button
+                        type="button"
+                        (click)="removeDocument(document.id)"
+                        aria-label="Supprimer"
+                        matTooltip="Supprimer"
+                      >
                         <svg class="btn-icon" lucideTrash2 aria-hidden="true"></svg>
                       </button>
                     }
@@ -372,27 +575,63 @@
                 }
               </ul>
             } @else {
-              <p class="detail-section__text">Aucun document. Générez le bon de réservation dès la réservation, puis le reçu à chaque paiement.</p>
+              <p class="detail-section__text">
+                Aucun document. Générez le bon de réservation dès la réservation, puis le reçu à
+                chaque paiement.
+              </p>
             }
           </section>
         </section>
       }
       @case ('suivi') {
         <section class="content-grid">
-    <!-- Informations -->
+          <!-- Informations -->
           <section class="page-card detail-section detail-section--wide">
             <h2>Informations</h2>
             <dl class="info-list">
-              <div><dt>Client</dt><dd>{{ client() }}<small>{{ d.prospect.email || '' }}</small></dd></div>
-              <div><dt>Bien</dt><dd>{{ d.terrain ? d.terrain.referenceInterne + ' — ' + d.terrain.nom : 'Non défini' }}<small>{{ d.terrain?.statutCommercial || '' }}</small></dd></div>
-              <div><dt>Mandat</dt><dd>{{ d.mandat?.referenceInterne || '—' }}</dd></div>
-              <div><dt>Commercial</dt><dd>{{ d.commercialResponsable ? d.commercialResponsable.firstName + ' ' + d.commercialResponsable.lastName : '—' }}</dd></div>
-              <div><dt>Ouvert le</dt><dd>{{ d.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</dd></div>
-              <div><dt>Dernière modification</dt><dd>{{ d.updatedAt | date: 'dd/MM/yyyy à HH:mm' }}</dd></div>
+              <div>
+                <dt>Client</dt>
+                <dd>
+                  {{ client() }}<small>{{ d.prospect.email || '' }}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Bien</dt>
+                <dd>
+                  {{ d.terrain ? d.terrain.referenceInterne + ' — ' + d.terrain.nom : 'Non défini'
+                  }}<small>{{ d.terrain?.statutCommercial || '' }}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Mandat</dt>
+                <dd>{{ d.mandat?.referenceInterne || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Commercial</dt>
+                <dd>
+                  {{
+                    d.commercialResponsable
+                      ? d.commercialResponsable.firstName + ' ' + d.commercialResponsable.lastName
+                      : '—'
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>Ouvert le</dt>
+                <dd>{{ d.createdAt | date: 'dd/MM/yyyy à HH:mm' }}</dd>
+              </div>
+              <div>
+                <dt>Dernière modification</dt>
+                <dd>{{ d.updatedAt | date: 'dd/MM/yyyy à HH:mm' }}</dd>
+              </div>
             </dl>
           </section>
         </section>
-        <app-taches-dossier type="vente" [dossierId]="d.id" [libelleDossier]="d.referenceInterne ?? 'Dossier de vente'" />
+        <app-taches-dossier
+          type="vente"
+          [dossierId]="d.id"
+          [libelleDossier]="d.referenceInterne ?? 'Dossier de vente'"
+        />
         <app-fil-discussion type="vente" [dossierId]="d.id" />
       }
     }
