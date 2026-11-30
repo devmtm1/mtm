@@ -165,7 +165,7 @@ export class TerrainsPublicService {
           {
             OR: [
               { programmeId: null },
-              { programme: { publie: true, archiveLe: null } },
+              { programme: { publie: true, type: 'lotissement', archiveLe: null } },
             ],
           },
         ],

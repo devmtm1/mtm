@@ -28,6 +28,7 @@ import type {
   CreateProgrammeDto,
   GenererLotsDto,
   StatutLotsDto,
+  TypeProgramme,
   UpdateCategorieLotDto,
   UpdateProgrammeDto,
 } from './dto/programme.dto';
@@ -71,10 +72,10 @@ export class ProgrammesService {
     private readonly access: TerrainsAccessService,
   ) {}
 
-  async findAll(archives = false, user?: Utilisateur) {
+  async findAll(archives = false, user?: Utilisateur, type?: TypeProgramme) {
     const acces = aAccesFinancier(user);
     const programmes = await this.prisma.programmeLotissement.findMany({
-      where: { archiveLe: archives ? { not: null } : null },
+      where: { archiveLe: archives ? { not: null } : null, ...(type ? { type } : {}) },
       orderBy: { createdAt: 'desc' },
       include: {
         proprietaire: proprietaireResume,
@@ -215,7 +216,8 @@ export class ProgrammesService {
       );
       try {
         return await this.prisma.programmeLotissement.create({
-          data: { ...dto, reference },
+          // Un programme est interne : il n'est jamais annoncé sur le site public.
+          data: { ...dto, reference, ...(dto.type === 'programme' ? { publie: false } : {}) },
         });
       } catch (erreur) {
         if (estConflitDeReference(erreur, 'reference') && tentative < 5)
@@ -234,6 +236,18 @@ export class ProgrammesService {
     await this.verifierReferentiels(donnees);
     if (donnees.proprietaireId)
       await this.verifierProprietaire(donnees.proprietaireId);
+
+    // Un programme (groupe d'inscrits) ne se publie pas. Le passer en programme retire l'annonce ;
+    // le repasser en lotissement ne publie rien tant qu'on ne l'annonce pas explicitement.
+    const typeFinal = donnees.type ?? actuel.type;
+    if (typeFinal === 'programme') {
+      if (donnees.publie === true) {
+        throw new BadRequestException(
+          'Un programme est interne : il ne peut pas être publié sur le site. Passez-le en lotissement pour l’annoncer.',
+        );
+      }
+      if (actuel.publie) donnees.publie = false;
+    }
 
     // Ce qui change réellement parmi les données qui font les comptes : un écran qui renvoie
     // tout son formulaire ne doit pas exiger de justification pour ce qu'il n'a pas touché.

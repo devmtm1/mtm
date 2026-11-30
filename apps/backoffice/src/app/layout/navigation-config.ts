@@ -162,7 +162,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         racines: ['/terrains', '/programmes', '/visites'],
         children: [
           { label: 'Tous les biens', route: '/terrains', permission: 'terrains:consulter' },
-          { label: 'Programmes', route: '/programmes', permission: 'terrains:consulter' },
+          { label: 'Lotissements et programmes', route: '/programmes', permission: 'terrains:consulter' },
           { label: 'Visites de terrain', route: '/visites', permission: 'visites:consulter' },
         ],
       },

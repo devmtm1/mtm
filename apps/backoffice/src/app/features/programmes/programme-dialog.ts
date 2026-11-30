@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import {
   type ProgrammePayload,
   type ProgrammeResume,
+  type TypeProgramme,
   ProgrammesApiService,
 } from '../../core/services/api/programmes-api.service';
 import { TerrainsApiService } from '../../core/services/api/terrains-api.service';
@@ -19,6 +20,8 @@ import { NotificationService } from '../../shared/services/notification.service'
 export interface ProgrammeDialogData {
   /** Renseigné en modification. */
   existant?: ProgrammeResume;
+  /** Type proposé à la création (celui de l'onglet d'où l'on vient). */
+  typeInitial?: TypeProgramme;
 }
 
 /** Création et modification d'un programme : ce qui est commun à tous ses lots, saisi une seule fois. */
@@ -35,12 +38,31 @@ export interface ProgrammeDialogData {
     MatSelectModule,
   ],
   template: `
-    <h2 mat-dialog-title>{{ data.existant ? 'Modifier le programme' : 'Nouveau programme' }}</h2>
+    <h2 mat-dialog-title>
+      {{ data.existant ? 'Modifier le ' + mot() : 'Nouveau ' + mot() }}
+    </h2>
     <mat-dialog-content class="programme-dialog" [formGroup]="form">
       <mat-form-field appearance="outline">
-        <mat-label>Nom du programme</mat-label>
+        <mat-label>Type</mat-label>
+        <mat-select formControlName="type">
+          <mat-option value="lotissement">Lotissement : terrains d’un site, visibles sur le site public</mat-option>
+          <mat-option value="programme">Programme : personnes inscrites, interne, hors site public</mat-option>
+        </mat-select>
+        @if (data.existant && form.controls.type.value !== data.existant.type) {
+          <mat-hint>
+            @if (form.controls.type.value === 'programme') {
+              Il sera retiré du site public. Ses lots ne seront plus visibles.
+            } @else {
+              Il ne sera pas annoncé tout de suite : publiez-le ensuite depuis l’onglet « Site public ».
+            }
+          </mat-hint>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Nom du {{ mot() }}</mat-label>
         <input matInput formControlName="nom" maxlength="200" autocomplete="off" />
-        <mat-hint>Par exemple « Lotissement Les Almadies ».</mat-hint>
+        <mat-hint>{{ estProgramme() ? 'Par exemple « Programme Diamniadio 2026 ».' : 'Par exemple « Lotissement Les Almadies ».' }}</mat-hint>
         @if (form.controls.nom.touched && form.controls.nom.invalid) {
           <mat-error>Le nom est obligatoire.</mat-error>
         }
@@ -91,9 +113,15 @@ export interface ProgrammeDialogData {
       </div>
 
       <mat-form-field appearance="outline">
-        <mat-label>Description pour le site public</mat-label>
+        <mat-label>{{ estProgramme() ? 'Description (interne)' : 'Description pour le site public' }}</mat-label>
         <textarea matInput rows="4" formControlName="description" maxlength="2000"></textarea>
-        <mat-hint>Présentez le lotissement : emplacement, atouts, équipements, accès. Elle s'affiche sur sa page.</mat-hint>
+        <mat-hint>
+          {{
+            estProgramme()
+              ? 'Objet du programme, conditions d’entrée, remarques : personne ne la voit sur le site.'
+              : 'Présentez le lotissement : emplacement, atouts, équipements, accès. Elle s’affiche sur sa page.'
+          }}
+        </mat-hint>
       </mat-form-field>
 
       <h3 class="programme-dialog__titre">Conditions de vente par défaut</h3>
@@ -159,7 +187,7 @@ export interface ProgrammeDialogData {
     <mat-dialog-actions align="end">
       <button mat-stroked-button type="button" mat-dialog-close>Annuler</button>
       <button mat-flat-button color="primary" type="button" (click)="enregistrer()" [disabled]="enCours()">
-        {{ enCours() ? 'Enregistrement…' : data.existant ? 'Enregistrer' : 'Créer le programme' }}
+        {{ enCours() ? 'Enregistrement…' : data.existant ? 'Enregistrer' : 'Créer le ' + mot() }}
       </button>
     </mat-dialog-actions>
   `,
@@ -210,6 +238,7 @@ export class ProgrammeDialog implements OnInit {
     this.session.hasRole('direction');
 
   protected readonly form = this.fb.nonNullable.group({
+    type: ['lotissement' as TypeProgramme],
     nom: ['', [Validators.required, Validators.maxLength(200)]],
     region: [''],
     commune: [''],
@@ -227,6 +256,14 @@ export class ProgrammeDialog implements OnInit {
     margeLot: [null as number | null],
     justification: [''],
   });
+
+  protected estProgramme(): boolean {
+    return this.form.controls.type.value === 'programme';
+  }
+
+  protected mot(): string {
+    return this.estProgramme() ? 'programme' : 'lotissement';
+  }
 
   /** Un bien confié par un propriétaire rapporte une commission ; en propre ou en direct, une marge. */
   protected confie(): boolean {
@@ -262,8 +299,10 @@ export class ProgrammeDialog implements OnInit {
     });
     this.terrains.getProprietaires().subscribe((liste) => this.proprietaires.set(liste));
     const p = this.data.existant;
+    if (!p && this.data.typeInitial) this.form.patchValue({ type: this.data.typeInitial });
     if (p) {
       this.form.patchValue({
+        type: p.type,
         nom: p.nom,
         region: p.region ?? '',
         commune: p.commune ?? '',
@@ -294,6 +333,7 @@ export class ProgrammeDialog implements OnInit {
       return;
     }
     const payload: ProgrammePayload = {
+      type: v.type,
       nom: v.nom.trim(),
       statutJuridique: v.statutJuridique,
       niveauVerification: v.niveauVerification,

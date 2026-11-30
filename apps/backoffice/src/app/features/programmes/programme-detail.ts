@@ -52,6 +52,7 @@ import { COMMERCIAL_STATUS, pillClass } from '../terrains/terrain-status';
 import { CategorieDialog, type CategorieDialogData } from './categorie-dialog';
 import { GenererLotsDialog, type GenererLotsDialogData } from './generer-lots-dialog';
 import { ProgrammeDialog, type ProgrammeDialogData } from './programme-dialog';
+import { vocabulaire } from './type-programme';
 import { tauxVendu } from './programmes';
 import { ExportListeDialog } from '../../shared/dialogs/export-liste-dialog';
 import { sourceDepuisLignes } from '../../shared/utils/export-lignes';
@@ -137,13 +138,16 @@ export class ProgrammeDetail implements OnInit {
   /** Clients, versements et commissions : chargés une fois, partagés par les onglets. */
   protected readonly ventes = signal<VentesProgramme | null>(null);
   protected readonly onglet = signal('apercu');
+  /** Les mots de la fiche : lotissement (public) ou programme (groupe d'inscrits, interne). */
+  protected readonly vocab = computed(() => vocabulaire(this.programme()?.type));
   protected readonly onglets = computed<OngletFiche[]>(() => {
     const p = this.programme();
     const v = this.ventes();
+    const mots = vocabulaire(p?.type);
     return [
       { id: 'apercu', libelle: 'Vue d’ensemble', icone: 'conditions' },
-      { id: 'lots', libelle: 'Lots', icone: 'biens', pastille: p?.nombreLots ?? null },
-      { id: 'clients', libelle: 'Clients', icone: 'identite', pastille: v?.acces ? v.clients.length : null },
+      { id: 'lots', libelle: mots.ongletLots, icone: 'biens', pastille: p?.nombreLots ?? null },
+      { id: 'clients', libelle: mots.ongletClients, icone: 'identite', pastille: v?.acces ? v.clients.length : null },
       {
         id: 'versements',
         libelle: 'Versements',
@@ -154,7 +158,8 @@ export class ProgrammeDetail implements OnInit {
       { id: 'visites', libelle: 'Visites', icone: 'agenda' },
       { id: 'mandats', libelle: 'Mandats et commissions', icone: 'baux' },
       { id: 'documents', libelle: 'Documents', icone: 'documents' },
-      { id: 'site', libelle: 'Site public', icone: 'photos' },
+      // Un programme est interne : il n'a ni page ni annonce sur le site public.
+      ...(p?.type === 'programme' ? [] : [{ id: 'site', libelle: 'Site public', icone: 'photos' } as OngletFiche]),
     ];
   });
   protected readonly introuvable = signal(false);
@@ -435,7 +440,10 @@ export class ProgrammeDetail implements OnInit {
       })
       .afterClosed()
       .subscribe((maj) => {
-        if (maj) this.charger();
+        if (!maj) return;
+        // Passé en programme, il n'a plus d'onglet « Site public » : on ne reste pas sur un onglet qui disparaît.
+        if (maj.type === 'programme' && this.onglet() === 'site') this.onglet.set('apercu');
+        this.charger();
       });
   }
 

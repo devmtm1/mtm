@@ -10,9 +10,13 @@ export interface ConditionsLot {
   acompteMontant?: number | string | null;
 }
 
+/** Lotissement : public, mis en avant. Programme : groupe d'inscrits, interne, jamais sur le site. */
+export type TypeProgramme = 'lotissement' | 'programme';
+
 export interface ProgrammeResume extends ConditionsLot {
   id: string;
   reference: string;
+  type: TypeProgramme;
   nom: string;
   region: string | null;
   commune: string | null;
@@ -83,6 +87,7 @@ export interface ProgrammeDetail extends ProgrammeResume {
 }
 
 export interface ProgrammePayload extends ConditionsLot {
+  type?: TypeProgramme;
   nom: string;
   region?: string;
   commune?: string;
@@ -262,8 +267,11 @@ export class ProgrammesApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/programmes`;
 
-  findAll(archives = false): Observable<ProgrammeResume[]> {
-    return this.http.get<ProgrammeResume[]>(this.baseUrl, archives ? { params: { archives: 'true' } } : {});
+  findAll(archives = false, type?: TypeProgramme): Observable<ProgrammeResume[]> {
+    const params: Record<string, string> = {};
+    if (archives) params['archives'] = 'true';
+    if (type) params['type'] = type;
+    return this.http.get<ProgrammeResume[]>(this.baseUrl, { params });
   }
 
   ventes(id: string): Observable<VentesProgramme> {

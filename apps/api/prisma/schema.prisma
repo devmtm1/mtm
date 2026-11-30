@@ -3373,6 +3373,9 @@ model ReleveImmeuble {
 model ProgrammeLotissement {
   id                  String           @id @default(uuid())
   reference           String           @unique
+  /// lotissement : terrains d'un site mis en vente, visible sur le site public ;
+  /// programme : groupe de personnes inscrites (chacune son terrain, paiement selon les modalités), jamais publié.
+  type                String           @default("lotissement")
   nom                 String
   region              String?
   commune             String?
@@ -3404,6 +3407,7 @@ model ProgrammeLotissement {
 
   @@index([proprietaireId])
   @@index([archiveLe])
+  @@index([type])
   @@map("programmes_lotissement")
 }
 
