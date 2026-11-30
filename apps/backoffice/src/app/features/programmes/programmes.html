@@ -2,11 +2,8 @@
   <header class="page-header">
     <div>
       <p class="eyebrow">Biens</p>
-      <h1 class="page-header__title">Programmes de lotissement</h1>
-      <p class="page-header__subtitle">
-        Un lotissement se saisit une seule fois : titre foncier, propriétaire, prix et conditions. Ses lots se créent ensuite
-        d’un coup et se vendent séparément.
-      </p>
+      <h1 class="page-header__title">{{ vocab().titre }}</h1>
+      <p class="page-header__subtitle">{{ vocab().sousTitre }}</p>
     </div>
     @if (canCreate) {
       <div class="page-header__actions">
@@ -16,45 +13,45 @@
           </button>
         }
         <button mat-flat-button color="primary" type="button" (click)="nouveau()">
-          <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouveau programme
+          <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>{{ vocab().nouveau }}
         </button>
       </div>
     }
   </header>
 
   @if (!archives()) {
-    <section class="kpi-row kpi-row--soigne" aria-label="Synthèse des programmes">
+    <section class="kpi-row kpi-row--soigne" aria-label="Synthèse">
       @if (totaux(); as t) {
         <div class="kpi">
           <span class="kpi__icon"><svg lucideLayoutGrid aria-hidden="true"></svg></span>
           <span class="kpi__body">
             <strong>{{ t.programmes }}</strong>
-            <span>Programmes actifs</span>
-            <small>{{ t.lots }} lot{{ t.lots > 1 ? 's' : '' }} au total</small>
+            <span>{{ vocab().kpiGroupes }}</span>
+            <small>{{ t.lots }} {{ vocab().colonneLots.toLowerCase() }} au total</small>
           </span>
         </div>
         <div class="kpi kpi--success" [class.kpi--zero]="t.disponibles === 0">
           <span class="kpi__icon"><svg lucideCircleCheck aria-hidden="true"></svg></span>
           <span class="kpi__body">
             <strong>{{ t.disponibles }}</strong>
-            <span>Lots disponibles</span>
-            <small>Publiés sur le site</small>
+            <span>{{ vocab().kpiLibres }}</span>
+            <small>{{ vocab().kpiLibresDetail }}</small>
           </span>
         </div>
         <div class="kpi kpi--warning" [class.kpi--zero]="t.reserves === 0">
           <span class="kpi__icon"><svg lucideStar aria-hidden="true"></svg></span>
           <span class="kpi__body">
             <strong>{{ t.reserves }}</strong>
-            <span>Lots réservés</span>
-            <small>Dossier de vente en cours</small>
+            <span>{{ vocab().kpiReserves }}</span>
+            <small>{{ vocab().kpiReservesDetail }}</small>
           </span>
         </div>
         <div class="kpi kpi--primary" [class.kpi--zero]="t.vendus === 0">
           <span class="kpi__icon"><svg lucideLandPlot aria-hidden="true"></svg></span>
           <span class="kpi__body">
             <strong>{{ t.vendus }}</strong>
-            <span>Lots vendus</span>
-            <small>{{ t.tauxVendu }} % du stock</small>
+            <span>{{ vocab().kpiVendus }}</span>
+            <small>{{ t.tauxVendu }} % {{ vocab().kpiVendusDetail }}</small>
           </span>
         </div>
       } @else {
@@ -65,9 +62,17 @@
     </section>
   }
 
-  <section class="page-card carte-tableau" aria-label="Liste des programmes">
+  <section class="page-card carte-tableau" aria-label="Liste">
     <div class="barre">
-      <div class="periodes" role="group" aria-label="Programmes à afficher">
+      <div class="periodes" role="group" aria-label="Type de groupe">
+        <button type="button" [class.is-actif]="type() === 'lotissement'" [attr.aria-pressed]="type() === 'lotissement'" (click)="changerType('lotissement')">
+          Lotissements
+        </button>
+        <button type="button" [class.is-actif]="type() === 'programme'" [attr.aria-pressed]="type() === 'programme'" (click)="changerType('programme')">
+          Programmes
+        </button>
+      </div>
+      <div class="periodes" role="group" aria-label="Actifs ou archivés">
         <button type="button" [class.is-actif]="!archives()" [attr.aria-pressed]="!archives()" (click)="afficherArchives(false)">
           Actifs
         </button>
@@ -79,8 +84,8 @@
         <svg lucideSearch aria-hidden="true"></svg>
         <input
           type="search"
-          placeholder="Rechercher un programme, une commune…"
-          aria-label="Rechercher un programme"
+          [placeholder]="'Rechercher un ' + vocab().singulier + ', une commune…'"
+          [attr.aria-label]="'Rechercher un ' + vocab().singulier"
           autocomplete="off"
           [value]="recherche()"
           (input)="recherche.set($any($event.target).value)"
@@ -98,22 +103,20 @@
       <div class="empty-state">
         <svg lucideLayoutGrid aria-hidden="true"></svg>
         @if (archives()) {
-          <h3>Aucun programme archivé</h3>
-          <p>Un programme archivé quitte la liste mais garde ses lots et ses ventes ; il se restaure ici.</p>
+          <h3>Aucun {{ vocab().singulier }} archivé</h3>
+          <p>Un {{ vocab().singulier }} archivé quitte la liste mais garde ses lots et ses ventes ; il se restaure ici.</p>
         } @else {
-          <h3>Aucun programme pour l’instant</h3>
-          <p>
-            Créez le programme, puis générez ses lots d’un coup : numérotation, superficie et prix sont appliqués à tous.
-          </p>
+          <h3>Aucun {{ vocab().singulier }} pour l’instant</h3>
+          <p>{{ vocab().vide }}</p>
           @if (canCreate) {
-            <button mat-flat-button color="primary" type="button" (click)="nouveau()">Créer un programme</button>
+            <button mat-flat-button color="primary" type="button" (click)="nouveau()">{{ vocab().nouveau }}</button>
           }
         }
       </div>
     } @else if (visibles().length === 0) {
       <div class="empty-state">
         <svg lucideSearch aria-hidden="true"></svg>
-        <h3>Aucun programme ne correspond</h3>
+        <h3>Aucun résultat</h3>
         <p>Aucun résultat pour « {{ recherche() }} ».</p>
         <button mat-stroked-button type="button" (click)="recherche.set('')">Effacer la recherche</button>
       </div>
@@ -122,14 +125,14 @@
         <table class="data-table data-table--douce tableau">
           <thead>
             <tr>
-              <th scope="col">Programme</th>
+              <th scope="col">{{ vocab().eyebrow }}</th>
               <th scope="col">Lieu</th>
               <th scope="col">État</th>
               <th scope="col" class="col-avancement">Avancement</th>
-              <th scope="col" class="is-right">Lots</th>
-              <th scope="col" class="is-right">Disponibles</th>
-              <th scope="col" class="is-right">Réservés</th>
-              <th scope="col" class="is-right">Vendus</th>
+              <th scope="col" class="is-right">{{ vocab().colonneLots }}</th>
+              <th scope="col" class="is-right">{{ vocab().colonneLibres }}</th>
+              <th scope="col" class="is-right">{{ vocab().colonneReserves }}</th>
+              <th scope="col" class="is-right">{{ vocab().colonneVendus }}</th>
               <th scope="col" class="is-right">Prix de base</th>
               @if (archives() && canEdit) {
                 <th scope="col" aria-label="Actions"></th>
@@ -159,6 +162,9 @@
                 <td>
                   <span class="etats">
                     <span [class]="'status-pill status-pill--' + etat(p).ton">{{ etat(p).libelle }}</span>
+                    @if (p.type === 'programme') {
+                      <span class="status-pill" title="Interne : jamais annoncé sur le site public">Interne</span>
+                    }
                     @if (!p.comptaComplete) {
                       <span class="status-pill status-pill--warning" title="Sans cette donnée, les ventes ne rapportent rien à la comptabilité.">
                         {{ p.proprietaireId && !p.produitDirect ? 'Commission' : 'Marge' }} à renseigner
@@ -198,7 +204,7 @@
         </table>
       </div>
       <p class="pied">
-        <strong>{{ visibles().length }}</strong> programme{{ visibles().length > 1 ? 's' : '' }}
+        <strong>{{ visibles().length }}</strong> {{ vocab().singulier }}{{ visibles().length > 1 ? 's' : '' }}
         @if (recherche()) {
           correspondant à la recherche
         }

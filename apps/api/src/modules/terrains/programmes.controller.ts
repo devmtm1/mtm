@@ -35,6 +35,7 @@ import {
   CreateProgrammeDto,
   GenererLotsDto,
   StatutLotsDto,
+  TYPES_PROGRAMME,
   UpdateCategorieLotDto,
   UpdateProgrammeDto,
 } from './dto/programme.dto';
@@ -71,8 +72,13 @@ export class ProgrammesController {
   @Get() @RequirePermissions('terrains:consulter') findAll(
     @CurrentUser() user: AuthenticatedUser,
     @Query('archives') archives?: string,
+    @Query('type') type?: string,
   ) {
-    return this.programmes.findAll(archives === 'true', user);
+    return this.programmes.findAll(
+      archives === 'true',
+      user,
+      TYPES_PROGRAMME.find((t) => t === type),
+    );
   }
 
   // Lecture publique : déclarée avant « :id », sinon « public » serait pris pour un identifiant.

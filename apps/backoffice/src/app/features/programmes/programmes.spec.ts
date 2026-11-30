@@ -1,6 +1,7 @@
 import { numeroApercu, suiteDeNumerotation } from './generer-lots-dialog';
 import { clientDuLot, estFige } from './programme-detail';
-import { tauxVendu } from './programmes';
+import { etat, tauxVendu } from './programmes';
+import { vocabulaire } from './type-programme';
 
 describe('programmes', () => {
   it('numérote sur deux chiffres au moins, comme l’API', () => {
@@ -37,5 +38,19 @@ describe('programmes', () => {
     expect(clientDuLot(clients, 'L1')).toEqual({ principal: clients[1], autres: 1 });
     expect(clientDuLot(clients, 'L2')?.autres).toBe(0);
     expect(clientDuLot(clients, 'L3')).toBeUndefined();
+  });
+
+  it('parle de places et d’inscrits pour un programme, de lots et de clients pour un lotissement', () => {
+    expect(vocabulaire('programme').ongletClients).toBe('Inscrits');
+    expect(vocabulaire('programme').colonneLots).toBe('Places');
+    expect(vocabulaire('lotissement').ongletClients).toBe('Clients');
+    expect(vocabulaire(undefined).titre).toBe('Lotissements');
+  });
+
+  it('dit l’état d’un programme avec ses mots, sans changer celui d’un lotissement', () => {
+    const groupe = { nombreLots: 50, lotsDisponibles: 10, lotsReserves: 20, lotsVendus: 20 };
+    expect(etat({ ...groupe, type: 'programme' }).libelle).toBe('Places ouvertes');
+    expect(etat({ ...groupe, type: 'lotissement' }).libelle).toBe('En vente');
+    expect(etat(groupe).libelle).toBe('En vente');
   });
 });

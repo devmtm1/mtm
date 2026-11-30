@@ -1,12 +1,14 @@
 <div class="programme-page">
-  <a routerLink="/programmes" class="retour"><svg lucideArrowLeft aria-hidden="true"></svg>Tous les programmes</a>
+  <a routerLink="/programmes" [queryParams]="{ type: programme()?.type === 'programme' ? 'programme' : null }" class="retour"
+    ><svg lucideArrowLeft aria-hidden="true"></svg>{{ programme()?.type === 'programme' ? 'Tous les programmes' : 'Tous les lotissements' }}</a
+  >
 
   @if (introuvable()) {
     <section class="page-card"><p>Ce programme n’existe pas ou n’est plus accessible.</p></section>
   } @else if (programme(); as p) {
     <header class="page-header">
       <div>
-        <p class="eyebrow">Programme de lotissement · {{ p.reference }}</p>
+        <p class="eyebrow">{{ vocab().eyebrow }} · {{ p.reference }}</p>
         <h1 class="page-header__title">{{ p.nom }}</h1>
         <p class="meta">
           <span><svg lucideMapPin aria-hidden="true"></svg>{{ p.commune || p.region || 'Lieu non précisé' }}</span>
@@ -15,6 +17,9 @@
           }
           @if (p.statutJuridique) {
             <span><svg lucideFileText aria-hidden="true"></svg>{{ p.statutJuridique }}</span>
+          }
+          @if (p.type === 'programme') {
+            <span title="Un programme est interne : il n’apparaît pas sur le site public.">Interne · hors site public</span>
           }
         </p>
       </div>
@@ -34,7 +39,7 @@
         }
         @if (canCreate) {
           <button mat-flat-button color="primary" type="button" (click)="generer()">
-            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Générer des lots
+            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>{{ vocab().generer }}
           </button>
         }
       </div>
@@ -119,7 +124,7 @@
         <span class="kpi__icon"><svg lucideLandPlot aria-hidden="true"></svg></span>
         <span class="kpi__body">
           <strong>{{ p.nombreLots }}</strong>
-          <span>Lots</span>
+          <span>{{ vocab().colonneLots }}</span>
           <small>{{ p.prixLot ? 'Prix de base ' + (p.prixLot | mtmMoney) : 'Prix à fixer' }}</small>
         </span>
       </button>
@@ -127,7 +132,7 @@
         <span class="kpi__icon"><svg lucideCircleCheck aria-hidden="true"></svg></span>
         <span class="kpi__body">
           <strong>{{ p.lotsDisponibles }}</strong>
-          <span>Disponibles</span>
+          <span>{{ vocab().colonneLibres }}</span>
           <small>{{ p.valeurDisponible | mtmMoney }} à vendre</small>
         </span>
       </button>
@@ -135,7 +140,7 @@
         <span class="kpi__icon"><svg lucideStar aria-hidden="true"></svg></span>
         <span class="kpi__body">
           <strong>{{ p.lotsReserves }}</strong>
-          <span>Réservés</span>
+          <span>{{ vocab().colonneReserves }}</span>
           <small>{{ p.valeurReservee | mtmMoney }} en cours</small>
         </span>
       </button>
@@ -143,7 +148,7 @@
         <span class="kpi__icon"><svg lucideCircleCheck aria-hidden="true"></svg></span>
         <span class="kpi__body">
           <strong>{{ p.lotsVendus }}</strong>
-          <span>Vendus · {{ tauxVendu(p) }} %</span>
+          <span>{{ vocab().colonneVendus }} · {{ tauxVendu(p) }} %</span>
           <small>{{ p.valeurVendue | mtmMoney }} encaissable</small>
         </span>
       </button>
@@ -281,7 +286,7 @@
           <h3>Ce programme n’a pas encore de lots</h3>
           <p>Générez-les d’un coup : numérotation, superficie et prix sont appliqués à chacun.</p>
           @if (canCreate) {
-            <button mat-flat-button color="primary" type="button" (click)="generer()">Générer des lots</button>
+            <button mat-flat-button color="primary" type="button" (click)="generer()">{{ vocab().generer }}</button>
           }
         </div>
       } @else {

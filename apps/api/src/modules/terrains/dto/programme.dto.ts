@@ -12,6 +12,10 @@ import {
   Min,
 } from 'class-validator';
 
+/** Lotissement : public, mis en avant. Programme : groupe d'inscrits, interne, jamais sur le site. */
+export const TYPES_PROGRAMME = ['lotissement', 'programme'] as const;
+export type TypeProgramme = (typeof TYPES_PROGRAMME)[number];
+
 /** Conditions de vente communes à un programme et à ses catégories de lots. */
 export class ConditionsLotDto {
   @ApiPropertyOptional() @IsOptional() @IsString() modalitePaiement?: string;
@@ -29,6 +33,10 @@ export class ConditionsLotDto {
 }
 
 export class CreateProgrammeDto extends ConditionsLotDto {
+  @ApiPropertyOptional({ enum: TYPES_PROGRAMME })
+  @IsOptional()
+  @IsIn(TYPES_PROGRAMME)
+  type?: TypeProgramme;
   @ApiProperty() @IsString() @Length(1, 200) nom!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() region?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() commune?: string;
@@ -49,6 +57,10 @@ export class CreateProgrammeDto extends ConditionsLotDto {
 }
 
 export class UpdateProgrammeDto extends ConditionsLotDto {
+  @ApiPropertyOptional({ enum: TYPES_PROGRAMME })
+  @IsOptional()
+  @IsIn(TYPES_PROGRAMME)
+  type?: TypeProgramme;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 200) nom?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() region?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() commune?: string;

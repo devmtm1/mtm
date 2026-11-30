@@ -114,6 +114,7 @@ export class ProgrammesPublicService {
     const programmes = await this.prisma.programmeLotissement.findMany({
       where: {
         publie: true,
+        type: 'lotissement',
         archiveLe: null,
         lots: { some: lotLibre },
         ...(query.region
@@ -203,7 +204,7 @@ export class ProgrammesPublicService {
   /** La page de vente d'un programme : ses lots (libres, réservés, vendus), ses visuels et ses conditions. */
   async findPublicOne(id: string) {
     const programme = await this.prisma.programmeLotissement.findFirst({
-      where: { id, publie: true, archiveLe: null },
+      where: { id, publie: true, type: 'lotissement', archiveLe: null },
       select: {
         id: true,
         ...champsPublics,

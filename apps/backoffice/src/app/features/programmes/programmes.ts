@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import {
@@ -14,12 +14,14 @@ import {
 } from '@lucide/angular';
 import {
   type ProgrammeResume,
+  type TypeProgramme,
   ProgrammesApiService,
 } from '../../core/services/api/programmes-api.service';
 import { SessionService } from '../../core/services/session.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { NotificationService } from '../../shared/services/notification.service';
 import { ProgrammeDialog } from './programme-dialog';
+import { vocabulaire } from './type-programme';
 import { ExportListeDialog } from '../../shared/dialogs/export-liste-dialog';
 import { sourceDepuisLignes } from '../../shared/utils/export-lignes';
 
@@ -30,11 +32,12 @@ export function tauxVendu(programme: Pick<ProgrammeResume, 'nombreLots' | 'lotsV
 
 /** L'état commercial d'un programme en un mot : ce qu'il reste à faire ou où il en est. */
 export function etat(
-  p: Pick<ProgrammeResume, 'nombreLots' | 'lotsDisponibles' | 'lotsReserves' | 'lotsVendus'>,
+  p: Pick<ProgrammeResume, 'nombreLots' | 'lotsDisponibles' | 'lotsReserves' | 'lotsVendus'> & { type?: TypeProgramme },
 ): { libelle: string; ton: 'success' | 'warning' | 'primary' | 'info' | 'danger' } {
-  if (p.nombreLots === 0) return { libelle: 'Sans lot', ton: 'info' };
+  const programme = p.type === 'programme';
+  if (p.nombreLots === 0) return { libelle: programme ? 'Sans terrain' : 'Sans lot', ton: 'info' };
   if (p.lotsVendus === p.nombreLots) return { libelle: 'Complet', ton: 'primary' };
-  if (p.lotsDisponibles > 0) return { libelle: 'En vente', ton: 'success' };
+  if (p.lotsDisponibles > 0) return { libelle: programme ? 'Places ouvertes' : 'En vente', ton: 'success' };
   if (p.lotsReserves > 0) return { libelle: 'Tout réservé', ton: 'warning' };
   return { libelle: 'À publier', ton: 'info' };
 }
@@ -65,6 +68,7 @@ export function initiales(nom: string): string {
 export class Programmes implements OnInit {
   private readonly api = inject(ProgrammesApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
 
@@ -79,6 +83,9 @@ export class Programmes implements OnInit {
   /** Vrai : on consulte les programmes archivés (pour en restaurer un). */
   protected readonly archives = signal(false);
   protected readonly recherche = signal('');
+  /** Lotissements (publics) ou programmes (groupes d'inscrits, internes) : mêmes outils, mots différents. */
+  protected readonly type = signal<TypeProgramme>('lotissement');
+  protected readonly vocab = computed(() => vocabulaire(this.type()));
 
   /** Les programmes qui correspondent à la recherche (nom, référence, lieu, propriétaire). */
   protected readonly visibles = computed(() => {
@@ -113,6 +120,16 @@ export class Programmes implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('type') === 'programme') this.type.set('programme');
+    this.charger();
+  }
+
+  protected changerType(type: TypeProgramme): void {
+    if (this.type() === type) return;
+    this.type.set(type);
+    this.recherche.set('');
+    this.programmes.set(null);
+    void this.router.navigate([], { queryParams: { type: type === 'programme' ? type : null }, replaceUrl: true });
     this.charger();
   }
 
@@ -139,7 +156,11 @@ export class Programmes implements OnInit {
 
   protected nouveau(): void {
     this.dialog
-      .open<ProgrammeDialog, unknown, ProgrammeResume>(ProgrammeDialog, { width: '640px', maxWidth: '96vw' })
+      .open<ProgrammeDialog, { typeInitial: TypeProgramme }, ProgrammeResume>(ProgrammeDialog, {
+        width: '640px',
+        maxWidth: '96vw',
+        data: { typeInitial: this.type() },
+      })
       .afterClosed()
       .subscribe((cree) => {
         // On arrive directement sur la fiche : c'est là qu'on génère les lots.
@@ -148,11 +169,11 @@ export class Programmes implements OnInit {
   }
 
   private charger(): void {
-    this.api.findAll(this.archives()).subscribe({
+    this.api.findAll(this.archives(), this.type()).subscribe({
       next: (liste) => this.programmes.set(liste),
       error: (erreur) => {
         this.programmes.set([]);
-        this.notifications.error(erreur, 'Les programmes n’ont pas pu être chargés');
+        this.notifications.error(erreur, 'La liste n’a pas pu être chargée');
       },
     });
   }
@@ -162,10 +183,13 @@ export class Programmes implements OnInit {
     ExportListeDialog.open(
       this.dialog,
       sourceDepuisLignes<ProgrammeResume>(
-        { module: 'programmes', titre: this.archives() ? 'Programmes archivés' : 'Programmes de lotissement' },
+        {
+          module: 'programmes',
+          titre: `${this.vocab().titre}${this.archives() ? ' archivés' : ''}`,
+        },
         [
           { libelle: 'Référence', valeur: (p) => p.reference },
-          { libelle: 'Programme', valeur: (p) => p.nom },
+          { libelle: this.vocab().singulier === 'programme' ? 'Programme' : 'Lotissement', valeur: (p) => p.nom },
           { libelle: 'Commune', valeur: (p) => p.commune },
           { libelle: 'Région', valeur: (p) => p.region },
           { libelle: 'Statut juridique', valeur: (p) => p.statutJuridique },
