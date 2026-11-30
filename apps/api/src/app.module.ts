@@ -27,6 +27,7 @@ import { PersonnesModule } from './modules/personnes/personnes.module';
 import { DemarchesModule } from './modules/demarches/demarches.module';
 import { VentesModule } from './modules/ventes/ventes.module';
 import { MaterielModule } from './modules/materiel/materiel.module';
+import { VisitesTerrainModule } from './modules/visites-terrain/visites-terrain.module';
 import { ProtocolesModule } from './modules/protocoles/protocoles.module';
 import { LocatifModule } from './modules/locatif/locatif.module';
 import { ConstructionModule } from './modules/construction/construction.module';
@@ -80,6 +81,7 @@ import { NavigationModule } from './modules/navigation/navigation.module';
     VentesModule,
     ProtocolesModule,
     MaterielModule,
+    VisitesTerrainModule,
     LocatifModule,
     ConstructionModule,
     NotificationsModule,

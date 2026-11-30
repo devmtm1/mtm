@@ -363,6 +363,16 @@ export const EVENEMENTS_NOTIFICATION: EvenementNotification[] = [
     emailParDefaut: false,
   },
   {
+    cle: 'visite_a_traiter',
+    famille: 'Visites de terrain',
+    libelle: 'Visite de terrain à traiter',
+    description:
+      'Une équipe enregistre une visite dont la conclusion est « à traiter » : les responsables des terrains décident de la suite.',
+    destinataire: 'permission',
+    permission: 'terrains:valider',
+    emailParDefaut: false,
+  },
+  {
     cle: 'chantier_document',
     famille: 'Chantier',
     libelle: 'Document ou photo de chantier',
