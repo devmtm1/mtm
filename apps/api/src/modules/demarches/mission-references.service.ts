@@ -7,7 +7,7 @@ import {
   rangDeReference,
 } from './mission-reference';
 
-type Sorte = 'mission' | 'facture';
+type Sorte = 'mission' | 'facture' | 'protocole';
 
 /**
  * Attribue les références des missions (MTM-VF-001/2026) et de leurs factures
@@ -35,19 +35,28 @@ export class MissionReferencesService {
     const { prefixe, suffixe } = decouperFormat(format, contexte);
     const filtre = (
       valeur: string | { startsWith: string; endsWith: string },
-    ) =>
-      sorte === 'mission'
-        ? { referenceInterne: valeur }
-        : { factureReference: valeur };
+    ) => {
+      if (sorte === 'mission') return { referenceInterne: valeur };
+      if (sorte === 'facture') return { factureReference: valeur };
+      return { protocoleReference: valeur };
+    };
 
     const lignes = await this.prisma.missionVerification.findMany({
       where: filtre({ startsWith: prefixe, endsWith: suffixe }),
-      select: { referenceInterne: true, factureReference: true },
+      select: {
+        referenceInterne: true,
+        factureReference: true,
+        protocoleReference: true,
+      },
     });
     let dernier = 0;
     for (const ligne of lignes) {
       const reference =
-        sorte === 'mission' ? ligne.referenceInterne : ligne.factureReference;
+        sorte === 'mission'
+          ? ligne.referenceInterne
+          : sorte === 'facture'
+            ? ligne.factureReference
+            : ligne.protocoleReference;
       const rang = reference
         ? rangDeReference(format, contexte, reference)
         : null;
@@ -65,7 +74,9 @@ export class MissionReferencesService {
     throw new ConflictException(
       sorte === 'mission'
         ? 'Impossible d’attribuer une référence de mission, réessayez'
-        : 'Impossible d’attribuer un numéro de facture, réessayez',
+        : sorte === 'facture'
+          ? 'Impossible d’attribuer un numéro de facture, réessayez'
+          : 'Impossible d’attribuer un numéro de protocole, réessayez',
     );
   }
 }

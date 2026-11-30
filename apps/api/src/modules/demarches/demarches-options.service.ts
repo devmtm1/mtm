@@ -4,6 +4,7 @@ import {
   CODES_FAMILLE_DEFAUT,
   FORMAT_FACTURE_DEFAUT,
   FORMAT_MISSION_DEFAUT,
+  FORMAT_PROTOCOLE_DEFAUT,
   REFERENCE_SETTING_KEYS,
   formatReferenceValide,
 } from './mission-reference';
@@ -96,6 +97,7 @@ export const DEMARCHES_DEFAULTS = {
     'photo_visite',
     'constat',
     'piece_administrative',
+    'protocole',
     'rapport',
     'facture',
     'autre',
@@ -407,12 +409,16 @@ export class DemarchesOptionsService {
    * (sans rang, jeton inconnu) est ignoré : mieux vaut le format d'origine
    * qu'une numérotation qui produirait deux fois la même référence.
    */
-  async getFormatReference(sorte: 'mission' | 'facture'): Promise<string> {
+  async getFormatReference(
+    sorte: 'mission' | 'facture' | 'protocole',
+  ): Promise<string> {
     const valeur = await this.settings.getRawValue(
       REFERENCE_SETTING_KEYS[sorte],
     );
     if (formatReferenceValide(valeur)) return valeur.trim();
-    return sorte === 'mission' ? FORMAT_MISSION_DEFAUT : FORMAT_FACTURE_DEFAUT;
+    if (sorte === 'mission') return FORMAT_MISSION_DEFAUT;
+    if (sorte === 'facture') return FORMAT_FACTURE_DEFAUT;
+    return FORMAT_PROTOCOLE_DEFAUT;
   }
 
   /** Code de la famille de prestation d'un type (VF pour une vérification foncière). */

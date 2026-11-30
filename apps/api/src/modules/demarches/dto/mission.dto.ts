@@ -40,6 +40,20 @@ export class CreateMissionDto {
   @Max(180)
   longitude?: number;
   @IsOptional() @IsString() @MaxLength(2000) piecesFournies?: string;
+  @IsOptional() @IsString() @MaxLength(80) natureBien?: string;
+  @IsOptional() @IsString() @MaxLength(120) departement?: string;
+  @IsOptional() @IsString() @MaxLength(120) quartier?: string;
+  @IsOptional() @IsString() @MaxLength(120) lot?: string;
+  @IsOptional() @IsString() @MaxLength(120) parcelle?: string;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) superficieAnnoncee?: number;
+  @IsOptional() @IsString() @MaxLength(200) referenceFoncier?: string;
+  @IsOptional() @IsString() @MaxLength(200) vendeurDeclare?: string;
+  @IsOptional() @IsDateString() dateVisitePrevue?: string;
+  @IsOptional() @IsString() @MaxLength(20) heureVisite?: string;
+  @IsOptional() @IsString() @MaxLength(300) lieuRdv?: string;
+  @IsOptional() @IsString() @MaxLength(300) contactSite?: string;
+  @IsOptional() @IsDateString() dateDebutRecherche?: string;
+  @IsOptional() @IsDateString() dateRemiseRapport?: string;
   @IsOptional() @IsString() @MaxLength(40) urgence?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) budgetAnnonce?: number;
   @IsOptional() @IsDateString() dateDemande?: string;
@@ -68,6 +82,20 @@ export class UpdateMissionDto {
   @Max(180)
   longitude?: number;
   @IsOptional() @IsString() @MaxLength(2000) piecesFournies?: string;
+  @IsOptional() @IsString() @MaxLength(80) natureBien?: string;
+  @IsOptional() @IsString() @MaxLength(120) departement?: string;
+  @IsOptional() @IsString() @MaxLength(120) quartier?: string;
+  @IsOptional() @IsString() @MaxLength(120) lot?: string;
+  @IsOptional() @IsString() @MaxLength(120) parcelle?: string;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) superficieAnnoncee?: number;
+  @IsOptional() @IsString() @MaxLength(200) referenceFoncier?: string;
+  @IsOptional() @IsString() @MaxLength(200) vendeurDeclare?: string;
+  @IsOptional() @IsDateString() dateVisitePrevue?: string;
+  @IsOptional() @IsString() @MaxLength(20) heureVisite?: string;
+  @IsOptional() @IsString() @MaxLength(300) lieuRdv?: string;
+  @IsOptional() @IsString() @MaxLength(300) contactSite?: string;
+  @IsOptional() @IsDateString() dateDebutRecherche?: string;
+  @IsOptional() @IsDateString() dateRemiseRapport?: string;
   @IsOptional() @IsString() @MaxLength(40) urgence?: string;
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) budgetAnnonce?: number;
   @IsOptional() @IsDateString() dateEcheance?: string;

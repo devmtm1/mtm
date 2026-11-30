@@ -125,6 +125,80 @@ describe('DemarchesDocumentsService — rapport de vérification', () => {
     expect(miseAJour.data.dateRapport).toBeInstanceOf(Date);
   });
 
+  it('génère et archive le protocole de prestation', async () => {
+    prismaMock.missionVerification.findUnique.mockResolvedValue({
+      ...missionComplete,
+      protocoleReference: 'MTM-PRO-VF-001/2026',
+      protocoleEmisLe: new Date('2026-09-01'),
+      natureBien: 'terrain',
+      departement: 'Thiès',
+      quartier: 'Golf',
+      lot: 'Lot 12',
+      parcelle: 'Parcelle 34',
+      superficieAnnoncee: 300,
+      referenceFoncier: 'Titre foncier n° 12345',
+      vendeurDeclare: 'Société Exemple',
+      dateVisitePrevue: new Date('2026-09-10'),
+      heureVisite: '09:30',
+      lieuRdv: 'Rond-point Mbour',
+      contactSite: 'M. Ndiaye 771112233',
+      montantDevis: 250000,
+      paiements: [
+        {
+          datePaiement: new Date('2026-09-02T10:00:00Z'),
+          montantEnvoye: 100000,
+          frais: 0,
+          montantNet: 100000,
+          mode: 'mobile_money',
+          reference: 'WAVE-TEST-1',
+        },
+      ],
+      dateDebutRecherche: new Date('2026-09-11'),
+      dateRemiseRapport: new Date('2026-09-16'),
+      prospect: {
+        ...missionComplete.prospect,
+        adresse: 'Pikine, Dakar',
+        nationalite: 'Sénégalaise',
+        typePieceIdentite: 'cni_cedeao',
+        numeroPieceIdentite: '1234567890',
+        pieceValiditeLe: new Date('2030-01-01'),
+      },
+    });
+    prismaMock.systemSetting.findUnique.mockResolvedValue(null);
+    prismaMock.documentMission.count.mockResolvedValue(0);
+    prismaMock.documentMission.create.mockResolvedValue({
+      id: 'p1',
+      version: 1,
+    });
+    prismaMock.missionVerification.update.mockResolvedValue({ id: 'm1' });
+
+    await documents.generateProtocol('m1', responsable);
+
+    expect(
+      prismaMock.documentMission.create.mock.calls[0][0].data,
+    ).toMatchObject({
+      missionId: 'm1',
+      type: 'protocole',
+      title: 'Protocole MTM-PRO-VF-001/2026 — document n° 1',
+      isGenerated: true,
+      isPublic: false,
+      version: 1,
+    });
+    const envoi = (
+      documents as unknown as { cloudinary: { upload: jest.Mock } }
+    ).cloudinary.upload.mock.calls[0][0] as { buffer: Buffer };
+    const contenu = envoi.buffer.toString('latin1');
+    expect(envoi.buffer.subarray(0, 4).toString()).toBe('%PDF');
+    expect(contenu).toContain('PROTOCOLE D');
+    expect(contenu).toContain('Article 9');
+    // Le règlement vient des paiements enregistrés (comme la facture) et la personne à contacter du formulaire.
+    expect(contenu).toContain('WAVE-TEST-1');
+    expect(contenu).toContain('M. Ndiaye 771112233');
+    expect(
+      prismaMock.missionVerification.findUnique.mock.calls[0][0].include,
+    ).toMatchObject({ paiements: { orderBy: { datePaiement: 'asc' } } });
+  });
+
   it('produit un PDF exploitable, avec la décision en clair', async () => {
     prismaMock.missionVerification.findUnique.mockResolvedValue(
       missionComplete,

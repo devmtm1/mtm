@@ -1432,6 +1432,21 @@ model MissionVerification {
   latitude         Decimal?  @db.Decimal(10, 7)
   longitude        Decimal?  @db.Decimal(10, 7)
   piecesFournies   String?
+  natureBien       String?
+  departement      String?
+  quartier         String?
+  lot              String?
+  parcelle         String?
+  superficieAnnoncee Decimal? @db.Decimal(15, 2)
+  referenceFoncier String?
+  vendeurDeclare   String?
+  dateVisitePrevue DateTime?
+  heureVisite      String?
+  lieuRdv          String?
+  /// Personne à contacter sur le site de la visite (nom et téléphone), reprise dans le protocole.
+  contactSite      String?
+  dateDebutRecherche DateTime?
+  dateRemiseRapport DateTime?
   urgence          String    @default("normale")
   budgetAnnonce    Decimal?  @db.Decimal(15, 2)
   dateDemande      DateTime  @default(now())
@@ -1460,6 +1475,12 @@ model MissionVerification {
    */
   factureReference      String?   @unique
   factureEmiseLe        DateTime?
+  /**
+   * Référence du protocole d'accord de prestation, attribuée à sa première
+   * émission et conservée lors des régénérations.
+   */
+  protocoleReference String? @unique
+  protocoleEmisLe    DateTime?
 
   // --- Étape 5 : conclusion ---
   decision       String?

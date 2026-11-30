@@ -1,5 +1,16 @@
 /** Modèles des missions de vérification foncière (J2.2, section 14 CDC). */
 
+/** Un élément de la mission qui manque encore avant de générer son protocole. */
+export interface ElementManquantProtocole {
+  rubrique: 'Client' | 'Bien' | 'Organisation' | 'Honoraires';
+  libelle: string;
+}
+
+export interface ControleProtocole {
+  complet: boolean;
+  manques: ElementManquantProtocole[];
+}
+
 export interface MissionProspect {
   id: string;
   nom: string;
@@ -97,6 +108,24 @@ export interface MissionDetail extends MissionListItem {
   latitude: number | string | null;
   longitude: number | string | null;
   piecesFournies: string | null;
+  natureBien: string | null;
+  departement: string | null;
+  quartier: string | null;
+  lot: string | null;
+  parcelle: string | null;
+  superficieAnnoncee: number | string | null;
+  referenceFoncier: string | null;
+  vendeurDeclare: string | null;
+  dateVisitePrevue: string | null;
+  heureVisite: string | null;
+  lieuRdv: string | null;
+  /** Personne à contacter sur le site de la visite. */
+  contactSite: string | null;
+  dateDebutRecherche: string | null;
+  dateRemiseRapport: string | null;
+  /** Référence du protocole, conservée lors de ses régénérations. */
+  protocoleReference: string | null;
+  protocoleEmisLe: string | null;
   budgetAnnonce: number | string | null;
   faisabiliteConclusion: string | null;
   faisabiliteNotes: string | null;
@@ -182,15 +211,27 @@ export interface CreateMissionPayload {
   latitude?: number;
   longitude?: number;
   piecesFournies?: string;
+  natureBien?: string;
+  departement?: string;
+  quartier?: string;
+  lot?: string;
+  parcelle?: string;
+  superficieAnnoncee?: number;
+  referenceFoncier?: string;
+  vendeurDeclare?: string;
+  dateVisitePrevue?: string;
+  heureVisite?: string;
+  lieuRdv?: string;
+  contactSite?: string;
+  dateDebutRecherche?: string;
+  dateRemiseRapport?: string;
   urgence?: string;
   budgetAnnonce?: number;
   dateEcheance?: string;
   responsableId?: string;
 }
 
-export type UpdateMissionPayload = Partial<
-  Omit<CreateMissionPayload, 'prospectId'>
-> & {
+export type UpdateMissionPayload = Partial<Omit<CreateMissionPayload, 'prospectId'>> & {
   faisabiliteConclusion?: string;
   faisabiliteNotes?: string;
   montantDevis?: number;

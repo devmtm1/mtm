@@ -60,11 +60,11 @@ const MODES: Record<string, string> = {
   autre: 'Autre',
 };
 
-const modeLibelle = (mode: string): string =>
+export const modeLibelle = (mode: string): string =>
   MODES[mode] ?? mode.replace(/_/g, ' ');
 
 /** 02/10/2026 à 17:08, à l'heure de Dakar (UTC). */
-function formatDateHeure(date: Date): string {
+export function formatDateHeure(date: Date): string {
   const jour = date.toLocaleDateString('fr-FR', {
     day: '2-digit',
     month: '2-digit',

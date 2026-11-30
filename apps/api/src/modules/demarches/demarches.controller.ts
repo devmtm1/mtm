@@ -450,6 +450,36 @@ export class DemarchesController {
     return document;
   }
 
+  /** Ce qui manque dans la mission avant de générer son protocole (liste vide : prêt à générer). */
+  @Get(':id/protocole/controle')
+  @RequirePermissions('demarches:valider')
+  controlerProtocole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.documents.controlerProtocole(id, user);
+  }
+
+  @Post(':id/protocole')
+  @RequirePermissions('demarches:valider')
+  async generateProtocol(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+  ) {
+    const document = await this.documents.generateProtocol(id, user);
+    await this.audit.record({
+      userId: user.id,
+      action: 'mission.protocole.genere',
+      entityType: 'DocumentMission',
+      entityId: document.id,
+      newValue: { missionId: id, version: document.version },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    return document;
+  }
+
   // --- Pièces et rapport ---
 
   @Get(':id/documents')

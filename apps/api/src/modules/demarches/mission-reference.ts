@@ -14,11 +14,13 @@
 export const REFERENCE_SETTING_KEYS = {
   mission: 'demarches.referenceFormat',
   facture: 'demarches.factureFormat',
+  protocole: 'demarches.protocoleFormat',
   codes: 'demarches.codesFamille',
 } as const;
 
 export const FORMAT_MISSION_DEFAUT = 'MTM-{code}-{seq:3}/{annee}';
 export const FORMAT_FACTURE_DEFAUT = 'MTM-FAC-{code}-{seq:3}/{annee}';
+export const FORMAT_PROTOCOLE_DEFAUT = 'MTM-PRO-{code}-{seq:3}/{annee}';
 export const CODES_FAMILLE_DEFAUT: Record<string, string> = {
   verification: 'VF',
   demarche: 'DA',
