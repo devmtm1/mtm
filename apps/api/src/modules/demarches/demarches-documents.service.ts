@@ -19,6 +19,8 @@ import {
   type MissionReportData,
 } from './mission-report-renderer';
 import { renderMissionFacture } from './mission-facture-renderer';
+import { renderMissionProtocol } from './mission-protocol-renderer';
+import { controleProtocole } from './mission-protocole-controle';
 import { MissionReferencesService } from './mission-references.service';
 import { syntheseReglement } from './mission-paiements';
 import { libellePieceIdentite } from './identite-client';
@@ -341,6 +343,216 @@ export class DemarchesDocumentsService {
       }),
     );
     return lues.filter((photo) => photo !== null);
+  }
+
+  /**
+   * Ce qui manque dans la mission avant de générer le protocole. Rien n'est bloquant : la liste sert à prévenir la personne
+   * qui génère, pour qu'elle complète la fiche (ou choisisse de produire un brouillon).
+   */
+  async controlerProtocole(missionId: string, user: DemarchesUser) {
+    await this.access.ensureAccessible(missionId, user);
+    const mission = await this.prisma.missionVerification.findUnique({
+      where: { id: missionId },
+      select: {
+        localisation: true,
+        commune: true,
+        referenceFoncier: true,
+        vendeurDeclare: true,
+        dateVisitePrevue: true,
+        contactSite: true,
+        montantDevis: true,
+        responsableId: true,
+        prospect: {
+          select: {
+            dateNaissance: true,
+            lieuNaissance: true,
+            nationalite: true,
+            adresse: true,
+            telephone: true,
+            numeroPieceIdentite: true,
+            pieceValiditeLe: true,
+          },
+        },
+        _count: { select: { paiements: true } },
+      },
+    });
+    if (!mission) throw new NotFoundException('Mission introuvable');
+    const manques = controleProtocole({
+      localisation: mission.localisation,
+      commune: mission.commune,
+      referenceFoncier: mission.referenceFoncier,
+      vendeurDeclare: mission.vendeurDeclare,
+      dateVisitePrevue: mission.dateVisitePrevue,
+      contactSite: mission.contactSite,
+      montantDevis: nombre(mission.montantDevis),
+      nombrePaiements: mission._count.paiements,
+      responsable: mission.responsableId !== null,
+      client: {
+        dateNaissance: mission.prospect.dateNaissance,
+        lieuNaissance: mission.prospect.lieuNaissance,
+        nationalite: mission.prospect.nationalite,
+        adresse: mission.prospect.adresse,
+        telephone: mission.prospect.telephone,
+        pieceNumero: mission.prospect.numeroPieceIdentite,
+        pieceExpireLe: mission.prospect.pieceValiditeLe,
+      },
+    });
+    return { complet: manques.length === 0, manques };
+  }
+
+  /**
+   * Génère le protocole d’accord de prestation pour une vérification foncière.
+   * Sa référence est conservée lors des régénérations ; la pièce reste interne
+   * jusqu’à publication explicite par un utilisateur habilité.
+   */
+  async generateProtocol(missionId: string, user: DemarchesUser) {
+    await this.access.ensureAccessible(missionId, user);
+    const mission = await this.prisma.missionVerification.findUnique({
+      where: { id: missionId },
+      include: {
+        prospect: {
+          select: {
+            nom: true,
+            prenom: true,
+            email: true,
+            telephone: true,
+            dateNaissance: true,
+            lieuNaissance: true,
+            adresse: true,
+            nationalite: true,
+            typePieceIdentite: true,
+            numeroPieceIdentite: true,
+            pieceValiditeLe: true,
+          },
+        },
+        terrain: {
+          select: { nom: true, referenceInterne: true },
+        },
+        responsable: { select: { firstName: true, lastName: true } },
+        paiements: { orderBy: { datePaiement: 'asc' } },
+      },
+    });
+    if (!mission) throw new NotFoundException('Mission introuvable');
+
+    const protocoleReference =
+      mission.protocoleReference ??
+      (await this.references.prochaine('protocole', mission.typeVerification));
+    const dateEmission = mission.protocoleEmisLe ?? new Date();
+    const version =
+      (await this.prisma.documentMission.count({
+        where: { missionId, type: 'protocole', isGenerated: true },
+      })) + 1;
+    // Le règlement vient des paiements enregistrés, comme sur la facture : les deux documents ne peuvent pas se contredire.
+    const paiementsProtocole = (mission.paiements ?? []).map((paiement) => ({
+      datePaiement: paiement.datePaiement,
+      montantEnvoye: Number(paiement.montantEnvoye),
+      frais: Number(paiement.frais),
+      montantNet: Number(paiement.montantNet),
+      mode: paiement.mode,
+      reference: paiement.reference,
+    }));
+    const synthese = syntheseReglement(
+      nombre(mission.montantDevis),
+      paiementsProtocole,
+    );
+    const dernierPaiement = paiementsProtocole.at(-1) ?? null;
+    const buffer = renderMissionProtocol({
+      reference: protocoleReference,
+      issuedAt: dateEmission,
+      version,
+      company: await this.companyInfo(),
+      mission: {
+        typeVerification: mission.typeVerification,
+        objectif: mission.objectif,
+        localisation: mission.localisation,
+        region: mission.region,
+        commune: mission.commune,
+        departement: mission.departement,
+        quartier: mission.quartier,
+        lot: mission.lot,
+        parcelle: mission.parcelle,
+        natureBien: mission.natureBien,
+        superficieAnnoncee: nombre(mission.superficieAnnoncee),
+        referenceFoncier: mission.referenceFoncier,
+        vendeurDeclare: mission.vendeurDeclare,
+        latitude: nombre(mission.latitude),
+        longitude: nombre(mission.longitude),
+        dateVisitePrevue: mission.dateVisitePrevue,
+        heureVisite: mission.heureVisite,
+        lieuRdv: mission.lieuRdv,
+        dateDebutRecherche: mission.dateDebutRecherche,
+        dateRemiseRapport: mission.dateRemiseRapport,
+        contactSite: mission.contactSite,
+      },
+      reglement: {
+        montantConvenu: synthese.montantConvenu,
+        totalEnvoye: synthese.totalEnvoye,
+        solde: synthese.solde,
+        statut: synthese.statut,
+        nombrePaiements: paiementsProtocole.length,
+        dernierPaiement: dernierPaiement
+          ? {
+              date: dernierPaiement.datePaiement,
+              mode: dernierPaiement.mode,
+              reference: dernierPaiement.reference,
+            }
+          : null,
+      },
+      client: {
+        nom:
+          [mission.prospect.prenom, mission.prospect.nom]
+            .filter(Boolean)
+            .join(' ') || 'Client non renseigné',
+        dateNaissance: mission.prospect.dateNaissance,
+        lieuNaissance: mission.prospect.lieuNaissance,
+        nationalite: mission.prospect.nationalite,
+        adresse: mission.prospect.adresse,
+        telephone: mission.prospect.telephone,
+        email: mission.prospect.email,
+        pieceType: mission.prospect.typePieceIdentite,
+        pieceNumero: mission.prospect.numeroPieceIdentite,
+        pieceDelivreeLe: null,
+        pieceExpireLe: mission.prospect.pieceValiditeLe,
+      },
+      terrain: mission.terrain,
+      responsable: nomComplet(mission.responsable),
+      villeEmission: 'Dakar',
+    });
+
+    const file = {
+      buffer,
+      mimetype: 'application/pdf',
+      originalname: 'protocole-verification-fonciere.pdf',
+      size: buffer.length,
+    } as Express.Multer.File;
+    const uploaded = await this.cloudinary.upload(
+      file,
+      `demarches/${missionId}/protocoles`,
+      false,
+    );
+    const document = await this.prisma.documentMission.create({
+      data: {
+        missionId,
+        type: 'protocole',
+        // Chaque génération est une nouvelle version traçable : le titre la distingue dans la liste des pièces.
+        title: `Protocole ${protocoleReference} — document n° ${version}`,
+        isGenerated: true,
+        isPublic: false,
+        version,
+        storageKey: uploaded.publicId,
+        resourceType: uploaded.resourceType,
+        createdById: user.id,
+      },
+      include: documentInclude,
+    });
+
+    if (!mission.protocoleReference) {
+      await this.prisma.missionVerification.update({
+        where: { id: missionId },
+        data: { protocoleReference, protocoleEmisLe: dateEmission },
+      });
+    }
+    return document;
   }
 
   /**

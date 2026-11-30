@@ -18,6 +18,7 @@ import type {
   PaiementMissionPayload,
   ReglementsMission,
   UpdateMissionPayload,
+  ControleProtocole,
 } from '../../models/mission.model';
 
 /** Missions de vérification foncière (J2.2, section 14 du cahier des charges). */
@@ -119,7 +120,10 @@ export class DemarchesApiService {
     paiementId: string,
     payload: Partial<PaiementMissionPayload>,
   ): Observable<PaiementMission> {
-    return this.http.patch<PaiementMission>(`${this.baseUrl}/${id}/paiements/${paiementId}`, payload);
+    return this.http.patch<PaiementMission>(
+      `${this.baseUrl}/${id}/paiements/${paiementId}`,
+      payload,
+    );
   }
 
   removePaiement(id: string, paiementId: string): Observable<{ success: boolean }> {
@@ -129,6 +133,16 @@ export class DemarchesApiService {
   /** Génère (ou régénère) la facture : même numéro, situation à jour. */
   generateFacture(id: string): Observable<DocumentMission> {
     return this.http.post<DocumentMission>(`${this.baseUrl}/${id}/facture`, {});
+  }
+
+  /** Ce qui manque dans la mission avant de générer son protocole. */
+  controlerProtocole(id: string): Observable<ControleProtocole> {
+    return this.http.get<ControleProtocole>(`${this.baseUrl}/${id}/protocole/controle`);
+  }
+
+  /** Génère le protocole d’accord de prestation et l’archive dans le dossier. */
+  generateProtocol(id: string): Observable<DocumentMission> {
+    return this.http.post<DocumentMission>(`${this.baseUrl}/${id}/protocole`, {});
   }
 
   // --- Pièces et rapport ---

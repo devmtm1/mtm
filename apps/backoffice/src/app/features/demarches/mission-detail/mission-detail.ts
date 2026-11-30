@@ -35,6 +35,7 @@ import { TerrainsApiService } from '../../../core/services/api/terrains-api.serv
 import type { TerrainCatalogueItem } from '../../../core/models/terrain.model';
 import type {
   DocumentMission,
+  ElementManquantProtocole,
   EtapeMission,
   MissionCollaborateur,
   MissionDetail as MissionDetailModel,
@@ -65,7 +66,10 @@ import {
 } from '../mission-status';
 import { ConfirmService } from '../../../shared/dialogs/confirm-dialog';
 import { FilDiscussion } from '../../../shared/components/fil-discussion/fil-discussion';
-import { FicheOnglets, type OngletFiche } from '../../../shared/components/fiche-client/fiche-onglets';
+import {
+  FicheOnglets,
+  type OngletFiche,
+} from '../../../shared/components/fiche-client/fiche-onglets';
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
 
 /**
@@ -75,6 +79,21 @@ import { TachesDossier } from '../../../shared/components/taches-dossier/taches-
  * famille de la prestation et vient des options de l'API, car un dépôt de
  * bail ne franchit pas les étapes d'une vérification foncière.
  */
+/** « Client : … » « Bien : … » : ce qui manque, rangé par rubrique du protocole. */
+export function messageProtocoleIncomplet(manques: ElementManquantProtocole[]): string {
+  const rubriques = [...new Set(manques.map((m) => m.rubrique))];
+  return [
+    'Il manque, dans la fiche de la mission :',
+    ...rubriques.map(
+      (rubrique) =>
+        `• ${rubrique} : ${manques
+          .filter((m) => m.rubrique === rubrique)
+          .map((m) => m.libelle)
+          .join(' ; ')}`,
+    ),
+  ].join('\n');
+}
+
 const PARCOURS_VERIFICATION = [
   'demande',
   'faisabilite',
@@ -182,9 +201,7 @@ export class MissionDetail implements OnInit {
   });
 
   /** Vrai pour le parcours historique, qui a ses écrans dédiés. */
-  protected readonly estVerification = computed(
-    () => this.famille() === 'verification',
-  );
+  protected readonly estVerification = computed(() => this.famille() === 'verification');
 
   /** Étapes du parcours, fins de parcours exclues : c'est le fil de lecture. */
   protected readonly parcours = computed(() => {
@@ -249,44 +266,38 @@ export class MissionDetail implements OnInit {
    */
   protected readonly etapesSelectionnables = computed(() => {
     const table = this.options().parcoursParFamille ?? {};
-    const toutes = table[this.famille()] ?? [
-      ...PARCOURS_VERIFICATION,
-      ...ETAPES_TERMINALES,
-    ];
+    const toutes = table[this.famille()] ?? [...PARCOURS_VERIFICATION, ...ETAPES_TERMINALES];
     return toutes.filter((etape) => etape !== 'cloturee' || this.canValidate());
   });
 
   /** Constats rattachés à une étape donnée, pour les parcours génériques. */
   protected constatsDeLEtape(code: string) {
-    return (this.mission()?.etapes ?? []).filter(
-      (etape) => etape.type === code,
-    );
+    return (this.mission()?.etapes ?? []).filter((etape) => etape.type === code);
   }
 
   /** Constats de terrain et administrations, séparés comme dans le rapport. */
   protected readonly constatsPhysiques = computed(() =>
-    (this.mission()?.etapes ?? []).filter(
-      (etape) => etape.type === 'verification_physique',
-    ),
+    (this.mission()?.etapes ?? []).filter((etape) => etape.type === 'verification_physique'),
   );
   protected readonly constatsAdministratifs = computed(() =>
-    (this.mission()?.etapes ?? []).filter(
-      (etape) => etape.type === 'verification_administrative',
-    ),
+    (this.mission()?.etapes ?? []).filter((etape) => etape.type === 'verification_administrative'),
   );
   protected readonly rapports = computed(() =>
     (this.mission()?.documents ?? []).filter((doc) => doc.type === 'rapport'),
   );
   protected readonly pieces = computed(() =>
-    (this.mission()?.documents ?? []).filter(
-      (doc) => doc.type !== 'rapport' && !doc.etapeId,
-    ),
+    (this.mission()?.documents ?? []).filter((doc) => doc.type !== 'rapport' && !doc.etapeId),
   );
   protected readonly onglet = signal('parcours');
   protected readonly onglets = computed<OngletFiche[]>(() => [
     { id: 'parcours', libelle: 'Parcours', icone: 'etapes' },
     { id: 'reglements', libelle: 'Prix et règlements', icone: 'paiements' },
-    { id: 'pieces', libelle: 'Pièces du dossier', icone: 'documents', pastille: this.pieces().length || null },
+    {
+      id: 'pieces',
+      libelle: 'Pièces du dossier',
+      icone: 'documents',
+      pastille: this.pieces().length || null,
+    },
     { id: 'suivi', libelle: 'Tâches et échanges', icone: 'suivi' },
   ]);
   protected readonly estTerminee = computed(() =>
@@ -305,6 +316,20 @@ export class MissionDetail implements OnInit {
     localisation: [''],
     commune: [''],
     region: [''],
+    departement: [''],
+    quartier: [''],
+    lot: [''],
+    parcelle: [''],
+    natureBien: ['terrain'],
+    superficieAnnoncee: [null as number | null],
+    referenceFoncier: [''],
+    vendeurDeclare: [''],
+    dateVisitePrevue: [''],
+    heureVisite: [''],
+    lieuRdv: [''],
+    contactSite: [''],
+    dateDebutRecherche: [''],
+    dateRemiseRapport: [''],
     urgence: [''],
     dateEcheance: [''],
     budgetAnnonce: [null as number | null],
@@ -325,7 +350,6 @@ export class MissionDetail implements OnInit {
     reserves: [''],
     recommandation: [''],
   });
-
 
   protected readonly actionsPlus = computed<GroupeMenu[]>(() => [
     {
@@ -429,17 +453,13 @@ export class MissionDetail implements OnInit {
     return label(TYPES_DOCUMENT, type);
   }
 
-  protected personne(
-    valeur: { firstName: string | null; lastName: string | null } | null,
-  ): string {
+  protected personne(valeur: { firstName: string | null; lastName: string | null } | null): string {
     return nomPersonne(valeur);
   }
 
   /** Pièces rattachées à un constat précis : photos de cette visite-là. */
   protected piecesDuConstat(constatId: string): DocumentMission[] {
-    return (this.mission()?.documents ?? []).filter(
-      (document) => document.etapeId === constatId,
-    );
+    return (this.mission()?.documents ?? []).filter((document) => document.etapeId === constatId);
   }
 
   protected photosDuConstat(constatId: string): DocumentMission[] {
@@ -482,9 +502,8 @@ export class MissionDetail implements OnInit {
         .join(' · ');
     }
     return (
-      [mission.localisation, mission.commune, mission.region]
-        .filter(Boolean)
-        .join(', ') || 'Localisation non précisée'
+      [mission.localisation, mission.commune, mission.region].filter(Boolean).join(', ') ||
+      'Localisation non précisée'
     );
   }
 
@@ -506,10 +525,7 @@ export class MissionDetail implements OnInit {
       resultats: this.options().resultatsAdministration ?? [],
     }).subscribe((payload) => {
       if (!payload) return;
-      this.executer(
-        this.api.addEtape(mission.id, payload),
-        'Constat enregistré',
-      );
+      this.executer(this.api.addEtape(mission.id, payload), 'Constat enregistré');
     });
   }
 
@@ -524,10 +540,7 @@ export class MissionDetail implements OnInit {
       resultats: this.options().resultatsAdministration ?? [],
     }).subscribe((payload) => {
       if (!payload) return;
-      this.executer(
-        this.api.updateEtape(mission.id, constat.id, payload),
-        'Constat mis à jour',
-      );
+      this.executer(this.api.updateEtape(mission.id, constat.id, payload), 'Constat mis à jour');
     });
   }
 
@@ -555,10 +568,28 @@ export class MissionDetail implements OnInit {
         localisation: texte(valeur.localisation),
         commune: texte(valeur.commune),
         region: texte(valeur.region),
-        urgence: valeur.urgence || undefined,
-        dateEcheance: valeur.dateEcheance
-          ? new Date(valeur.dateEcheance).toISOString()
+        departement: texte(valeur.departement),
+        quartier: texte(valeur.quartier),
+        lot: texte(valeur.lot),
+        parcelle: texte(valeur.parcelle),
+        natureBien: texte(valeur.natureBien),
+        superficieAnnoncee: valeur.superficieAnnoncee ?? undefined,
+        referenceFoncier: texte(valeur.referenceFoncier),
+        vendeurDeclare: texte(valeur.vendeurDeclare),
+        dateVisitePrevue: valeur.dateVisitePrevue
+          ? new Date(valeur.dateVisitePrevue).toISOString()
           : undefined,
+        heureVisite: texte(valeur.heureVisite),
+        lieuRdv: texte(valeur.lieuRdv),
+        contactSite: texte(valeur.contactSite),
+        dateDebutRecherche: valeur.dateDebutRecherche
+          ? new Date(valeur.dateDebutRecherche).toISOString()
+          : undefined,
+        dateRemiseRapport: valeur.dateRemiseRapport
+          ? new Date(valeur.dateRemiseRapport).toISOString()
+          : undefined,
+        urgence: valeur.urgence || undefined,
+        dateEcheance: valeur.dateEcheance ? new Date(valeur.dateEcheance).toISOString() : undefined,
         budgetAnnonce: valeur.budgetAnnonce ?? undefined,
       }),
       'Demande mise à jour',
@@ -570,7 +601,9 @@ export class MissionDetail implements OnInit {
     const mission = this.mission();
     if (!mission) return;
     this.confirmer
-      .ask(`Supprimer définitivement la mission ${mission.referenceInterne ?? ''} ? Constats et pièces seront perdus. Cette action est tracée.`)
+      .ask(
+        `Supprimer définitivement la mission ${mission.referenceInterne ?? ''} ? Constats et pièces seront perdus. Cette action est tracée.`,
+      )
       .subscribe((confirme) => {
         if (!confirme) return;
         this.api.remove(mission.id).subscribe({
@@ -626,10 +659,7 @@ export class MissionDetail implements OnInit {
         confirmLabel: 'Abandonner la mission',
       }).subscribe((justification) => {
         if (!justification) return;
-        this.executer(
-          this.api.transition(mission.id, statut, justification),
-          'Mission abandonnée',
-        );
+        this.executer(this.api.transition(mission.id, statut, justification), 'Mission abandonnée');
       });
       return;
     }
@@ -646,10 +676,7 @@ export class MissionDetail implements OnInit {
   protected affecter(responsableId: string): void {
     const mission = this.mission();
     if (!mission || responsableId === (mission.responsable?.id ?? '')) return;
-    this.executer(
-      this.api.update(mission.id, { responsableId }),
-      'Mission confiée',
-    );
+    this.executer(this.api.update(mission.id, { responsableId }), 'Mission confiée');
   }
 
   protected genererRapport(): void {
@@ -659,6 +686,41 @@ export class MissionDetail implements OnInit {
       this.api.generateReport(mission.id, this.avecPhotos()),
       'Rapport généré et publié dans l’espace client',
     );
+  }
+
+  /**
+   * Avant de générer, on dit ce qui manque dans la fiche : un protocole sans prix, sans pièce d'identité ou sans date de visite
+   * n'est pas signable. Rien n'est bloquant — la personne peut compléter la fiche d'abord, ou produire un brouillon.
+   */
+  protected genererProtocole(): void {
+    const mission = this.mission();
+    if (!mission) return;
+    const generer = () =>
+      this.executer(
+        this.api.generateProtocol(mission.id),
+        'Protocole généré et archivé dans les pièces du dossier',
+      );
+    this.api.controlerProtocole(mission.id).subscribe({
+      next: (controle) => {
+        if (controle.complet) {
+          generer();
+          return;
+        }
+        this.confirmer
+          .ask({
+            title: 'Le protocole n’est pas complet',
+            message: `${messageProtocoleIncomplet(controle.manques)}\n\nComplétez la fiche, ou générez un brouillon à ne pas faire signer en l’état.`,
+            confirmLabel: 'Générer un brouillon',
+            cancelLabel: 'Compléter d’abord',
+            danger: false,
+          })
+          .subscribe((confirme) => {
+            if (confirme) generer();
+          });
+      },
+      // Si le contrôle lui-même échoue, on ne bloque pas : le serveur reste juge de la génération.
+      error: () => generer(),
+    });
   }
 
   protected televerser(evenement: Event, type: string, etapeId?: string): void {
@@ -678,9 +740,7 @@ export class MissionDetail implements OnInit {
     if (!mission) return;
     this.executer(
       this.api.setDocumentVisibility(mission.id, document.id, !document.isPublic),
-      document.isPublic
-        ? 'Pièce retirée de l’espace client'
-        : 'Pièce visible par le client',
+      document.isPublic ? 'Pièce retirée de l’espace client' : 'Pièce visible par le client',
     );
   }
 
@@ -689,10 +749,7 @@ export class MissionDetail implements OnInit {
     if (!mission) return;
     this.confirmer.ask('Supprimer cette pièce du dossier ?').subscribe((confirme) => {
       if (!confirme) return;
-      this.executer(
-        this.api.removeDocument(mission.id, document.id),
-        'Pièce supprimée',
-      );
+      this.executer(this.api.removeDocument(mission.id, document.id), 'Pièce supprimée');
     });
   }
 
@@ -752,6 +809,20 @@ export class MissionDetail implements OnInit {
       localisation: mission.localisation ?? '',
       commune: mission.commune ?? '',
       region: mission.region ?? '',
+      departement: mission.departement ?? '',
+      quartier: mission.quartier ?? '',
+      lot: mission.lot ?? '',
+      parcelle: mission.parcelle ?? '',
+      natureBien: mission.natureBien ?? 'terrain',
+      superficieAnnoncee: nombre(mission.superficieAnnoncee),
+      referenceFoncier: mission.referenceFoncier ?? '',
+      vendeurDeclare: mission.vendeurDeclare ?? '',
+      dateVisitePrevue: mission.dateVisitePrevue ? mission.dateVisitePrevue.slice(0, 10) : '',
+      heureVisite: mission.heureVisite ?? '',
+      lieuRdv: mission.lieuRdv ?? '',
+      contactSite: mission.contactSite ?? '',
+      dateDebutRecherche: mission.dateDebutRecherche ? mission.dateDebutRecherche.slice(0, 10) : '',
+      dateRemiseRapport: mission.dateRemiseRapport ? mission.dateRemiseRapport.slice(0, 10) : '',
       urgence: mission.urgence,
       dateEcheance: mission.dateEcheance ? mission.dateEcheance.slice(0, 10) : '',
       budgetAnnonce: nombre(mission.budgetAnnonce),

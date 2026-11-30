@@ -146,6 +146,85 @@
                 </mat-form-field>
 
                 <mat-form-field appearance="outline">
+                  <mat-label>Département</mat-label>
+                  <input matInput formControlName="departement" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Quartier / Localité</mat-label>
+                  <input matInput formControlName="quartier" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Nature du bien</mat-label>
+                  <mat-select formControlName="natureBien">
+                    <mat-option value="terrain">Terrain</mat-option>
+                    <mat-option value="maison">Maison</mat-option>
+                    <mat-option value="villa">Villa</mat-option>
+                    <mat-option value="appartement">Appartement</mat-option>
+                    <mat-option value="autre">Autre</mat-option>
+                  </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Superficie annoncée (m²)</mat-label>
+                  <input matInput type="number" min="0" formControlName="superficieAnnoncee" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Lot</mat-label>
+                  <input matInput formControlName="lot" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Parcelle</mat-label>
+                  <input matInput formControlName="parcelle" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>Référence foncière</mat-label>
+                  <input matInput formControlName="referenceFoncier" placeholder="TF, bail, NICAD, délibération…" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>Vendeur ou détenteur déclaré</mat-label>
+                  <input matInput formControlName="vendeurDeclare" />
+                </mat-form-field>
+
+                <p class="form-section-title wide">Planification du protocole</p>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Date prévue de visite</mat-label>
+                  <input matInput type="date" formControlName="dateVisitePrevue" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Heure de rendez-vous</mat-label>
+                  <input matInput type="time" formControlName="heureVisite" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>Lieu de rendez-vous</mat-label>
+                  <input matInput formControlName="lieuRdv" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="wide">
+                  <mat-label>Personne à contacter sur le site</mat-label>
+                  <input matInput formControlName="contactSite" placeholder="Nom et téléphone" />
+                  <mat-hint>Reprise dans le protocole</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Début des recherches</mat-label>
+                  <input matInput type="date" formControlName="dateDebutRecherche" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Remise prévisionnelle</mat-label>
+                  <input matInput type="date" formControlName="dateRemiseRapport" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
                   <mat-label>Échéance promise</mat-label>
                   <input matInput type="date" formControlName="dateEcheance" />
                   <mat-hint>Sert à l’alerte « échéance dépassée »</mat-hint>
@@ -973,6 +1052,17 @@
         </div>
         @if (canModify() && !estTerminee()) {
           <span class="detail-section__actions">
+            @if (canValidate()) {
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="saving()"
+                (click)="genererProtocole()"
+              >
+                <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>
+                Générer le protocole
+              </button>
+            }
             <label class="upload-button">
               <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Ajouter une photo
               <input
