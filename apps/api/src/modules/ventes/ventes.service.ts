@@ -291,6 +291,10 @@ export class VentesService {
             paysResidence: true,
             besoins: true,
             preferences: true,
+            // Existence du compte d'espace client : le dossier dit si son client peut déjà le suivre en ligne.
+            clientUser: {
+              select: { id: true, createdAt: true, lastLoginAt: true },
+            },
           },
         },
         terrain: {
