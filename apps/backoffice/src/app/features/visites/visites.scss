@@ -1,0 +1,24 @@
+.visites-page {
+  display: grid;
+  gap: 16px;
+}
+
+.visites-skeleton {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+}
+
+.cell-sub {
+  display: block;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+}
+
+.numero {
+  white-space: nowrap;
+}
+
+app-pagination {
+  --pagination-gutter: 0px;
+}

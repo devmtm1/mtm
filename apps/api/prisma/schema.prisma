@@ -82,6 +82,8 @@ model User {
   protocolesCrees          ProtocoleDossier[]     @relation("ProtocoleCreator")
   protocolesFichiers       ProtocoleFichier[]     @relation("ProtocoleFichierCreator")
   materielAffecte          Materiel[]             @relation("MaterielAffecteA")
+  visitesTerrain           VisiteTerrain[]        @relation("VisiteTerrainAuteur")
+  visitesTerrainFichiers   VisiteTerrainFichier[] @relation("VisiteTerrainFichierAuteur")
   materielCree             Materiel[]             @relation("MaterielCreateur")
   materielMouvements       MaterielMouvement[]    @relation("MaterielMouvementAuteur")
   materielEntretiens       MaterielEntretien[]    @relation("MaterielEntretienAuteur")
@@ -350,6 +352,7 @@ model Terrain {
   reservationRequests      ReservationRequest[]
   commercialResponsableId  String?
   commercialResponsable    User?                 @relation("TerrainCommercial", fields: [commercialResponsableId], references: [id], onDelete: SetNull)
+  visitesTerrain           VisiteTerrain[]
   medias                   TerrainMedia[]
   documents                TerrainDocument[]
   mandatLots               MandatLot[]
@@ -3628,4 +3631,73 @@ model MaterielInventaireLigne {
 
   @@unique([inventaireId, numero])
   @@map("materiels_inventaires_lignes")
+}
+
+
+// ---------------------------------------------------------------------------
+// Visites de terrain : ce que l'équipe a constaté sur place, enregistré à son retour
+// (constats, photos, vidéos courtes, rapports). Interne : rien n'est publié sur le site.
+// ---------------------------------------------------------------------------
+
+model VisiteTerrain {
+  id               String   @id @default(uuid())
+  /// VT-2026-0001 : attribuée à l'enregistrement, jamais réutilisée.
+  referenceInterne String   @unique
+  /// Le terrain du catalogue visité ; vide pour un lieu qui n'y est pas (espace repéré, futur mandat).
+  terrainId        String?
+  terrain          Terrain? @relation(fields: [terrainId], references: [id], onDelete: SetNull)
+  /// Lieu décrit librement quand il n'y a pas de terrain du catalogue.
+  lieu             String?
+  commune          String?
+
+  dateVisite DateTime @db.Date
+  heure      String?
+  /// premiere | suivi | contre_visite | autre
+  motif      String   @default("premiere")
+  /// Les personnes présentes, en toutes lettres.
+  equipe     String?
+  latitude   Decimal? @db.Decimal(10, 7)
+  longitude  Decimal? @db.Decimal(10, 7)
+
+  acces         String?
+  environnement String?
+  occupation    String?
+  constructions String?
+  risques       String?
+  observations  String?
+  /// rien_a_signaler | a_surveiller | a_traiter
+  conclusion    String  @default("rien_a_signaler")
+  /// Ce qu'il reste à faire, quand la conclusion n'est pas « rien à signaler ».
+  suite         String?
+
+  auteurId  String?
+  auteur    User?    @relation("VisiteTerrainAuteur", fields: [auteurId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fichiers VisiteTerrainFichier[]
+
+  @@index([terrainId, dateVisite])
+  @@index([auteurId])
+  @@index([dateVisite])
+  @@index([conclusion])
+  @@map("visites_terrain")
+}
+
+model VisiteTerrainFichier {
+  id           String        @id @default(uuid())
+  visiteId     String
+  visite       VisiteTerrain @relation(fields: [visiteId], references: [id], onDelete: Cascade)
+  /// photo | video | document
+  role         String
+  title        String?
+  storageKey   String
+  resourceType String
+  taille       Int?
+  createdById  String?
+  createdBy    User?         @relation("VisiteTerrainFichierAuteur", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+
+  @@index([visiteId, role])
+  @@map("visites_terrain_fichiers")
 }

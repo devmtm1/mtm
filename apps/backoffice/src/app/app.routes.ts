@@ -400,6 +400,24 @@ export const routes: Routes = [
           import('./features/documents/documents').then((m) => m.DocumentsPage),
       },
       {
+        path: 'visites',
+        title: 'Visites de terrain',
+        canActivate: [permissionsGuard(['visites:consulter'])],
+        loadComponent: () => import('./features/visites/visites').then((m) => m.VisitesPage),
+      },
+      {
+        path: 'visites/nouvelle',
+        title: 'Nouvelle visite de terrain',
+        canActivate: [permissionsGuard(['visites:creer'])],
+        loadComponent: () => import('./features/visites/visite-nouvelle').then((m) => m.VisiteNouvellePage),
+      },
+      {
+        path: 'visites/:id',
+        title: 'Visite de terrain',
+        canActivate: [permissionsGuard(['visites:consulter'])],
+        loadComponent: () => import('./features/visites/visite-fiche').then((m) => m.VisiteFichePage),
+      },
+      {
         path: 'materiel',
         title: 'Patrimoine matériel',
         canActivate: [permissionsGuard(['materiel:consulter'])],

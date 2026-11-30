@@ -1,0 +1,173 @@
+<section class="visites-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Biens</p>
+      <h1 class="page-header__title">Visites de terrain</h1>
+      <p class="page-header__subtitle">
+        Ce que l’équipe a vu sur place : constats, photos, vidéos courtes et rapports, enregistrés à son retour.
+      </p>
+    </div>
+    <div class="page-header__actions">
+      @if (canCreer) {
+        <a mat-flat-button color="primary" routerLink="/visites/nouvelle">
+          <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvelle visite
+        </a>
+      }
+    </div>
+  </header>
+
+  <section class="kpi-row" aria-label="Tableau de bord">
+    @if (!tableau()) {
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="kpi skeleton" aria-hidden="true"></div>
+      }
+    } @else {
+      @for (indicateur of indicateurs; track indicateur.cle) {
+        <button type="button" class="kpi" [class]="'kpi kpi--' + indicateur.ton" (click)="appliquerIndicateur(indicateur)">
+          <span class="kpi__icon">
+            @switch (indicateur.icone) {
+              @case ('traiter') {
+                <svg lucideTriangleAlert aria-hidden="true"></svg>
+              }
+              @case ('surveiller') {
+                <svg lucideEye aria-hidden="true"></svg>
+              }
+              @case ('recentes') {
+                <svg lucideClock aria-hidden="true"></svg>
+              }
+              @default {
+                <svg lucideMapPin aria-hidden="true"></svg>
+              }
+            }
+          </span>
+          <span class="kpi__body">
+            <strong>{{ indicateur.valeur(tableau()!) }}</strong>
+            <span>{{ indicateur.libelle }}</span>
+            <small>{{ indicateur.detail }}</small>
+          </span>
+        </button>
+      }
+    }
+  </section>
+
+  <section class="page-section" aria-labelledby="visites-titre">
+    <div class="list-toolbar">
+      <div class="list-toolbar__title">
+        <h2 id="visites-titre">Visites</h2>
+        <p>
+          @if (chargement()) {
+            Chargement…
+          } @else {
+            {{ total() }} visite{{ total() > 1 ? 's' : '' }}{{ terrainId() ? ' pour ce bien' : '' }}
+          }
+        </p>
+      </div>
+      <form class="list-filters" [formGroup]="filters" (ngSubmit)="$event.preventDefault()">
+        <mat-form-field appearance="outline" class="list-filters__search" subscriptSizing="dynamic">
+          <mat-label>Rechercher</mat-label>
+          <svg matPrefix class="list-filters__icon" lucideSearch aria-hidden="true"></svg>
+          <input matInput formControlName="q" placeholder="N° de visite, lieu, commune…" autocomplete="off" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Motif</mat-label>
+          <mat-select formControlName="motif">
+            <mat-option value="">Tous</mat-option>
+            @for (motif of options()?.motifs ?? []; track motif.valeur) {
+              <mat-option [value]="motif.valeur">{{ motif.libelle }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Conclusion</mat-label>
+          <mat-select formControlName="conclusion">
+            <mat-option value="">Toutes</mat-option>
+            @for (conclusion of options()?.conclusions ?? []; track conclusion.valeur) {
+              <mat-option [value]="conclusion.valeur">{{ conclusion.libelle }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (filtreActif()) {
+          <button mat-button type="button" class="list-filters__reset" (click)="effacerFiltres()">
+            <svg class="btn-icon" lucideX aria-hidden="true"></svg>Effacer
+          </button>
+        }
+      </form>
+    </div>
+
+    @if (chargement()) {
+      <div class="visites-skeleton">
+        <div class="skeleton" style="height: 52px"></div>
+        <div class="skeleton" style="height: 52px"></div>
+        <div class="skeleton" style="height: 52px"></div>
+      </div>
+    } @else if (erreur()) {
+      <div class="empty-state">
+        <svg lucideTriangleAlert aria-hidden="true"></svg>
+        <h3>Les visites ne se chargent pas</h3>
+        <p>Réessayez dans un instant.</p>
+        <button mat-stroked-button type="button" (click)="charger()">Réessayer</button>
+      </div>
+    } @else if (!visites().length) {
+      <div class="empty-state">
+        <svg lucideMapPin aria-hidden="true"></svg>
+        @if (filtreActif()) {
+          <h3>Aucune visite ne correspond</h3>
+          <p>Modifiez la recherche ou effacez les filtres.</p>
+          <button mat-stroked-button type="button" (click)="effacerFiltres()">Effacer les filtres</button>
+        } @else {
+          <h3>Aucune visite enregistrée</h3>
+          <p>De retour du terrain, enregistrez ce que vous avez vu : constats, photos, vidéo courte et rapport.</p>
+          @if (canCreer) {
+            <a mat-flat-button color="primary" routerLink="/visites/nouvelle">Nouvelle visite</a>
+          }
+        }
+      </div>
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Réf.</th>
+              <th>Date</th>
+              <th>Lieu</th>
+              <th>Motif</th>
+              <th>Enregistrée par</th>
+              <th>Conclusion</th>
+              <th class="is-right">Fichiers</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (visite of visites(); track visite.id) {
+              <tr class="is-clickable" (click)="ouvrir(visite.id)">
+                <td><strong class="numero">{{ visite.reference }}</strong></td>
+                <td>{{ visite.dateVisite | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  {{ visite.libelleLieu }}
+                  @if (visite.commune) {
+                    <small class="cell-sub">{{ visite.commune }}</small>
+                  }
+                </td>
+                <td>{{ visite.libelleMotif }}</td>
+                <td>{{ visite.auteur || '—' }}</td>
+                <td><span class="status-pill" [class]="'status-pill ' + ton(visite.conclusion)">{{ visite.libelleConclusion }}</span></td>
+                <td class="is-right">{{ visite.nombreFichiers }}</td>
+                <td class="is-right">
+                  <button mat-button type="button" (click)="ouvrir(visite.id); $event.stopPropagation()">Ouvrir</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [page]="page()"
+        [pageSize]="pageSize()"
+        [total]="total()"
+        nom="visite"
+        (pageChange)="changerPage($event)"
+        (pageSizeChange)="changerTaille($event)"
+      />
+    }
+  </section>
+</section>
