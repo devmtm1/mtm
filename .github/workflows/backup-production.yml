@@ -96,8 +96,10 @@ jobs:
           # Un secret collé avec un retour à la ligne, une espace ou des guillemets donne l'erreur cryptique
           # « AWS_ERROR_HTTP_INVALID_HEADER_VALUE » à l'envoi. Les étapes suivantes les retirent ; on le signale ici.
           for nom in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY; do
-            if printf '%s' "${!nom}" | grep -q '[[:space:]"\047]'; then
-              echo "::warning::$nom contient une espace, un retour à la ligne ou un guillemet : ils sont ignorés, mais ressaisissez ce secret proprement dans GitHub."
+            brut="${!nom}"
+            propre="$(printf '%s' "$brut" | LC_ALL=C tr -cd '[:graph:]' | tr -d '"\047')"
+            if [ "$propre" != "$brut" ]; then
+              echo "::warning::$nom contient une espace, un retour à la ligne, un guillemet ou un caractère non ASCII : ils sont retirés avant l'envoi, mais ressaisissez ce secret proprement dans GitHub."
             fi
           done
 
@@ -140,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           # Les secrets collés à la main portent parfois un retour à la ligne ou une espace : on les retire.
-          nettoyer() { printf '%s' "$1" | tr -d '[:space:]"\047'; }
+          nettoyer() { printf '%s' "$1" | LC_ALL=C tr -cd '[:graph:]' | tr -d '"\047'; }
           AWS_ACCESS_KEY_ID="$(nettoyer "$AWS_ACCESS_KEY_ID")"
           AWS_SECRET_ACCESS_KEY="$(nettoyer "$AWS_SECRET_ACCESS_KEY")"
           ENDPOINT="$(nettoyer "$ENDPOINT")"
@@ -149,6 +151,13 @@ jobs:
           # Backblaze signe avec sa vraie région, lue dans l'endpoint (« auto » ne vaut que pour Cloudflare R2).
           region="$(echo "$ENDPOINT" | sed -nE 's#^https://s3\.([^.]+)\.backblazeb2\.com.*#\1#p')"
           export AWS_DEFAULT_REGION="${region:-auto}"
+          echo "Stockage : hôte $(printf '%s' "$ENDPOINT" | sed -E 's#^https?://##; s#/.*$##'), région $AWS_DEFAULT_REGION"
+          echo "Longueurs (valeurs jamais affichées) : identifiant de clé ${#AWS_ACCESS_KEY_ID}, clé d'application ${#AWS_SECRET_ACCESS_KEY}, bucket ${#BUCKET}"
+          if ! sortie="$(aws s3api head-bucket --bucket "$BUCKET" --endpoint-url "$ENDPOINT" 2>&1)"; then
+            echo "::error::Le bucket n'est pas accessible avec ces identifiants. Réponse du stockage : $sortie"
+            exit 1
+          fi
+          echo "Accès au bucket : OK"
           # Quotidienne toujours ; hebdomadaire le dimanche ; mensuelle le 1er du mois. Chaque dossier a sa règle de purge.
           niveaux="daily"
           [ "$(date -u +%u)" = "7" ] && niveaux="$niveaux weekly"
@@ -210,7 +219,7 @@ jobs:
         run: |
           set -euo pipefail
           # Les secrets collés à la main portent parfois un retour à la ligne ou une espace : on les retire.
-          nettoyer() { printf '%s' "$1" | tr -d '[:space:]"\047'; }
+          nettoyer() { printf '%s' "$1" | LC_ALL=C tr -cd '[:graph:]' | tr -d '"\047'; }
           AWS_ACCESS_KEY_ID="$(nettoyer "$AWS_ACCESS_KEY_ID")"
           AWS_SECRET_ACCESS_KEY="$(nettoyer "$AWS_SECRET_ACCESS_KEY")"
           ENDPOINT="$(nettoyer "$ENDPOINT")"
