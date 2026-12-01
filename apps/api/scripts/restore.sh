@@ -76,16 +76,20 @@ if [ "$FORCE" != true ]; then
   fi
 fi
 
+# --no-owner et --no-privileges : un dump de Neon contient des droits pour ses rôles internes (neon_superuser, cloud_admin)
+# absents de la base cible. Sans cela, pg_restore signale des erreurs et sort en code 1 alors que les données sont intactes.
+# Les droits d'accès à la base se règlent chez son hébergeur, pas depuis la sauvegarde.
 echo "Restauration en cours..."
 if command -v docker >/dev/null 2>&1 && docker inspect "$DOCKER_POSTGRES_CONTAINER" >/dev/null 2>&1; then
   docker exec -i "$DOCKER_POSTGRES_CONTAINER" pg_restore \
     --clean \
     --if-exists \
     --no-owner \
+    --no-privileges \
     --username="${POSTGRES_USER:-mtm_user}" \
     --dbname="$DB_NAME" < "$DUMP_FILE"
 else
-  pg_restore --clean --if-exists --no-owner --dbname="$PG_URL" "$DUMP_FILE"
+  pg_restore --clean --if-exists --no-owner --no-privileges --dbname="$PG_URL" "$DUMP_FILE"
 fi
 
 echo "Restauration terminée."
