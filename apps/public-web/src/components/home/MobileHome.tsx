@@ -98,6 +98,7 @@ export function MobileHome() {
   // Sous trois lotissements publiés, ils ouvrent cette rangée au lieu d'avoir la leur (voir FeaturedProgrammesSection).
   const { data: tousProgrammes } = useProgrammes({});
   const programmes = (tousProgrammes ?? []).length < SEUIL_SECTION_PROGRAMMES ? (tousProgrammes ?? []) : [];
+  const lotsDisponibles = (tousProgrammes ?? []).reduce((total, p) => total + p.lotsDisponibles, 0);
 
   function submit(event: FormEvent): void {
     event.preventDefault();
@@ -199,6 +200,27 @@ export function MobileHome() {
           );
         })}
       </ul>
+
+      {/* Les lotissements sont mis en avant : une grande carte, tant qu'il en reste à vendre. */}
+      {tousProgrammes && tousProgrammes.length > 0 && (
+        <Link
+          to={ROUTES.lotissements}
+          className="mx-4 mt-4 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-mtm-primary to-mtm-primary-dark p-4 text-white shadow-card transition-transform active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mtm-primary"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <LandPlot className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-white/75">Lotissements</span>
+            <span className="block font-display text-lg font-bold leading-tight">Choisissez votre lot</span>
+            <span className="mt-0.5 block text-[13px] text-white/85">
+              {lotsDisponibles} lot{lotsDisponibles > 1 ? 's' : ''} disponible{lotsDisponibles > 1 ? 's' : ''} dans {tousProgrammes.length} lotissement
+              {tousProgrammes.length > 1 ? 's' : ''}
+            </span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-white/80" aria-hidden="true" />
+        </Link>
+      )}
 
       {/* Les locations à la une, tout en haut : c'est la première chose que voit un visiteur sur mobile. */}
       <div className="mt-2">

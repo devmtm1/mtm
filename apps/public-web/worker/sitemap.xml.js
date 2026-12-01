@@ -6,6 +6,7 @@ import { SITE_URL, echapper, lireApi } from './_lib/seo.js';
 const PAGES_FIXES = [
   ['/', 'weekly', '1.0'],
   ['/terrains', 'daily', '0.9'],
+  ['/lotissements', 'daily', '0.9'],
   ['/locations', 'daily', '0.9'],
   ['/a-propos', 'monthly', '0.6'],
   ['/nos-services', 'monthly', '0.8'],
