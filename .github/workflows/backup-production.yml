@@ -154,10 +154,17 @@ jobs:
           echo "Stockage : hôte $(printf '%s' "$ENDPOINT" | sed -E 's#^https?://##; s#/.*$##'), région $AWS_DEFAULT_REGION"
           echo "Longueurs (valeurs jamais affichées) : identifiant de clé ${#AWS_ACCESS_KEY_ID}, clé d'application ${#AWS_SECRET_ACCESS_KEY}, bucket ${#BUCKET}"
           if ! sortie="$(aws s3api head-bucket --bucket "$BUCKET" --endpoint-url "$ENDPOINT" 2>&1)"; then
-            echo "::error::Le bucket n'est pas accessible avec ces identifiants. Réponse du stockage : $sortie"
+            echo "::error::Le bucket n'est pas accessible avec ces identifiants. Réponse du stockage : $sortie. Si la réponse dit « not entitled » : la clé d'application Backblaze n'a pas ce droit. Elle doit autoriser listBuckets, listFiles, readFiles et writeFiles sur le bucket (voir docs/BACKUP.md)."
             exit 1
           fi
           echo "Accès au bucket : OK"
+          # Un envoi refusé dit pourquoi (clé sans droit d'écriture, mauvais bucket…) : le message d'AWS ne contient aucun secret.
+          envoyer() {
+            if ! sortie="$(aws s3 cp "$1" "$2" --endpoint-url "$ENDPOINT" --only-show-errors 2>&1)"; then
+              echo "::error::Envoi refusé par le stockage. Réponse : $sortie"
+              exit 1
+            fi
+          }
           # Quotidienne toujours ; hebdomadaire le dimanche ; mensuelle le 1er du mois. Chaque dossier a sa règle de purge.
           niveaux="daily"
           [ "$(date -u +%u)" = "7" ] && niveaux="$niveaux weekly"
@@ -165,10 +172,13 @@ jobs:
           taille_locale="$(stat -c %s "$RUNNER_TEMP/dump/$NOM")"
           for niveau in $niveaux; do
             cle="mtm/production/$niveau/$NOM"
-            aws s3 cp "$RUNNER_TEMP/dump/$NOM" "s3://$BUCKET/$cle" --endpoint-url "$ENDPOINT" --only-show-errors
-            aws s3 cp "$RUNNER_TEMP/dump/$NOM.sha256" "s3://$BUCKET/$cle.sha256" --endpoint-url "$ENDPOINT" --only-show-errors
+            envoyer "$RUNNER_TEMP/dump/$NOM" "s3://$BUCKET/$cle"
+            envoyer "$RUNNER_TEMP/dump/$NOM.sha256" "s3://$BUCKET/$cle.sha256"
             # Relecture : l'objet envoyé existe et a la taille attendue.
-            taille_distante="$(aws s3api head-object --bucket "$BUCKET" --key "$cle" --endpoint-url "$ENDPOINT" --query ContentLength --output text)"
+            if ! taille_distante="$(aws s3api head-object --bucket "$BUCKET" --key "$cle" --endpoint-url "$ENDPOINT" --query ContentLength --output text 2>&1)"; then
+              echo "::error::Le fichier a été envoyé mais sa relecture est refusée : $taille_distante. Si la réponse dit « not entitled » : la clé d'application Backblaze n'a pas ce droit. Elle doit autoriser listBuckets, listFiles, readFiles et writeFiles sur le bucket (voir docs/BACKUP.md)."
+              exit 1
+            fi
             [ "$taille_locale" = "$taille_distante" ] || { echo "::error::$niveau : taille distante ($taille_distante) différente de la taille locale ($taille_locale)"; exit 1; }
             echo "Sauvegarde envoyée ($niveau) : $cle ($taille_locale octets)"
           done
@@ -227,12 +237,19 @@ jobs:
           export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
           region="$(echo "$ENDPOINT" | sed -nE 's#^https://s3\.([^.]+)\.backblazeb2\.com.*#\1#p')"
           export AWS_DEFAULT_REGION="${region:-auto}"
-          cle="$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix mtm/production/daily/ --endpoint-url "$ENDPOINT" \
-            --query "sort_by(Contents[?ends_with(Key, '.gpg')], &LastModified)[-1].Key" --output text)"
+          if ! cle="$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix mtm/production/daily/ --endpoint-url "$ENDPOINT" \
+            --query "sort_by(Contents[?ends_with(Key, '.gpg')], &LastModified)[-1].Key" --output text 2>&1)"; then
+            echo "::error::La liste des sauvegardes est refusée : $cle. Si la réponse dit « not entitled » : la clé d'application Backblaze n'a pas ce droit. Elle doit autoriser listBuckets, listFiles, readFiles et writeFiles sur le bucket (voir docs/BACKUP.md)."
+            exit 1
+          fi
           [ -n "$cle" ] && [ "$cle" != "None" ] || { echo "::error::Aucune sauvegarde trouvée dans le stockage externe"; exit 1; }
           mkdir -p "$RUNNER_TEMP/restore"
-          aws s3 cp "s3://$BUCKET/$cle" "$RUNNER_TEMP/restore/dump.gpg" --endpoint-url "$ENDPOINT" --only-show-errors
-          aws s3 cp "s3://$BUCKET/$cle.sha256" "$RUNNER_TEMP/restore/dump.gpg.sha256" --endpoint-url "$ENDPOINT" --only-show-errors
+          for fichier in "$cle:dump.gpg" "$cle.sha256:dump.gpg.sha256"; do
+            if ! sortie="$(aws s3 cp "s3://$BUCKET/${fichier%%:*}" "$RUNNER_TEMP/restore/${fichier##*:}" --endpoint-url "$ENDPOINT" --only-show-errors 2>&1)"; then
+              echo "::error::Téléchargement refusé par le stockage. Réponse : $sortie"
+              exit 1
+            fi
+          done
           echo "cle=$cle" >> "$GITHUB_OUTPUT"
           echo "Sauvegarde contrôlée : $cle"
 
