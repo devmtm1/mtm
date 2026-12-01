@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Building2, Home, KeyRound, LayoutGrid, Newspaper, type LucideIcon } from 'lucide-react';
+import { Building2, Home, KeyRound, LandPlot, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '../../routes';
 import { ServicesSheet } from './ServicesSheet';
 import { isServiceRoute } from './services-links';
@@ -55,7 +55,8 @@ export function MobileTabBar() {
     { to: ROUTES.catalog, label: 'Biens', icon: Building2 },
     { to: ROUTES.locations, label: 'Locations', icon: KeyRound },
   ];
-  const actualites: LinkTab = { to: ROUTES.actualites, label: 'Actualités', icon: Newspaper };
+  // Les lotissements ont leur onglet : ils sont mis en avant. Les actualités restent dans le menu et sur l'accueil.
+  const lotissements: LinkTab = { to: ROUTES.lotissements, label: 'Lotissements', icon: LandPlot };
   const servicesActive = servicesOpen || isServiceRoute(pathname);
 
   return (
@@ -89,8 +90,8 @@ export function MobileTabBar() {
             </button>
           </li>
           <li>
-            <NavLink to={actualites.to} className={({ isActive }) => tabClass(isActive)}>
-              {({ isActive }) => <TabContent icon={actualites.icon} label={actualites.label} active={isActive} />}
+            <NavLink to={lotissements.to} className={({ isActive }) => tabClass(isActive)}>
+              {({ isActive }) => <TabContent icon={lotissements.icon} label={lotissements.label} active={isActive} />}
             </NavLink>
           </li>
         </ul>

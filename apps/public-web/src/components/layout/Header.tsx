@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, Heart, KeyRound, User } from 'lucide-react';
+import { ChevronDown, Heart, KeyRound, LayoutGrid, User } from 'lucide-react';
 import { ROUTES } from '../../routes';
 import { useAuth } from '../../contexts/auth-context-store';
 import { useFavorites } from '../../hooks/useFavorites';
@@ -103,7 +103,7 @@ export function Header() {
           </span>
         </NavLink>
 
-        <nav className="flex items-center gap-4 whitespace-nowrap xl:gap-5">
+        <nav className="flex items-center gap-2.5 whitespace-nowrap xl:gap-3">
           {/* « Accueil » reste dans le menu mobile ; sur ordinateur, le logo y
               mène. Réalisations et projets à venir sont regroupés sous
               « Projets » pour alléger la barre. */}
@@ -114,12 +114,26 @@ export function Header() {
                 key={link.to}
                 to={link.to}
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold transition-colors ${
+                  `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-bold xl:px-3 transition-colors ${
                     isActive ? 'bg-mtm-accent text-white' : 'bg-mtm-accent-subtle text-mtm-accent hover:bg-mtm-accent hover:text-white'
                   }`
                 }
               >
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                <KeyRound className="hidden h-4 w-4 xl:block" aria-hidden="true" />
+                {link.label}
+              </NavLink>
+            ) : link.to === ROUTES.lotissements ? (
+              // Les lotissements sont mis en avant : même forme que « Locations », aux couleurs du bleu de MTM.
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-bold xl:px-3 transition-colors ${
+                    isActive ? 'bg-mtm-primary text-white' : 'bg-mtm-primary-subtle text-mtm-primary hover:bg-mtm-primary hover:text-white'
+                  }`
+                }
+              >
+                <LayoutGrid className="hidden h-4 w-4 xl:block" aria-hidden="true" />
                 {link.label}
               </NavLink>
             ) : (
@@ -148,9 +162,9 @@ export function Header() {
               </span>
             </NavLink>
           )}
-          <NavLink to={ROUTES.clientPortal} className="flex items-center gap-1.5 text-sm font-semibold text-mtm-text hover:text-mtm-accent">
+          <NavLink to={ROUTES.clientPortal} aria-label={clientLabel} className="flex items-center gap-1.5 text-sm font-semibold text-mtm-text hover:text-mtm-accent">
             <User className="h-4 w-4" aria-hidden="true" />
-            {clientLabel}
+            <span className="hidden xl:inline">{clientLabel}</span>
           </NavLink>
           <NavLink
             to={ROUTES.contact}

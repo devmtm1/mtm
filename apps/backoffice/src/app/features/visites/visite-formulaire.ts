@@ -4,6 +4,22 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Va
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import {
+  LucideBriefcase,
+  LucideBuilding2,
+  LucideCalendar,
+  LucideClock,
+  LucideConstruction,
+  LucideEye,
+  LucideLandPlot,
+  LucideLeaf,
+  LucideMapPin,
+  LucideRoute,
+  LucideSearch,
+  LucideSquarePen,
+  LucideTriangleAlert,
+  LucideUsers,
+} from '@lucide/angular';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { TerrainsApiService } from '../../core/services/api/terrains-api.service';
 import type { TerrainListItem } from '../../core/models/terrain.model';
@@ -51,19 +67,43 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-visite-formulaire',
   standalone: true,
-  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [
+    ReactiveFormsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    LucideBriefcase,
+    LucideBuilding2,
+    LucideCalendar,
+    LucideClock,
+    LucideConstruction,
+    LucideEye,
+    LucideLandPlot,
+    LucideLeaf,
+    LucideMapPin,
+    LucideRoute,
+    LucideSearch,
+    LucideSquarePen,
+    LucideTriangleAlert,
+    LucideUsers,
+  ],
   template: `
     <form [formGroup]="form" class="formulaire" (submit)="$event.preventDefault()">
-      <section class="bloc" aria-label="Où et quand">
-        <h2>Où et quand</h2>
+      <section class="bloc" aria-labelledby="titre-lieu">
+        <header class="bloc__tete">
+          <span class="num" aria-hidden="true">1</span>
+          <h2 id="titre-lieu">Où et quand</h2>
+        </header>
         @if (!edition() || !initial()?.terrain) {
           @if (!edition()) {
             <div class="modes" role="radiogroup" aria-label="Lieu visité">
               <label [class.is-actif]="form.controls.mode.value === 'catalogue'">
-                <input type="radio" formControlName="mode" value="catalogue" /> Un terrain du catalogue
+                <input type="radio" formControlName="mode" value="catalogue" />
+                <svg lucideLandPlot aria-hidden="true"></svg>Un terrain du catalogue
               </label>
               <label [class.is-actif]="form.controls.mode.value === 'libre'">
-                <input type="radio" formControlName="mode" value="libre" /> Un autre lieu
+                <input type="radio" formControlName="mode" value="libre" />
+                <svg lucideMapPin aria-hidden="true"></svg>Un autre lieu
               </label>
             </div>
           }
@@ -73,10 +113,12 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
         } @else if (form.controls.mode.value === 'catalogue') {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Chercher un terrain</mat-label>
+            <svg matPrefix class="champ-icone" lucideSearch aria-hidden="true"></svg>
             <input matInput formControlName="recherche" placeholder="Nom, référence, commune…" autocomplete="off" />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Terrain visité</mat-label>
+            <svg matPrefix class="champ-icone" lucideMapPin aria-hidden="true"></svg>
             <mat-select formControlName="terrainId">
               @for (terrain of terrains(); track terrain.id) {
                 <mat-option [value]="terrain.id">{{ terrain.referenceInterne }} — {{ terrain.nom }}{{ terrain.commune ? ' · ' + terrain.commune : '' }}</mat-option>
@@ -91,16 +133,19 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
         } @else {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Lieu visité</mat-label>
+            <svg matPrefix class="champ-icone" lucideMapPin aria-hidden="true"></svg>
             <input matInput formControlName="lieu" maxlength="300" placeholder="Ex. Espace repéré près du marché de Saly" />
           </mat-form-field>
         }
         <div class="ligne">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Commune</mat-label>
+            <svg matPrefix class="champ-icone" lucideBuilding2 aria-hidden="true"></svg>
             <input matInput formControlName="commune" maxlength="120" />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Motif de la visite</mat-label>
+            <svg matPrefix class="champ-icone" lucideBriefcase aria-hidden="true"></svg>
             <mat-select formControlName="motif">
               @for (motif of options()?.motifs ?? []; track motif.valeur) {
                 <mat-option [value]="motif.valeur">{{ motif.libelle }}</mat-option>
@@ -111,19 +156,23 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
         <div class="ligne">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Date de la visite</mat-label>
+            <svg matPrefix class="champ-icone" lucideCalendar aria-hidden="true"></svg>
             <input matInput type="date" formControlName="dateVisite" [max]="aujourdhui" />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Heure (facultatif)</mat-label>
+            <svg matPrefix class="champ-icone" lucideClock aria-hidden="true"></svg>
             <input matInput type="time" formControlName="heure" />
           </mat-form-field>
         </div>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Équipe présente</mat-label>
+          <svg matPrefix class="champ-icone" lucideUsers aria-hidden="true"></svg>
           <input matInput formControlName="equipe" maxlength="300" placeholder="Les personnes qui étaient sur place" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Coordonnées GPS (facultatif)</mat-label>
+          <svg matPrefix class="champ-icone" lucideMapPin aria-hidden="true"></svg>
           <input matInput formControlName="gps" placeholder="14.4167, -16.9667" autocomplete="off" />
           <mat-hint>
             @if (form.errors?.['gps']) {
@@ -135,37 +184,51 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
         </mat-form-field>
       </section>
 
-      <section class="bloc" aria-label="Ce qui a été vu">
-        <h2>Ce qui a été vu</h2>
-        <p class="aide">Seulement ce qui est utile : laissez vide ce qui n’a rien donné.</p>
+      <section class="bloc" aria-labelledby="titre-vu">
+        <header class="bloc__tete">
+          <span class="num" aria-hidden="true">2</span>
+          <div>
+            <h2 id="titre-vu">Ce qui a été vu</h2>
+            <p class="aide">Seulement ce qui est utile : laissez vide ce qui n’a rien donné.</p>
+          </div>
+        </header>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Accès</mat-label>
+          <svg matPrefix class="champ-icone champ-icone--haut" lucideRoute aria-hidden="true"></svg>
           <textarea matInput rows="2" formControlName="acces" maxlength="2000" placeholder="Route, piste, praticable en toute saison ?"></textarea>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Environnement</mat-label>
+          <svg matPrefix class="champ-icone champ-icone--haut" lucideLeaf aria-hidden="true"></svg>
           <textarea matInput rows="2" formControlName="environnement" maxlength="2000" placeholder="Voisinage, lotissement, équipements proches…"></textarea>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Occupation apparente</mat-label>
+          <svg matPrefix class="champ-icone champ-icone--haut" lucideEye aria-hidden="true"></svg>
           <textarea matInput rows="2" formControlName="occupation" maxlength="2000" placeholder="Libre, cultivé, occupé par quelqu’un ?"></textarea>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Constructions</mat-label>
+          <svg matPrefix class="champ-icone champ-icone--haut" lucideConstruction aria-hidden="true"></svg>
           <textarea matInput rows="2" formControlName="constructions" maxlength="2000" placeholder="Murs, bâtiments, fondations…"></textarea>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Risques ou points d’attention</mat-label>
+          <svg matPrefix class="champ-icone champ-icone--haut" lucideTriangleAlert aria-hidden="true"></svg>
           <textarea matInput rows="2" formControlName="risques" maxlength="2000" placeholder="Inondation, litige apparent, bornes absentes…"></textarea>
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Autres observations</mat-label>
+          <svg matPrefix class="champ-icone champ-icone--haut" lucideSquarePen aria-hidden="true"></svg>
           <textarea matInput rows="3" formControlName="observations" maxlength="4000"></textarea>
         </mat-form-field>
       </section>
 
-      <section class="bloc" aria-label="Conclusion">
-        <h2>Conclusion</h2>
+      <section class="bloc" aria-labelledby="titre-conclusion">
+        <header class="bloc__tete">
+          <span class="num" aria-hidden="true">3</span>
+          <h2 id="titre-conclusion">Conclusion</h2>
+        </header>
         <div class="conclusions" role="radiogroup" aria-label="Conclusion de la visite">
           @for (conclusion of options()?.conclusions ?? []; track conclusion.valeur) {
             <label [class]="'conclusion conclusion--' + conclusion.valeur" [class.is-actif]="form.controls.conclusion.value === conclusion.valeur">
@@ -178,6 +241,7 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
         @if (form.controls.conclusion.value !== 'rien_a_signaler') {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Suite à donner</mat-label>
+            <svg matPrefix class="champ-icone champ-icone--haut" lucideSquarePen aria-hidden="true"></svg>
             <textarea matInput rows="2" formControlName="suite" maxlength="2000" placeholder="Que faut-il faire, et qui s’en occupe ?"></textarea>
             @if (form.controls.conclusion.value === 'a_traiter') {
               <mat-hint>Les responsables des terrains sont prévenus à l’enregistrement.</mat-hint>
@@ -189,14 +253,52 @@ function formulaireValide(controle: AbstractControl): ValidationErrors | null {
   `,
   styles: `
     :host { display: block; }
-    .formulaire { display: grid; gap: 16px; }
-    .bloc { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--mtm-border); border-radius: var(--mtm-radius-lg); background: var(--mtm-card-bg); }
-    .bloc h2 { margin: 0; font-size: var(--mtm-fs-lg); }
-    .aide { margin: -6px 0 0; color: var(--mtm-text-muted); font-size: var(--mtm-fs-sm); }
-    .ligne { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .modes { display: flex; flex-wrap: wrap; gap: 8px; }
-    .modes label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--mtm-border); border-radius: var(--mtm-radius-pill); font-weight: 600; cursor: pointer; }
-    .modes label.is-actif { border-color: var(--mtm-primary); background: var(--mtm-primary-subtle); color: var(--mtm-primary); }
+    .formulaire { display: grid; gap: 18px; }
+    .bloc {
+      display: grid;
+      gap: 14px;
+      padding: 18px 20px;
+      border: 1px solid var(--mtm-border);
+      border-left: 4px solid var(--mtm-primary);
+      border-radius: var(--mtm-radius-lg);
+      background: var(--mtm-card-bg);
+      box-shadow: var(--mtm-shadow-soft);
+    }
+    .bloc__tete { display: flex; align-items: center; gap: 12px; }
+    .bloc__tete h2 { margin: 0; font-size: var(--mtm-fs-lg); }
+    .num {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--mtm-radius-pill);
+      background: var(--mtm-primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: var(--mtm-fs-sm);
+    }
+    .aide { margin: 2px 0 0; color: var(--mtm-text-muted); font-size: var(--mtm-fs-sm); }
+    .champ-icone { width: 18px; height: 18px; margin: 0 10px 0 14px; color: var(--mtm-text-muted); }
+    .champ-icone--haut { align-self: flex-start; margin-top: 18px; }
+    .ligne { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .modes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .modes label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border: 1px solid var(--mtm-border);
+      border-radius: var(--mtm-radius-pill);
+      background: var(--mtm-card-bg);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .modes label svg { width: 18px; height: 18px; }
+    .modes input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .modes label:focus-within { outline: 2px solid var(--mtm-primary); outline-offset: 2px; }
+    .modes label.is-actif { border-color: var(--mtm-primary); background: var(--mtm-primary); color: #fff; }
     .lieu-fixe { margin: 0; padding: 10px 12px; border-radius: var(--mtm-radius-md); background: var(--mtm-bg-surface); }
     .conclusions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
     .conclusion { display: grid; gap: 2px; padding: 12px 14px; border: 1.5px solid var(--mtm-border); border-radius: var(--mtm-radius-md); cursor: pointer; }

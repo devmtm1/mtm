@@ -27,6 +27,7 @@ const LAZY_ROUTES: { path: string; Page: ComponentType }[] = [
     path: '/terrains/:id',
     Page: lazyPage(() => import('./pages/TerrainDetailPage').then((m) => m.TerrainDetailPage)),
   },
+  { path: ROUTES.lotissements, Page: lazyPage(() => import('./pages/LotissementsPage').then((m) => m.LotissementsPage)) },
   {
     path: '/lotissements/:id',
     Page: lazyPage(() => import('./pages/ProgrammePage').then((m) => m.ProgrammePage)),

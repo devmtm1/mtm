@@ -11,7 +11,7 @@ export function isDetailRoute(pathname: string): boolean {
 }
 
 /** Écrans principaux où le bouton d'actions rapides est proposé. */
-const FAB_ROUTES = new Set(['/', '/terrains', '/locations', '/favoris']);
+const FAB_ROUTES = new Set(['/', '/terrains', '/lotissements', '/locations', '/favoris']);
 
 export function showsQuickActions(pathname: string): boolean {
   return FAB_ROUTES.has(pathname.replace(/\/+$/, '') || '/');

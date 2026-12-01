@@ -6,6 +6,7 @@ import {
   Heart,
   Home,
   Info,
+  LayoutGrid,
   KeyRound,
   Mail,
   MessageCircle,
@@ -29,6 +30,7 @@ import { MobileSheet } from './MobileSheet';
 const ICONS: Record<string, LucideIcon> = {
   [ROUTES.home]: Home,
   [ROUTES.catalog]: Building2,
+  [ROUTES.lotissements]: LayoutGrid,
   [ROUTES.locations]: KeyRound,
   [ROUTES.realisations]: Sparkles,
   [ROUTES.projetsAVenir]: Hammer,
@@ -42,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
 const MAIN_LINKS = [
   { to: ROUTES.home, label: 'Accueil' },
   { to: ROUTES.catalog, label: 'Nos biens à vendre' },
+  { to: ROUTES.lotissements, label: 'Lotissements' },
   { to: ROUTES.locations, label: 'Locations' },
   { to: ROUTES.realisations, label: 'Nos réalisations' },
   { to: ROUTES.projetsAVenir, label: 'Projets à venir' },

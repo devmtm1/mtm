@@ -25,6 +25,7 @@ import { MOT_DE_PASSE } from '../docs/manuel/captures/comptes.mjs';
 import { demarrer, PORT_API } from '../docs/manuel/captures/environnement.mjs';
 import { peuplerDonnees } from '../docs/manuel/captures/jeu-donnees.mjs';
 import { CLOUD_DEMO, peuplerSite } from './dev-local-site.mjs';
+import { peuplerLotissements } from './dev-local-lotissements.mjs';
 import { MOT_DE_PASSE_CLIENT, ouvrirEspacesClients } from './dev-local-clients.mjs';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,6 +94,10 @@ try {
   console.log('Contenu du site (photos, locations, réalisations, équipe, vidéos)…');
   const remplis = await peuplerSite({ api, urlBase: env.urlBase, donnees });
   console.log('  ' + Object.entries(remplis).map(([cle, v]) => `${cle} : ${v}`).join(' · '));
+
+  console.log('Lotissements et programme de démonstration…');
+  const lotissements = await peuplerLotissements({ urlBase: env.urlBase, nettoyer: true });
+  console.log('  ' + Object.entries(lotissements).map(([cle, v]) => `${cle} : ${v}`).join(' · '));
 
   console.log('Espaces clients de démonstration…');
   const espaces = await ouvrirEspacesClients({ api, urlApi: env.urlApi });

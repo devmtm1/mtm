@@ -12,7 +12,7 @@ function renderBar(path = '/') {
 }
 
 describe('MobileTabBar', () => {
-  it('reprend les activités de MTM : accueil, biens, locations, services, actualités', () => {
+  it('reprend les activités de MTM : accueil, biens, locations, services, lotissements', () => {
     renderBar();
     const barre = screen.getByRole('navigation', { name: /application/i });
     const onglets = Array.from(barre.querySelectorAll('li > a, li > button'));
@@ -21,7 +21,7 @@ describe('MobileTabBar', () => {
       'Biens',
       'Locations',
       'Services',
-      'Actualités',
+      'Lotissements',
     ]);
   });
 
@@ -30,12 +30,12 @@ describe('MobileTabBar', () => {
     expect(screen.getByRole('link', { name: 'Accueil' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Biens' })).toHaveAttribute('href', '/terrains');
     expect(screen.getByRole('link', { name: 'Locations' })).toHaveAttribute('href', '/locations');
-    expect(screen.getByRole('link', { name: 'Actualités' })).toHaveAttribute('href', '/actualites');
+    expect(screen.getByRole('link', { name: 'Lotissements' })).toHaveAttribute('href', '/lotissements');
   });
 
-  it('l’onglet Actualités est actif sur sa page, et seulement là', () => {
-    renderBar('/actualites');
-    expect(screen.getByRole('link', { name: 'Actualités' })).toHaveAttribute('aria-current', 'page');
+  it('l’onglet Lotissements est actif sur sa page, et seulement là', () => {
+    renderBar('/lotissements');
+    expect(screen.getByRole('link', { name: 'Lotissements' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Accueil' })).not.toHaveAttribute('aria-current');
   });
 
