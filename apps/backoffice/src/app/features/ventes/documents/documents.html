@@ -115,7 +115,7 @@
                 <td>{{ document.createdAt | date: 'dd/MM/yyyy' }}</td>
                 <td class="is-right">
                   @if (document.secureUrl) {
-                    <a mat-button [href]="document.secureUrl" target="_blank" rel="noopener noreferrer" (click)="$event.stopPropagation()">
+                    <a mat-button [href]="document.secureUrl" [appLirePiece]="document.title" target="_blank" rel="noopener noreferrer" (click)="$event.stopPropagation()">
                       <svg class="btn-icon" lucideExternalLink aria-hidden="true"></svg>Ouvrir
                     </a>
                   }

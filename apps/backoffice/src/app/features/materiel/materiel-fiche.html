@@ -408,7 +408,7 @@
             <ul class="liste">
               @for (f of m.fichiers; track f.id) {
                 <li>
-                  <a class="liste__titre" [href]="f.url" target="_blank" rel="noopener noreferrer">
+                  <a class="liste__titre" [href]="f.url" [appLirePiece]="f.titre || libelleRole(f.role)" target="_blank" rel="noopener noreferrer">
                     <svg lucideExternalLink aria-hidden="true"></svg
                     >{{ f.titre || libelleRole(f.role) }}
                   </a>

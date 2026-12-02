@@ -32,11 +32,13 @@ import {
   simpleLabel,
 } from '../../locatif-status';
 import { nombreOuUndefined } from '../../locatif-form';
+import { LirePieceDirective } from '../../../../shared/directives/lire-piece.directive';
 
 /** Fiche d'une propriété : synthèse de ses logements, leur état et l'ajout d'un nouveau logement. */
 @Component({
   selector: 'app-immeuble-detail',
   imports: [
+    LirePieceDirective,
     LucideChartPie,
     LucideTriangleAlert,
     LucideCoins,

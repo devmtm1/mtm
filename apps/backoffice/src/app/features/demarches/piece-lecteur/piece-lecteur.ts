@@ -11,7 +11,8 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { LucideArrowLeft, LucideDownload, LucideFileText, LucideInfo, LucideTriangleAlert } from '@lucide/angular';
 import { DemarchesApiService } from '../../../core/services/api/demarches-api.service';
@@ -27,6 +28,17 @@ export function genreDuFichier(type: string): Genre {
   if (type === 'application/pdf') return 'pdf';
   if (type.startsWith('image/')) return 'image';
   return 'autre';
+}
+
+/** Lien de pièce privé, signé par l'API (« /files/private?… »). */
+export function estLienPrive(lien: string): boolean {
+  return /\/files\/private\?/.test(lien);
+}
+
+/** Les liens que la page de lecture sait ouvrir : pièces privées signées, et documents publics de Cloudinary. */
+export function estLienLisible(lien: string | null | undefined): boolean {
+  if (!lien) return false;
+  return estLienPrive(lien) || /^https:\/\/res\.cloudinary\.com\/.+\.(pdf|docx|jpe?g|png|webp)(\?|$)/i.test(lien);
 }
 
 const EXTENSIONS: Record<Genre, string> = {
@@ -48,14 +60,20 @@ const EXTENSIONS: Record<Genre, string> = {
   imports: [DatePipe, RouterLink, MatButtonModule, LucideArrowLeft, LucideDownload, LucideFileText, LucideInfo, LucideTriangleAlert],
   template: `
     <section class="lecteur">
-      <a class="back-link" [routerLink]="['/demarches/missions', missionId]" [queryParams]="{ onglet: 'pieces' }">
-        <svg lucideArrowLeft aria-hidden="true"></svg>Retour aux pièces de la mission
-      </a>
+      @if (missionId) {
+        <a class="back-link" [routerLink]="['/demarches/missions', missionId]" [queryParams]="{ onglet: 'pieces' }">
+          <svg lucideArrowLeft aria-hidden="true"></svg>Retour aux pièces de la mission
+        </a>
+      } @else {
+        <button type="button" class="back-link back-link--bouton" (click)="revenir()">
+          <svg lucideArrowLeft aria-hidden="true"></svg>Retour
+        </button>
+      }
 
       <header class="page-header">
         <div>
           <p class="eyebrow">{{ libelleType() }}</p>
-          <h1 class="page-header__title">{{ piece()?.title ?? 'Pièce du dossier' }}</h1>
+          <h1 class="page-header__title">{{ titre() }}</h1>
           @if (piece(); as p) {
             <p class="page-header__subtitle">Ajoutée le {{ p.createdAt | date: 'dd/MM/yyyy' }}</p>
           }
@@ -67,7 +85,7 @@ const EXTENSIONS: Record<Genre, string> = {
         </div>
       </header>
 
-      @if (piece()?.type === 'protocole_word') {
+      @if (estProtocoleWord()) {
         <p class="aide">
           <svg lucideInfo aria-hidden="true"></svg>
           <span>
@@ -94,10 +112,10 @@ const EXTENSIONS: Record<Genre, string> = {
             <div class="word" #conteneurWord></div>
           }
           @case ('pdf') {
-            <iframe class="pdf" [src]="lienPdf()" [title]="piece()?.title ?? 'Document PDF'"></iframe>
+            <iframe class="pdf" [src]="lienPdf()" [title]="titre()"></iframe>
           }
           @case ('image') {
-            <img class="image" [src]="lienImage()" [alt]="piece()?.title ?? 'Image'" />
+            <img class="image" [src]="lienImage()" [alt]="titre()" />
           }
           @default {
             <div class="empty-state">
@@ -120,6 +138,7 @@ const EXTENSIONS: Record<Genre, string> = {
   styles: `
     .lecteur { display: grid; gap: 14px; min-width: 0; }
     .back-link { justify-self: start; }
+    .back-link--bouton { border: 0; padding: 0; background: none; font: inherit; cursor: pointer; }
     .aide {
       display: flex;
       gap: 10px;
@@ -146,6 +165,8 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
   private readonly api = inject(DemarchesApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
 
   protected missionId = '';
   private documentId = '';
@@ -156,6 +177,14 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
   private readonly conteneurWord = viewChild<ElementRef<HTMLElement>>('conteneurWord');
   private lienObjet: string | null = null;
   private misEnPage = false;
+  /** Lecture d'un lien de pièce venu de n'importe quel écran (chantier, bien, mandat…) : son titre et la page de retour. */
+  private readonly titreLien = signal<string | null>(null);
+  private retour: string | null = null;
+
+  protected readonly titre = computed(() => this.piece()?.title ?? this.titreLien() ?? 'Pièce du dossier');
+  protected readonly estProtocoleWord = computed(
+    () => this.piece()?.type === 'protocole_word' || (this.titreLien() ?? '').includes('Word modifiable'),
+  );
 
   protected readonly genre = computed<Genre>(() => genreDuFichier(this.fichier()?.type ?? ''));
   protected readonly libelleType = computed(() => {
@@ -189,6 +218,10 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.missionId = this.route.snapshot.paramMap.get('id') ?? '';
     this.documentId = this.route.snapshot.paramMap.get('documentId') ?? '';
+    if (!this.missionId) {
+      this.lireLien();
+      return;
+    }
     this.api.getDocuments(this.missionId).subscribe({
       next: (documents) => this.piece.set(documents.find((d) => d.id === this.documentId) ?? null),
     });
@@ -197,6 +230,39 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
       error: () =>
         this.erreur.set('Le fichier n’a pas pu être récupéré. Réessayez dans un instant, ou téléchargez-le depuis la mission.'),
     });
+  }
+
+  /**
+   * « /lecture?lien=…&titre=…&retour=… » : un lien de pièce privé (signé par l'API) est relu par l'API avec
+   * « contenu=1 » ; un lien public de Cloudinary est lu directement.
+   */
+  private lireLien(): void {
+    const parametres = this.route.snapshot.queryParamMap;
+    const lien = parametres.get('lien');
+    this.titreLien.set(parametres.get('titre'));
+    this.retour = parametres.get('retour');
+    if (!lien || !estLienLisible(lien)) {
+      this.erreur.set('Lien de pièce absent ou non pris en charge.');
+      return;
+    }
+    const echec = () =>
+      this.erreur.set('Le fichier n’a pas pu être récupéré. Le lien a peut-être expiré : revenez en arrière et rouvrez la pièce.');
+    if (estLienPrive(lien)) {
+      this.http.get(`${lien}&contenu=1`, { responseType: 'blob' }).subscribe({
+        next: (blob) => this.fichier.set(blob),
+        error: echec,
+      });
+    } else {
+      fetch(lien)
+        .then((reponse) => (reponse.ok ? reponse.blob() : Promise.reject(new Error(String(reponse.status)))))
+        .then((blob) => this.fichier.set(blob))
+        .catch(echec);
+    }
+  }
+
+  protected revenir(): void {
+    if (this.retour?.startsWith('/')) void this.router.navigateByUrl(this.retour);
+    else history.back();
   }
 
   ngOnDestroy(): void {
@@ -225,7 +291,7 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
     const fichier = this.fichier();
     const lien = this.lien();
     if (!fichier || !lien) return;
-    const titre = (this.piece()?.title ?? 'piece').replace(/[\\/:*?"<>|]+/g, '-');
+    const titre = this.titre().replace(/[\\/:*?"<>|]+/g, '-');
     const extension = EXTENSIONS[this.genre()];
     const ancre = document.createElement('a');
     ancre.href = lien;

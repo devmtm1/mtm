@@ -531,7 +531,7 @@
                 @for (piece of piecesAffichees(); track piece.id) {
                   <li class="doc-item">
                     <svg lucideFileText aria-hidden="true"></svg>
-                    <a class="doc-item__title" [href]="piece.secureUrl" target="_blank" rel="noopener">
+                    <a class="doc-item__title" [href]="piece.secureUrl" [appLirePiece]="piece.title ?? documentLabel(piece.type)" target="_blank" rel="noopener">
                       {{ piece.title ?? documentLabel(piece.type) }}
                       <small>
                         {{ documentLabel(piece.type) }} · {{ piece.createdAt | date: 'dd/MM/yyyy' }}

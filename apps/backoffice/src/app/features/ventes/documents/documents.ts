@@ -14,6 +14,7 @@ import { LabelPipe } from '../../../shared/pipes/label.pipe';
 import type { VenteDocumentSearchItem, VenteOptions } from '../../../core/models/vente.model';
 import { Pagination } from '../../../shared/components/pagination/pagination';
 import { pageDe } from '../../../core/utils/pagination';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /**
  * GED des ventes (J1.6) : retrouver un document — contrat, reçu, facture,
@@ -23,7 +24,8 @@ import { pageDe } from '../../../core/utils/pagination';
 @Component({
   selector: 'app-vente-documents',
   standalone: true,
-  imports: [Pagination, LabelPipe, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, LucideArrowLeft, LucideExternalLink, LucideFileText, LucideSearch, LucideX],
+  imports: [
+    LirePieceDirective,Pagination, LabelPipe, DatePipe, ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, LucideArrowLeft, LucideExternalLink, LucideFileText, LucideSearch, LucideX],
   templateUrl: './documents.html',
   styleUrl: './documents.scss',
 })

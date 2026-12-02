@@ -70,6 +70,7 @@ import { FilDiscussion } from '../../../shared/components/fil-discussion/fil-dis
 import { FicheOnglets, type OngletFiche } from '../../../shared/components/fiche-client/fiche-onglets';
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
 import { nombreFr } from '../../../core/utils/format';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /** Nombre de journées affichées avant de devoir déplier le journal. */
 const JOURNEES_VISIBLES = 6;
@@ -89,6 +90,7 @@ const PIECES_VISIBLES = 4;
 @Component({
   selector: 'app-chantier-detail',
   imports: [
+    LirePieceDirective,
     MenuActions,
     FicheOnglets,
     FilDiscussion,

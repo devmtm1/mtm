@@ -521,6 +521,15 @@ export const routes: Routes = [
           ),
       },
       {
+        // Lecture d'une pièce venue de n'importe quel écran (chantier, bien, mandat…) : le lien signé suffit comme droit.
+        path: 'lecture',
+        title: 'Lecture d’une pièce',
+        loadComponent: () =>
+          import('./features/demarches/piece-lecteur/piece-lecteur').then(
+            (m) => m.PieceLecteurPage,
+          ),
+      },
+      {
         path: 'demarches/missions/:id/pieces/:documentId',
         title: 'Pièce du dossier',
         canActivate: [permissionsGuard(['demarches:consulter'])],

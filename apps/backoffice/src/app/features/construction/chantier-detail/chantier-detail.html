@@ -701,7 +701,7 @@
             <ul class="info-list">
               @for (piece of piecesAffichees(); track piece.id) {
                 <li class="piece">
-                  <a class="piece__link" [href]="piece.secureUrl" target="_blank" rel="noopener">
+                  <a class="piece__link" [href]="piece.secureUrl" [appLirePiece]="piece.title || documentLabel(piece.type)" target="_blank" rel="noopener">
                     <strong>{{ piece.title || documentLabel(piece.type) }}</strong>
                     <small>
                       {{ documentLabel(piece.type) }} · {{ dateCourte(piece.createdAt) }}

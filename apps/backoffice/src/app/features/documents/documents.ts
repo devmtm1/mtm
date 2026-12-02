@@ -26,6 +26,7 @@ import {
 } from '../../core/services/api/ged-api.service';
 import { natureFichier, type GedFichier } from './documents-utils';
 import { Pagination } from '../../shared/components/pagination/pagination';
+import { LirePieceDirective } from '../../shared/directives/lire-piece.directive';
 
 /** Libellé de chaque origine : le module qui porte le document. */
 export const GED_ORIGINE_LABELS: Record<GedOrigine, string> = {
@@ -51,6 +52,7 @@ export const GED_ORIGINE_LABELS: Record<GedOrigine, string> = {
   selector: 'app-documents',
   standalone: true,
   imports: [
+    LirePieceDirective,
     Pagination,
     DatePipe,
     ReactiveFormsModule,

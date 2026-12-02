@@ -471,7 +471,7 @@
                                 <svg lucideFileText aria-hidden="true"></svg>
                                 <a
                                   class="doc-item__title"
-                                  [href]="piece.secureUrl"
+                                  [href]="piece.secureUrl" [appLirePiece]="piece.title ?? documentLabel(piece.type)"
                                   target="_blank"
                                   rel="noopener"
                                 >
@@ -727,7 +727,7 @@
                         <svg lucideFileText aria-hidden="true"></svg>
                         <a
                           class="doc-item__title"
-                          [href]="rapport.secureUrl"
+                          [href]="rapport.secureUrl" [appLirePiece]="rapport.title"
                           target="_blank"
                           rel="noopener"
                         >

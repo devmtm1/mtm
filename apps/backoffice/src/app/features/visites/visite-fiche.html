@@ -159,7 +159,7 @@
               <ul class="liste">
                 @for (document of documents(); track document.id) {
                   <li>
-                    <a [href]="document.url" target="_blank" rel="noopener noreferrer">
+                    <a [href]="document.url" [appLirePiece]="document.titre || 'Document'" target="_blank" rel="noopener noreferrer">
                       <svg lucideExternalLink aria-hidden="true"></svg>{{ document.titre || 'Document' }}
                     </a>
                     <small>{{ document.taille ? tailleLisible(document.taille) + ' · ' : '' }}{{ document.ajouteLe | date: 'dd/MM/yyyy' }}{{ document.par ? ' · ' + document.par : '' }}</small>

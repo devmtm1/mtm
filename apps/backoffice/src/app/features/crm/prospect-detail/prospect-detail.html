@@ -484,7 +484,7 @@
                 <li>
                   <svg lucideFileText aria-hidden="true"></svg>
                   @if (document.url) {
-                    <a [href]="document.url" target="_blank" rel="noopener">{{ document.title || (document.type | mtmLabel) }}</a>
+                    <a [href]="document.url" [appLirePiece]="document.title || (document.type | mtmLabel)" target="_blank" rel="noopener">{{ document.title || (document.type | mtmLabel) }}</a>
                   } @else {
                     <span>{{ document.title || (document.type | mtmLabel) }}</span>
                   }

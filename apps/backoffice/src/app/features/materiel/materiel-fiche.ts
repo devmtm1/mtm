@@ -28,6 +28,7 @@ import {
 import { SessionService } from '../../core/services/session.service';
 import { NotificationService } from '../../shared/services/notification.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { LirePieceDirective } from '../../shared/directives/lire-piece.directive';
 
 type Action = 'confier' | 'retour' | 'entretien' | 'sortie' | 'modifier' | null;
 
@@ -56,6 +57,7 @@ const aujourdhui = (): string => new Date().toISOString().slice(0, 10);
   selector: 'app-materiel-fiche',
   standalone: true,
   imports: [
+    LirePieceDirective,
     DatePipe,
     ReactiveFormsModule,
     RouterLink,

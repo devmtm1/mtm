@@ -331,7 +331,7 @@
               @for (releve of releves(); track releve.id) {
                 <tr>
                   <td>
-                    <a [href]="releve.secureUrl" target="_blank" rel="noopener">{{ releve.reference }}</a>
+                    <a [href]="releve.secureUrl" [appLirePiece]="'Relevé ' + releve.reference" target="_blank" rel="noopener">{{ releve.reference }}</a>
                     <div class="sous-texte">
                       {{ releve.periodeDebut | date: 'MM/yyyy' }} → {{ releve.periodeFin | date: 'MM/yyyy' }}
                     </div>
