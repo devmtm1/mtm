@@ -186,6 +186,19 @@ describe('facture de mission', () => {
     expect(texte).toContain('PAYER : 60 000 FCFA');
   });
 
+  it('ne répète pas un lieu déjà contenu dans la localisation', () => {
+    expect(
+      descriptionDossier({
+        typeVerification: 'verification_fonciere',
+        quartier: 'Tivaouane Peulh',
+        localisation: 'Yeumbeul Nord – Malika – Tivaouane Peulh',
+        commune: 'Malika',
+      }),
+    ).toBe(
+      'Vérification physique et administrative d’un dossier foncier situé à Yeumbeul Nord – Malika – Tivaouane Peulh.',
+    );
+  });
+
   it('décrit le dossier avec seulement ce qui est renseigné', () => {
     expect(
       descriptionDossier({

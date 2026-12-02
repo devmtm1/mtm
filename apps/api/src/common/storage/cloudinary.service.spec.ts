@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { CloudinaryService } from './cloudinary.service';
+import { CloudinaryService, typeDuFichier } from './cloudinary.service';
 
 /**
  * Construction des liens publics : le format et la compression sont laissés
@@ -31,5 +31,51 @@ describe('CloudinaryService — liens publics', () => {
 
     expect(url).not.toContain('f_auto');
     expect(url).not.toContain('q_auto');
+  });
+});
+
+describe('CloudinaryService — contenu des pièces affichées dans le back-office', () => {
+  it('reconnaît le type par l’extension, Cloudinary répondant souvent « octet-stream »', () => {
+    expect(
+      typeDuFichier(
+        'demarches/m1/protocoles/protocole-v1_abc.docx',
+        'application/octet-stream',
+      ),
+    ).toBe(
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    expect(typeDuFichier('demarches/m1/x.PDF', null)).toBe('application/pdf');
+    expect(
+      typeDuFichier('demarches/m1/photo', 'image/jpeg; charset=binary'),
+    ).toBe('image/jpeg');
+    expect(typeDuFichier('demarches/m1/inconnu', null)).toBe(
+      'application/octet-stream',
+    );
+  });
+
+  it('relit en local un fichier du stockage fictif, avec son type', async () => {
+    const service = new CloudinaryService({
+      get: (cle: string) => (cle === 'STOCKAGE_FICTIF' ? 'true' : undefined),
+    } as unknown as ConfigService);
+    const word = Buffer.from('PK contenu word');
+    const envoye = await service.upload(
+      {
+        buffer: word,
+        mimetype:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        originalname: 'protocole.docx',
+        size: word.length,
+      } as Express.Multer.File,
+      'demarches/m1/protocoles',
+      false,
+    );
+    const contenu = await service.contenu(
+      envoye.publicId,
+      envoye.resourceType,
+      false,
+    );
+    expect(contenu?.buffer.equals(word)).toBe(true);
+    expect(contenu?.type).toContain('wordprocessingml');
+    expect(await service.contenu('inconnu', 'raw', false)).toBeNull();
   });
 });
