@@ -38,11 +38,58 @@ const TYPES_PAR_EXTENSION: Record<string, string> = {
   webp: 'image/webp',
 };
 
-/** Le type d'un fichier : son extension d'abord (Cloudinary renvoie souvent « application/octet-stream »). */
-export function typeDuFichier(publicId: string, entete: string | null): string {
+/**
+ * Le type d'un fichier d'après ses premiers octets : les fichiers envoyés par flux n'ont pas d'extension dans leur
+ * identifiant Cloudinary, qui les renvoie alors en « application/octet-stream ».
+ */
+export function typeParContenu(contenu: Buffer): string | null {
+  if (contenu.subarray(0, 4).toString('latin1') === '%PDF')
+    return 'application/pdf';
+  if (contenu[0] === 0xff && contenu[1] === 0xd8 && contenu[2] === 0xff)
+    return 'image/jpeg';
+  if (
+    contenu
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  )
+    return 'image/png';
+  if (
+    contenu.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    contenu.subarray(8, 12).toString('latin1') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  // Word et Excel récents sont des archives ZIP : on regarde les noms des fichiers qu'elles contiennent.
+  if (contenu.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) {
+    const debut = contenu
+      .subarray(0, Math.min(contenu.length, 64 * 1024))
+      .toString('latin1');
+    if (debut.includes('word/')) return TYPES_PAR_EXTENSION.docx;
+    if (debut.includes('xl/')) return TYPES_PAR_EXTENSION.xlsx;
+    return 'application/zip';
+  }
+  // Ancien Word (.doc) : conteneur OLE.
+  if (
+    contenu
+      .subarray(0, 8)
+      .equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))
+  ) {
+    return TYPES_PAR_EXTENSION.doc;
+  }
+  return null;
+}
+
+/** Le type d'un fichier : son extension, sinon son contenu, sinon ce que le stockage annonce. */
+export function typeDuFichier(
+  publicId: string,
+  entete: string | null,
+  contenu?: Buffer,
+): string {
   const extension = /\.([a-z0-9]+)$/i.exec(publicId)?.[1]?.toLowerCase();
   if (extension && TYPES_PAR_EXTENSION[extension])
     return TYPES_PAR_EXTENSION[extension];
+  const parContenu = contenu ? typeParContenu(contenu) : null;
+  if (parContenu) return parContenu;
   return entete?.split(';')[0]?.trim() || 'application/octet-stream';
 }
 /** Le format d'un fichier ne change pas : une consultation par fichier suffit. */
@@ -326,7 +373,11 @@ export class CloudinaryService {
       const buffer = Buffer.from(await reponse.arrayBuffer());
       return {
         buffer,
-        type: typeDuFichier(publicId, reponse.headers.get('content-type')),
+        type: typeDuFichier(
+          publicId,
+          reponse.headers.get('content-type'),
+          buffer,
+        ),
       };
     } catch (error) {
       this.logger.warn(`Contenu non récupéré : ${publicId} (${String(error)})`);

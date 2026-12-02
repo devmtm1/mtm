@@ -24,3 +24,23 @@ describe('liens que la page de lecture sait ouvrir', () => {
     expect(estLienLisible(null)).toBe(false);
   });
 });
+
+describe('type reconnu par le contenu (fichiers sans extension sur Cloudinary)', () => {
+  const octets = (texte: string) => new Uint8Array([...texte].map((c) => c.charCodeAt(0)));
+
+  it('reconnaît un Word, un PDF et une image à leurs premiers octets', async () => {
+    const { typeParContenu } = await import('./piece-lecteur');
+    expect(typeParContenu(octets('PK\u0003\u0004....[Content_Types].xml....word/document.xml'))).toContain('wordprocessingml');
+    expect(typeParContenu(octets('%PDF-1.4'))).toBe('application/pdf');
+    expect(typeParContenu(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(typeParContenu(octets('bonjour'))).toBeNull();
+  });
+
+  it('corrige un fichier reçu en « octet-stream » et garde un type déjà connu', async () => {
+    const { avecTypeReconnu, genreDuFichier } = await import('./piece-lecteur');
+    const word = new Blob([octets('PK\u0003\u0004....word/document.xml')], { type: 'application/octet-stream' });
+    expect(genreDuFichier((await avecTypeReconnu(word)).type)).toBe('word');
+    const pdf = new Blob([octets('%PDF')], { type: 'application/pdf' });
+    expect(await avecTypeReconnu(pdf)).toBe(pdf);
+  });
+});

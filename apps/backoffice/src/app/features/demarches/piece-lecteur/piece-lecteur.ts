@@ -41,6 +41,31 @@ export function estLienLisible(lien: string | null | undefined): boolean {
   return estLienPrive(lien) || /^https:\/\/res\.cloudinary\.com\/.+\.(pdf|docx|jpe?g|png|webp)(\?|$)/i.test(lien);
 }
 
+/**
+ * Le type d'un fichier d'après ses premiers octets, quand le serveur ne l'a pas donné (« application/octet-stream ») :
+ * signature d'un PDF, d'une image, ou archive ZIP contenant « word/ » pour un Word.
+ */
+export function typeParContenu(octets: Uint8Array): string | null {
+  const texte = (debut: number, fin: number) => String.fromCharCode(...octets.subarray(debut, fin));
+  if (texte(0, 4) === '%PDF') return 'application/pdf';
+  if (octets[0] === 0xff && octets[1] === 0xd8 && octets[2] === 0xff) return 'image/jpeg';
+  if (octets[0] === 0x89 && texte(1, 4) === 'PNG') return 'image/png';
+  if (texte(0, 4) === 'RIFF' && texte(8, 12) === 'WEBP') return 'image/webp';
+  if (texte(0, 4) === 'PK') {
+    let contenu = '';
+    for (let i = 0; i < octets.length; i += 8192) contenu += String.fromCharCode(...octets.subarray(i, i + 8192));
+    if (contenu.includes('word/')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  }
+  return null;
+}
+
+/** Le fichier avec un type exploitable : celui annoncé s'il est connu, sinon celui que révèle son contenu. */
+export async function avecTypeReconnu(fichier: Blob): Promise<Blob> {
+  if (genreDuFichier(fichier.type) !== 'autre') return fichier;
+  const type = typeParContenu(new Uint8Array(await fichier.slice(0, 64 * 1024).arrayBuffer()));
+  return type ? new Blob([fichier], { type }) : fichier;
+}
+
 const EXTENSIONS: Record<Genre, string> = {
   word: 'docx',
   'word-ancien': 'doc',
@@ -226,7 +251,7 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
       next: (documents) => this.piece.set(documents.find((d) => d.id === this.documentId) ?? null),
     });
     this.api.contenuDocument(this.missionId, this.documentId).subscribe({
-      next: (blob) => this.fichier.set(blob),
+      next: (blob) => void avecTypeReconnu(blob).then((fichier) => this.fichier.set(fichier)),
       error: () =>
         this.erreur.set('Le fichier n’a pas pu être récupéré. Réessayez dans un instant, ou téléchargez-le depuis la mission.'),
     });
@@ -249,13 +274,14 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
       this.erreur.set('Le fichier n’a pas pu être récupéré. Le lien a peut-être expiré : revenez en arrière et rouvrez la pièce.');
     if (estLienPrive(lien)) {
       this.http.get(`${lien}&contenu=1`, { responseType: 'blob' }).subscribe({
-        next: (blob) => this.fichier.set(blob),
+        next: (blob) => void avecTypeReconnu(blob).then((fichier) => this.fichier.set(fichier)),
         error: echec,
       });
     } else {
       fetch(lien)
         .then((reponse) => (reponse.ok ? reponse.blob() : Promise.reject(new Error(String(reponse.status)))))
-        .then((blob) => this.fichier.set(blob))
+        .then((blob) => avecTypeReconnu(blob))
+        .then((fichier) => this.fichier.set(fichier))
         .catch(echec);
     }
   }

@@ -1,5 +1,9 @@
 import { ConfigService } from '@nestjs/config';
-import { CloudinaryService, typeDuFichier } from './cloudinary.service';
+import {
+  CloudinaryService,
+  typeDuFichier,
+  typeParContenu,
+} from './cloudinary.service';
 
 /**
  * Construction des liens publics : le format et la compression sont laissés
@@ -77,5 +81,35 @@ describe('CloudinaryService — contenu des pièces affichées dans le back-offi
     expect(contenu?.buffer.equals(word)).toBe(true);
     expect(contenu?.type).toContain('wordprocessingml');
     expect(await service.contenu('inconnu', 'raw', false)).toBeNull();
+  });
+});
+
+describe('type d’un fichier sans extension (envoi par flux vers Cloudinary)', () => {
+  it('reconnaît un Word, un PDF, une image et un ancien .doc à leur contenu', () => {
+    expect(
+      typeParContenu(
+        Buffer.from('PK....[Content_Types].xml...word/document.xml'),
+      ),
+    ).toContain('wordprocessingml');
+    expect(typeParContenu(Buffer.from('%PDF-1.4'))).toBe('application/pdf');
+    expect(typeParContenu(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(
+      'image/jpeg',
+    );
+    expect(
+      typeParContenu(
+        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+      ),
+    ).toBe('application/msword');
+    expect(typeParContenu(Buffer.from('texte'))).toBeNull();
+  });
+
+  it('préfère le contenu à « application/octet-stream » quand l’identifiant n’a pas d’extension', () => {
+    expect(
+      typeDuFichier(
+        'mtm-prod/demarches/m1/protocoles/xk2j9s',
+        'application/octet-stream',
+        Buffer.from('PKword/document.xml'),
+      ),
+    ).toContain('wordprocessingml');
   });
 });
