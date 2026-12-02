@@ -71,6 +71,7 @@ import {
   type OngletFiche,
 } from '../../../shared/components/fiche-client/fiche-onglets';
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /**
 /**
@@ -111,6 +112,7 @@ const PARCOURS_VERIFICATION = [
 @Component({
   selector: 'app-mission-detail',
   imports: [
+    LirePieceDirective,
     MenuActions,
     LucideUserRound,
     LucideMapPin,

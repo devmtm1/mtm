@@ -545,7 +545,7 @@
                 @for (document of d.documents; track document.id) {
                   <li>
                     <svg lucideFileText aria-hidden="true"></svg>
-                    <a [href]="document.secureUrl" target="_blank" rel="noopener">{{
+                    <a [href]="document.secureUrl" [appLirePiece]="document.title || (document.type | mtmLabel)" target="_blank" rel="noopener">{{
                       document.title || (document.type | mtmLabel)
                     }}</a>
                     <span class="status-pill">{{ document.type | mtmLabel }}</span>

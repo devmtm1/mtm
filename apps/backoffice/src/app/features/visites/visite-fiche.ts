@@ -23,6 +23,7 @@ import { NotificationService } from '../../shared/services/notification.service'
 import { downloadBlob } from '../../shared/utils/download';
 import { VisiteFichiers, tailleLisible } from './visite-fichiers';
 import { VisiteFormulaire } from './visite-formulaire';
+import { LirePieceDirective } from '../../shared/directives/lire-piece.directive';
 
 /**
  * Fiche d'une visite de terrain, sur sa propre page : l'identité de la visite, ce qui a été vu, la conclusion, puis tous les
@@ -33,6 +34,7 @@ import { VisiteFormulaire } from './visite-formulaire';
   selector: 'app-visite-fiche',
   standalone: true,
   imports: [
+    LirePieceDirective,
     DatePipe,
     RouterLink,
     MatButtonModule,

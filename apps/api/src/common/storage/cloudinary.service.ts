@@ -20,6 +20,13 @@ const PRIVATE_LINK_TTL_SECONDS = 2 * 60 * 60;
 /** Durée de validité du lien Cloudinary vers lequel l'API redirige. */
 const DOWNLOAD_TTL_SECONDS = 10 * 60;
 
+/**
+ * Stockage fictif (local jetable, tests) : les fichiers déposés restent en mémoire pour pouvoir être relus. Partagé par
+ * tout le processus : chaque module a sa propre instance du service, mais un fichier déposé par l'un doit pouvoir être
+ * relu par la route des liens privés.
+ */
+const FICHIERS_FICTIFS = new Map<string, { buffer: Buffer; type: string }>();
+
 const TYPES_PAR_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -44,11 +51,6 @@ const FORMAT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 @Injectable()
 export class CloudinaryService {
   private readonly logger = new Logger(CloudinaryService.name);
-  /** Stockage fictif (local jetable, tests) : les fichiers déposés restent en mémoire pour pouvoir être relus. */
-  private readonly fichiersFictifs = new Map<
-    string,
-    { buffer: Buffer; type: string }
-  >();
   private readonly formatCache = new Map<
     string,
     { format: string; expiresAt: number }
@@ -188,16 +190,13 @@ export class CloudinaryService {
     return `${this.apiPublicUrl()}/files/private?${params.toString()}`;
   }
 
-  /**
-   * Vérifie un lien produit par `url()` et renvoie l'URL Cloudinary de
-   * téléchargement (signée par la clé API, valable dix minutes).
-   */
-  async resolvePrivateLink(
+  /** Vérifie la signature et l'expiration d'un lien produit par `url()` ; lève une erreur sinon. */
+  verifierLienPrive(
     publicId: string,
     resourceType: string,
     exp: number,
     signature: string,
-  ): Promise<string> {
+  ): void {
     const expected = this.sign(publicId, resourceType, exp);
     const valid =
       expected.length === signature.length &&
@@ -208,6 +207,19 @@ export class CloudinaryService {
         'Ce lien a expiré : rouvrez le document depuis votre espace.',
       );
     }
+  }
+
+  /**
+   * Vérifie un lien produit par `url()` et renvoie l'URL Cloudinary de
+   * téléchargement (signée par la clé API, valable dix minutes).
+   */
+  async resolvePrivateLink(
+    publicId: string,
+    resourceType: string,
+    exp: number,
+    signature: string,
+  ): Promise<string> {
+    this.verifierLienPrive(publicId, resourceType, exp, signature);
     const format = await this.formatOf(publicId, resourceType);
     return cloudinary.utils.private_download_url(publicId, format, {
       resource_type: resourceType,
@@ -283,7 +295,7 @@ export class CloudinaryService {
     resourceType: string,
     isPublic: boolean,
   ): Promise<{ buffer: Buffer; type: string } | null> {
-    const fictif = this.fichiersFictifs.get(publicId);
+    const fictif = FICHIERS_FICTIFS.get(publicId);
     if (fictif) return fictif;
     if (!this.isConfigured()) return null;
     try {
@@ -462,14 +474,14 @@ export class CloudinaryService {
         : 'raw';
     const dossier = this.rootFolder ? `${this.rootFolder}/${folder}` : folder;
     const publicId = `${dossier}/test-${randomUUID()}`;
-    this.fichiersFictifs.set(publicId, {
+    FICHIERS_FICTIFS.set(publicId, {
       buffer: file.buffer,
       type: file.mimetype || 'application/octet-stream',
     });
     // Au-delà de 200 fichiers, on oublie les plus anciens : la mémoire d'un poste de test n'est pas un stockage.
-    if (this.fichiersFictifs.size > 200) {
-      const plusAncien = this.fichiersFictifs.keys().next().value;
-      if (plusAncien) this.fichiersFictifs.delete(plusAncien);
+    if (FICHIERS_FICTIFS.size > 200) {
+      const plusAncien = FICHIERS_FICTIFS.keys().next().value;
+      if (plusAncien) FICHIERS_FICTIFS.delete(plusAncien);
     }
     this.logger.debug(
       `Stockage de test : ${publicId} (${file.size} octets, non envoyé)`,

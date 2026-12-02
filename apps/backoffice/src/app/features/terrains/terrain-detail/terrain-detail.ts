@@ -64,6 +64,7 @@ import { FicheOnglets, type OngletFiche } from '../../../shared/components/fiche
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
 import { ConsultationsBien } from '../../../shared/components/consultations-bien/consultations-bien';
 import { nombreFr } from '../../../core/utils/format';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /**
  * Fiche terrain (J1.1 / J1.3). Tout ce qu'un commercial doit savoir sur une
@@ -73,6 +74,7 @@ import { nombreFr } from '../../../core/utils/format';
 @Component({
   selector: 'app-terrain-detail',
   imports: [
+    LirePieceDirective,
     MenuActions,
     FicheOnglets,
     ConsultationsBien,

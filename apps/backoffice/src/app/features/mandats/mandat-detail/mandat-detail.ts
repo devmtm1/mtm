@@ -49,6 +49,7 @@ import { ConfirmService } from '../../../shared/dialogs/confirm-dialog';
 import { FilDiscussion } from '../../../shared/components/fil-discussion/fil-discussion';
 import { FicheOnglets, type OngletFiche } from '../../../shared/components/fiche-client/fiche-onglets';
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /**
  * Fiche mandat (J1.4) : le contrat avec le propriétaire, les lots confiés
@@ -57,6 +58,7 @@ import { TachesDossier } from '../../../shared/components/taches-dossier/taches-
 @Component({
   selector: 'app-mandat-detail',
   imports: [
+    LirePieceDirective,
     MenuActions,
     FicheOnglets,
     FilDiscussion,

@@ -88,6 +88,7 @@ import {
   type OngletFiche,
 } from '../../../shared/components/fiche-client/fiche-onglets';
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /**
  * Dossier de vente (J1.6) : de la réservation au solde. Tout ce qui
@@ -98,6 +99,7 @@ import { TachesDossier } from '../../../shared/components/taches-dossier/taches-
   selector: 'app-vente-detail',
   standalone: true,
   imports: [
+    LirePieceDirective,
     RouterLink,
     MenuActions,
     LucideCalendarDays,

@@ -419,7 +419,7 @@
               @for (document of t.documents; track document.id) {
                 <li>
                   <svg lucideFileText aria-hidden="true"></svg>
-                  <a [href]="document.secureUrl" target="_blank" rel="noopener">{{ document.title || (document.type | mtmLabel) }}</a>
+                  <a [href]="document.secureUrl" [appLirePiece]="document.title || (document.type | mtmLabel)" target="_blank" rel="noopener">{{ document.title || (document.type | mtmLabel) }}</a>
                   <span class="status-pill" [class.status-pill--info]="document.isPublic">{{ document.isPublic ? 'Public' : 'Interne' }}</span>
                   @if (canModify) {
                     <button mat-icon-button type="button" (click)="removeDocument(document.id)" aria-label="Supprimer le document" matTooltip="Supprimer">

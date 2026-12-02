@@ -91,6 +91,7 @@ import { PARCOURS_CLIENT,
 import { ConfirmService } from '../../../shared/dialogs/confirm-dialog';
 import { FilDiscussion } from '../../../shared/components/fil-discussion/fil-discussion';
 import { TachesDossier } from '../../../shared/components/taches-dossier/taches-dossier';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 const ACTION_LABELS: Record<string, string> = {
   'prospect.created': 'Création du prospect',
@@ -157,6 +158,7 @@ const FIELD_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-prospect-detail',
   imports: [
+    LirePieceDirective,
     MenuActions,
     NgTemplateOutlet,
     FicheCarte,

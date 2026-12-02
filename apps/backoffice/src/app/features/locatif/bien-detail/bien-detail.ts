@@ -109,6 +109,7 @@ import { ConsultationsBien } from '../../../shared/components/consultations-bien
 import { Pagination } from '../../../shared/components/pagination/pagination';
 import { pageDe } from '../../../core/utils/pagination';
 import { FicheOnglets, type OngletFiche } from '../../../shared/components/fiche-client/fiche-onglets';
+import { LirePieceDirective } from '../../../shared/directives/lire-piece.directive';
 
 /**
  * Fiche d'un bien locatif : ses informations, le bail en cours (ou son
@@ -119,6 +120,7 @@ import { FicheOnglets, type OngletFiche } from '../../../shared/components/fiche
 @Component({
   selector: 'app-bien-detail',
   imports: [
+    LirePieceDirective,
     Pagination,
     MenuActions,
     FicheOnglets,
