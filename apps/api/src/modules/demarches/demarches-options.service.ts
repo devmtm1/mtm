@@ -98,6 +98,8 @@ export const DEMARCHES_DEFAULTS = {
     'constat',
     'piece_administrative',
     'protocole',
+    // La version Word du protocole généré, que l'équipe peut modifier avant de la remettre.
+    'protocole_word',
     'rapport',
     'facture',
     'autre',

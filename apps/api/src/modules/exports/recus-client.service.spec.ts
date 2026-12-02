@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { RecusClientService, rapportRecu } from './recus-client.service';
+import { RecusClientService, pieceRecu } from './recus-client.service';
 
 const societe = {
   name: 'MTM Immobilier',
@@ -71,18 +71,42 @@ describe('RecusClientService', () => {
   });
 });
 
-describe('rapportRecu', () => {
-  it('annonce le montant, le mode et un total', () => {
-    const rapport = rapportRecu({
-      numero: 'R1',
-      date: new Date('2026-11-05'),
-      montant: 250000,
-      mode: 'wave',
-      objet: 'Loyer de novembre 2026',
-      details: [],
+describe('pieceRecu', () => {
+  const recu = {
+    numero: 'R1',
+    date: new Date('2026-11-05'),
+    montant: 250000,
+    mode: 'wave',
+    reference: 'W-123',
+    objet: 'Loyer de novembre 2026.',
+    activite: 'Gestion locative',
+    client: 'Aminata Diallo',
+    libelleClient: 'Le Locataire',
+    designation: 'Loyer de novembre 2026',
+    total: 300000,
+    cumul: 250000,
+    libelleTotal: 'LOYER DÛ',
+  };
+
+  it('suit le modèle de la facture acquittée : titre, numéro, totaux et somme en toutes lettres', () => {
+    const piece = pieceRecu(recu, societe);
+    expect(piece.titre).toBe('REÇU DE PAIEMENT');
+    expect(piece.numero).toEqual({ libelle: 'N° de reçu', valeur: 'R1' });
+    expect(piece.totaux).toEqual({
+      total: 300000,
+      recu: 250000,
+      reste: 50000,
+      libelleTotal: 'LOYER DÛ',
     });
-    expect(rapport.titre).toBe('Reçu de paiement');
-    expect(rapport.resume.map((r) => r.valeur).join(' ')).toContain('Wave');
-    expect(rapport.sections[0].total?.montant).toBe(250000);
+    expect(piece.arretee).toBe(
+      'Arrêté le présent reçu à la somme de deux cent cinquante mille francs CFA (250 000 FCFA), intégralement reçue par Wave.',
+    );
+    expect(piece.reglement.statut).toContain('reste à payer 50 000 FCFA');
+  });
+
+  it('dit que le montant dû est réglé quand plus rien ne reste', () => {
+    const piece = pieceRecu({ ...recu, cumul: 300000 }, societe);
+    expect(piece.totaux.reste).toBe(0);
+    expect(piece.reglement.statut).toContain('intégralement réglé');
   });
 });

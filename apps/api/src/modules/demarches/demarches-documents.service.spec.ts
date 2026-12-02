@@ -197,6 +197,33 @@ describe('DemarchesDocumentsService — rapport de vérification', () => {
     expect(
       prismaMock.missionVerification.findUnique.mock.calls[0][0].include,
     ).toMatchObject({ paiements: { orderBy: { datePaiement: 'asc' } } });
+
+    // La même pièce en Word, modifiable, interne, sans compter comme une nouvelle version.
+    const word = prismaMock.documentMission.create.mock.calls[1][0].data;
+    expect(word).toMatchObject({
+      type: 'protocole_word',
+      isGenerated: true,
+      isPublic: false,
+      version: 1,
+    });
+    expect(word.title).toContain('(Word modifiable)');
+    const envoiWord = (
+      documents as unknown as { cloudinary: { upload: jest.Mock } }
+    ).cloudinary.upload.mock.calls[1][0] as {
+      buffer: Buffer;
+      mimetype: string;
+      originalname: string;
+    };
+    // Un .docx est une archive ZIP (« PK »).
+    expect(envoiWord.buffer.subarray(0, 2).toString()).toBe('PK');
+    expect(envoiWord.mimetype).toBe(
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    expect(envoiWord.originalname).toMatch(/^protocole-.+-v1\.docx$/);
+    // La numérotation des versions ne compte que les PDF du protocole.
+    expect(
+      prismaMock.documentMission.count.mock.calls[0][0].where,
+    ).toMatchObject({ type: 'protocole' });
   });
 
   it('produit un PDF exploitable, avec la décision en clair', async () => {

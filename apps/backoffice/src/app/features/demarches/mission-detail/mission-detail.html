@@ -1063,6 +1063,18 @@
                 Générer le protocole
               </button>
             }
+            <!-- Le protocole retouché dans Word (ou son PDF signé) revient ici, puis se publie au client. -->
+            <label
+              class="upload-button"
+              matTooltip="Après l’avoir modifié dans Word, déposez la version finale (Word ou PDF), puis rendez-la visible au client"
+            >
+              <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Déposer le protocole modifié
+              <input
+                type="file"
+                accept=".docx,.doc,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                (change)="televerser($event, 'protocole')"
+              />
+            </label>
             <label class="upload-button">
               <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Ajouter une photo
               <input

@@ -231,12 +231,18 @@ export class DemarchesService {
         superficieAnnoncee: dto.superficieAnnoncee,
         referenceFoncier: dto.referenceFoncier,
         vendeurDeclare: dto.vendeurDeclare,
-        dateVisitePrevue: dto.dateVisitePrevue ? new Date(dto.dateVisitePrevue) : null,
+        dateVisitePrevue: dto.dateVisitePrevue
+          ? new Date(dto.dateVisitePrevue)
+          : null,
         heureVisite: dto.heureVisite,
         lieuRdv: dto.lieuRdv,
         contactSite: dto.contactSite,
-        dateDebutRecherche: dto.dateDebutRecherche ? new Date(dto.dateDebutRecherche) : null,
-        dateRemiseRapport: dto.dateRemiseRapport ? new Date(dto.dateRemiseRapport) : null,
+        dateDebutRecherche: dto.dateDebutRecherche
+          ? new Date(dto.dateDebutRecherche)
+          : null,
+        dateRemiseRapport: dto.dateRemiseRapport
+          ? new Date(dto.dateRemiseRapport)
+          : null,
         urgence: dto.urgence ?? 'normale',
         budgetAnnonce: dto.budgetAnnonce,
         dateDemande: dto.dateDemande ? new Date(dto.dateDemande) : new Date(),
@@ -307,7 +313,9 @@ export class DemarchesService {
           ? { piecesFournies: dto.piecesFournies }
           : {}),
         ...(dto.natureBien !== undefined ? { natureBien: dto.natureBien } : {}),
-        ...(dto.departement !== undefined ? { departement: dto.departement } : {}),
+        ...(dto.departement !== undefined
+          ? { departement: dto.departement }
+          : {}),
         ...(dto.quartier !== undefined ? { quartier: dto.quartier } : {}),
         ...(dto.lot !== undefined ? { lot: dto.lot } : {}),
         ...(dto.parcelle !== undefined ? { parcelle: dto.parcelle } : {}),
@@ -321,18 +329,32 @@ export class DemarchesService {
           ? { vendeurDeclare: dto.vendeurDeclare }
           : {}),
         ...(dto.dateVisitePrevue !== undefined
-          ? { dateVisitePrevue: dto.dateVisitePrevue ? new Date(dto.dateVisitePrevue) : null }
+          ? {
+              dateVisitePrevue: dto.dateVisitePrevue
+                ? new Date(dto.dateVisitePrevue)
+                : null,
+            }
           : {}),
-        ...(dto.heureVisite !== undefined ? { heureVisite: dto.heureVisite } : {}),
+        ...(dto.heureVisite !== undefined
+          ? { heureVisite: dto.heureVisite }
+          : {}),
         ...(dto.lieuRdv !== undefined ? { lieuRdv: dto.lieuRdv } : {}),
         ...(dto.contactSite !== undefined
           ? { contactSite: dto.contactSite }
           : {}),
         ...(dto.dateDebutRecherche !== undefined
-          ? { dateDebutRecherche: dto.dateDebutRecherche ? new Date(dto.dateDebutRecherche) : null }
+          ? {
+              dateDebutRecherche: dto.dateDebutRecherche
+                ? new Date(dto.dateDebutRecherche)
+                : null,
+            }
           : {}),
         ...(dto.dateRemiseRapport !== undefined
-          ? { dateRemiseRapport: dto.dateRemiseRapport ? new Date(dto.dateRemiseRapport) : null }
+          ? {
+              dateRemiseRapport: dto.dateRemiseRapport
+                ? new Date(dto.dateRemiseRapport)
+                : null,
+            }
           : {}),
         ...(dto.urgence !== undefined ? { urgence: dto.urgence } : {}),
         ...(dto.budgetAnnonce !== undefined

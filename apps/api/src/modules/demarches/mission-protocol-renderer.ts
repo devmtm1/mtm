@@ -1,5 +1,6 @@
 import { A4, PdfDocument, wrapText } from '../../common/pdf/pdf-document';
-import type { Societe } from '../../common/pdf/societe';
+import { ligneLegale, type Societe } from '../../common/pdf/societe';
+import { DocxDocument } from '../../common/docx/docx-document';
 import { formatDate, formatMoney } from '../ventes/vente-document-renderer';
 import { formatDateHeure, modeLibelle } from './mission-facture-renderer';
 import type { StatutReglement } from './mission-paiements';
@@ -7,6 +8,7 @@ import {
   ACCENT,
   CONTENT_WIDTH,
   MARGIN,
+  NAVY,
   NAVY_DARK,
   drawEntete,
   drawPied,
@@ -179,6 +181,337 @@ export function presentationClient(
 }
 
 /**
+ * Ce qu'on sait écrire d'un protocole, quel que soit le format : le PDF officiel et le Word que l'équipe peut modifier
+ * partagent ce texte, ils ne peuvent donc pas diverger.
+ */
+export interface RedacteurProtocole {
+  titre(texte: string): void;
+  sousTitre(texte: string): void;
+  /** Un titre d'article ; `hauteurMini` : place à garder avec lui en bas de page (PDF). */
+  article(titre: string, hauteurMini?: number): void;
+  texte(contenu: string, gras?: boolean): void;
+  puces(elements: string[]): void;
+  tableau(colonnes: TableColumn[], lignes: string[][], titre?: string): void;
+}
+
+/** Le texte du protocole, article par article. */
+export function redigerProtocole(
+  data: MissionProtocolData,
+  ecrire: RedacteurProtocole,
+): void {
+  const tableDeuxColonnes = (
+    titre: string,
+    lignes: string[][],
+    droite: 'left' | 'right' = 'left',
+  ): void =>
+    ecrire.tableau(
+      [
+        { label: 'Élément', width: 190 },
+        { label: 'Information', width: CONTENT_WIDTH - 190, align: droite },
+      ],
+      lignes,
+      titre,
+    );
+
+  // ---------------------------------------------------------------- Titre
+  ecrire.titre('PROTOCOLE D’ACCORD DE PRESTATION DE SERVICES');
+  ecrire.sousTitre('VÉRIFICATION FONCIÈRE — PHYSIQUE ET ADMINISTRATIVE');
+  ecrire.tableau(
+    [
+      { label: 'Référence du protocole', width: 210 },
+      { label: 'Date d’émission', width: 190 },
+      { label: 'Version', width: CONTENT_WIDTH - 400 },
+    ],
+    [
+      [
+        data.reference,
+        formatDate(data.issuedAt),
+        `Document n° ${data.version} — modèle ${VERSION_MODELE_PROTOCOLE}`,
+      ],
+    ],
+  );
+
+  // ---------------------------------------------------------------- Parties
+  ecrire.article('Entre les soussignés');
+  ecrire.texte(`1. ${presentationPrestataire(data.company)}`);
+  ecrire.texte('ET');
+  ecrire.texte(`2. ${presentationClient(data.client)}`);
+  ecrire.texte(
+    'Le Prestataire et le Client sont ensemble désignés « les Parties ».',
+  );
+
+  // ---------------------------------------------------------------- Art. 1
+  ecrire.article('Article 1 — Objet et nature de la mission');
+  ecrire.texte(
+    `Le présent protocole définit les conditions dans lesquelles le Client confie à ${data.company.raisonSociale?.trim() || data.company.name} une mission de vérification foncière physique et administrative portant sur le bien identifié à l’article 2. Cette mission est une prestation de diligences, de constat et de recherche d’informations. Elle a pour finalité de recueillir et confronter les éléments accessibles à la date des vérifications afin d’informer le Client sur la situation apparente du bien et les éventuelles réserves relevées.`,
+  );
+
+  // ---------------------------------------------------------------- Art. 2
+  const m = data.mission;
+  tableDeuxColonnes('Article 2 — Identification et localisation du bien', [
+    ['Nature du bien', m.natureBien ?? 'Terrain'],
+    ['Bien du catalogue MTM', data.terrain?.nom ?? 'Bien hors catalogue'],
+    ['Référence interne', data.terrain?.referenceInterne ?? '—'],
+    [
+      'Région / Département',
+      [m.region, m.departement].filter(Boolean).join(' / ') || '—',
+    ],
+    ['Commune', m.commune ?? '—'],
+    ['Quartier / Localité / Site', m.quartier ?? m.localisation ?? '—'],
+    [
+      'Lot / Parcelle / Lotissement',
+      [m.lot, m.parcelle].filter(Boolean).join(' / ') || '—',
+    ],
+    [
+      'Superficie annoncée',
+      m.superficieAnnoncee !== null
+        ? `${m.superficieAnnoncee.toLocaleString('fr-FR')} m²`
+        : '—',
+    ],
+    ['Référence foncière', m.referenceFoncier ?? '—'],
+    ['Nom du vendeur / détenteur déclaré', m.vendeurDeclare ?? '—'],
+    [
+      'Coordonnées GPS / plan de situation',
+      m.latitude !== null && m.longitude !== null
+        ? `${m.latitude}, ${m.longitude}`
+        : '—',
+    ],
+  ]);
+
+  // ---------------------------------------------------------------- Art. 3
+  ecrire.article('Article 3 — Détail des vérifications convenues');
+  ecrire.texte('A. Vérification physique du bien', true);
+  ecrire.puces([
+    'Déplacement sur le site et visite physique à la date convenue, sous réserve de l’accessibilité du terrain et des autorisations nécessaires ;',
+    'Repérage du bien à partir des indications, plans, coordonnées ou documents remis par le Client ;',
+    'Constat visuel de la situation, des accès, de l’occupation apparente, des constructions éventuelles et des limites ou bornes visibles ;',
+    'Prises de photographies et/ou vidéos, lorsque les conditions de visite le permettent ;',
+    'Rédaction d’un compte rendu des constatations effectuées. Le constat visuel ne constitue pas un bornage officiel ni un relevé topographique certifié.',
+  ]);
+  ecrire.texte('B. Vérification administrative et documentaire', true);
+  ecrire.puces([
+    'Réception et examen des pièces foncières et administratives communiquées par le Client ;',
+    'Contrôle de cohérence des noms, références, superficies, numéros de parcelle et autres mentions figurant sur les documents disponibles ;',
+    'Démarches de renseignement auprès des services fonciers, cadastraux, domaniaux, collectivités territoriales ou autres organismes compétents, dans la mesure où ces informations sont accessibles et où les démarches sont autorisées ;',
+    'Vérification, lorsque cela est possible, de la concordance entre les documents présentés et les informations obtenues auprès des services concernés ;',
+    'Identification des pièces manquantes, contradictions, réserves ou éléments qui nécessitent une confirmation officielle.',
+  ]);
+  ecrire.texte(
+    'Les vérifications effectivement réalisées, les administrations contactées et les réponses obtenues seront décrites dans le rapport. MTM ne déclarera pas une information « vérifiée » lorsqu’elle n’aura pas pu être confirmée par une source ou une pièce suffisamment fiable.',
+  );
+
+  // ---------------------------------------------------------------- Art. 4
+  tableDeuxColonnes(
+    'Article 4 — Date, organisation et périmètre de l’intervention',
+    [
+      [
+        'Date prévue de visite physique',
+        m.dateVisitePrevue ? formatDate(m.dateVisitePrevue) : 'À convenir',
+      ],
+      [
+        'Heure / rendez-vous',
+        [m.heureVisite, m.lieuRdv].filter(Boolean).join(' — ') || 'À convenir',
+      ],
+      [
+        'Date de début des démarches administratives',
+        m.dateDebutRecherche ? formatDate(m.dateDebutRecherche) : 'À convenir',
+      ],
+      [
+        'Délai prévisionnel de remise du rapport',
+        m.dateRemiseRapport ? formatDate(m.dateRemiseRapport) : 'À convenir',
+      ],
+      ['Intervenant MTM désigné', data.responsable ?? 'À désigner'],
+      ['Personne à contacter sur le site', m.contactSite ?? 'À communiquer'],
+    ],
+  );
+  ecrire.texte(
+    'Toute modification de date sera communiquée au Client. Le calendrier demeure indicatif lorsque l’intervention dépend de l’accès au site, de la disponibilité d’un interlocuteur ou des délais de réponse des administrations.',
+  );
+
+  // ---------------------------------------------------------------- Art. 5
+  ecrire.article('Article 5 — Documents et collaboration du Client');
+  ecrire.texte(
+    'Avant ou au moment de la mission, le Client s’engage à transmettre les documents et renseignements dont il dispose, notamment :',
+  );
+  ecrire.puces([
+    'Une copie lisible de sa pièce d’identité ;',
+    'Les documents fonciers disponibles : titre foncier, bail, délibération, NICAD, attestation, plan, extrait ou toute autre pièce utile ;',
+    'Les coordonnées précises du bien, un plan de situation ou des coordonnées GPS si disponibles ;',
+    'Les coordonnées du vendeur, propriétaire déclaré, détenteur ou mandataire ;',
+    'Tout mandat, autorisation ou accord d’accès nécessaire à la visite ou aux demandes d’informations.',
+  ]);
+  ecrire.texte(
+    'Le Client déclare que les documents et renseignements transmis sont, à sa connaissance, exacts, complets et obtenus licitement. Il autorise MTM à utiliser ces éléments exclusivement pour l’exécution de la mission et à les présenter aux administrations ou interlocuteurs compétents lorsque cela est nécessaire.',
+  );
+
+  // ---------------------------------------------------------------- Art. 6
+  const r = data.reglement;
+  const dernier = r.dernierPaiement;
+  tableDeuxColonnes(
+    'Article 6 — Honoraires, paiement et validation',
+    [
+      [
+        'Montant total de la prestation',
+        r.montantConvenu !== null ? formatMoney(r.montantConvenu) : 'À fixer',
+      ],
+      ['Acompte / montant reçu', formatMoney(r.totalEnvoye)],
+      ['Solde restant dû', r.solde !== null ? formatMoney(r.solde) : '—'],
+      [
+        r.nombrePaiements > 1
+          ? 'Date et heure du dernier paiement'
+          : 'Date et heure du paiement',
+        dernier ? formatDateHeure(dernier.date) : '—',
+      ],
+      ['Mode de paiement', dernier ? modeLibelle(dernier.mode) : '—'],
+      ['Référence de transaction / reçu', dernier?.reference ?? '—'],
+      ['Statut', statutPaiementProtocole(r.statut)],
+    ],
+    'right',
+  );
+  ecrire.texte(
+    'La mission débute après signature du protocole et réception du paiement ou de l’acompte convenu, sauf accord écrit différent. Le reçu ou justificatif de paiement est annexé au dossier du Client.',
+  );
+  ecrire.texte(
+    'Les frais administratifs officiels, frais de déplacement exceptionnels, frais de reproduction, timbres, prestations de tiers et débours non compris dans le forfait ne peuvent être facturés en supplément qu’après information préalable du Client et, lorsque cela est nécessaire, son accord écrit.',
+  );
+
+  // ---------------------------------------------------------------- Art. 7
+  ecrire.article(
+    'Article 7 — Annulation, arrêt de la mission et non-remboursement',
+  );
+  ecrire.texte(
+    'Le Client reconnaît que les honoraires rémunèrent notamment la mobilisation du personnel, le temps de traitement du dossier, la préparation, les déplacements, les visites, les recherches et les démarches administratives.',
+  );
+  ecrire.texte(
+    'Après le commencement effectif de la prestation — notamment dès l’engagement des recherches individualisées, la mobilisation de l’équipe, le déplacement ou la réalisation de la visite — les sommes correspondant aux diligences déjà réalisées et aux frais engagés ou non récupérables sont acquises à MTM et ne sont pas remboursables.',
+  );
+  ecrire.texte(
+    'Lorsque la prestation convenue a été intégralement exécutée, le montant total des honoraires est définitivement acquis au Prestataire et aucun remboursement ne peut être exigé au seul motif que les résultats des vérifications ne correspondent pas aux attentes du Client, qu’une anomalie a été relevée, qu’un document n’a pas pu être obtenu ou que le Client décide de ne pas poursuivre son projet.',
+  );
+  ecrire.texte(
+    'Si la mission est annulée avant tout commencement d’exécution, ou si MTM ne peut exécuter une partie substantielle de la prestation pour une cause qui lui est imputable, les Parties établiront un décompte des diligences réellement accomplies et des frais justifiés ; le solde correspondant à des prestations non exécutées et non engagées sera traité conformément au droit applicable. La présente clause ne prive aucune Partie des droits résultant de dispositions légales impératives.',
+  );
+  ecrire.texte(
+    'Le Client reconnaît avoir pris connaissance de cette clause avant de signer le présent protocole.',
+  );
+
+  // ---------------------------------------------------------------- Art. 8
+  ecrire.article('Article 8 — Rapport, livrables et réserves');
+  ecrire.texte(
+    'À l’issue de la mission, MTM remettra au Client un rapport écrit pouvant comprendre, selon les éléments obtenus :',
+  );
+  ecrire.puces([
+    'L’identification du bien et le rappel de la mission ;',
+    'La date de visite, les constats physiques et les photographies/vidéos disponibles ;',
+    'La liste des documents examinés ;',
+    'Les services ou interlocuteurs sollicités et les réponses effectivement obtenues ;',
+    'Les concordances, incohérences, réserves, pièces manquantes et limites de vérification ;',
+    'Une conclusion de mission formulée selon les éléments effectivement vérifiés : éléments concordants, réserves à lever ou vérification non concluante.',
+  ]);
+  ecrire.texte(
+    'Le rapport est un compte rendu professionnel de diligences. Il ne remplace pas un certificat, état de droits réels, attestation ou décision délivré par une administration compétente.',
+  );
+
+  // ---------------------------------------------------------------- Art. 9
+  ecrire.article(
+    'Article 9 — Limites de la prestation et absence de garantie absolue',
+  );
+  ecrire.texte(
+    'MTM est tenue à une obligation de diligence et de moyens dans le cadre des vérifications décrites. La mission ne constitue ni une garantie absolue de propriété, ni une certification de l’authenticité de tout document, ni une garantie d’absence de litige, d’hypothèque, de revendication, d’occupation, de servitude ou de procédure non portée à la connaissance du Prestataire.',
+  );
+  ecrire.texte(
+    'MTM ne délivre pas de titre foncier, ne décide pas de l’attribution d’un terrain et ne se substitue pas aux services publics, notaires, géomètres-experts, avocats ou juridictions. Sauf convention distincte, la prestation n’inclut pas le bornage officiel, le levé topographique certifié, la mutation, le morcellement, la régularisation, l’expertise judiciaire ou la garantie de constructibilité.',
+  );
+  ecrire.texte(
+    'Les conclusions sont limitées aux pièces, réponses et constats accessibles à la date de la mission. Toute impossibilité d’obtenir une confirmation officielle sera clairement signalée.',
+  );
+
+  // ---------------------------------------------------------------- Art. 10 et 11
+  ecrire.article('Article 10 — Obligations du Prestataire');
+  ecrire.puces([
+    'Réaliser les diligences convenues avec professionnalisme, prudence et impartialité ;',
+    'Informer le Client des difficultés importantes ou des pièces complémentaires nécessaires ;',
+    'Ne pas présenter comme certaine une information qui n’a pas été confirmée ;',
+    'Remettre le rapport et les pièces appartenant au Client, sous réserve de conserver les traces nécessaires au suivi du dossier ;',
+    'Respecter la confidentialité des informations reçues.',
+  ]);
+  ecrire.article('Article 11 — Obligations du Client');
+  ecrire.puces([
+    'Fournir des informations exactes et des documents lisibles ;',
+    'Garantir l’accès au site et obtenir les autorisations nécessaires ;',
+    'Être disponible ou désigner un représentant pour faciliter la visite ;',
+    'Régler les honoraires et les frais supplémentaires préalablement acceptés ;',
+    'Ne pas modifier, tronquer ou présenter le rapport de manière trompeuse.',
+  ]);
+
+  // ---------------------------------------------------------------- Art. 12 à 15
+  ecrire.article('Article 12 — Confidentialité et données personnelles');
+  ecrire.texte(
+    'Les Parties s’engagent à préserver la confidentialité des informations et documents échangés. Les données personnelles du Client sont utilisées pour la gestion du dossier, l’exécution de la mission, la facturation, la conservation des justificatifs et le respect des obligations légales. Elles ne sont communiquées qu’aux personnes ou organismes dont l’intervention est nécessaire ou lorsque la loi l’exige.',
+  );
+  ecrire.article(
+    'Article 13 — Force majeure et dépendance aux administrations',
+  );
+  ecrire.texte(
+    'Les délais peuvent être suspendus ou prolongés en cas de force majeure, d’indisponibilité des services, de fermeture administrative, de grève, de restriction d’accès, d’informations non communicables ou de retard imputable à un tiers. MTM informera le Client et proposera, lorsque cela est possible, une nouvelle échéance ou une solution adaptée. Les délais de réponse des administrations ne sont pas garantis par MTM.',
+  );
+  ecrire.article('Article 14 — Réclamations et règlement des différends');
+  ecrire.texte(
+    'Toute réclamation relative à la mission doit être adressée par écrit à MTM en précisant le numéro du protocole et les motifs. Les Parties rechercheront une solution amiable. À défaut d’accord, le différend sera soumis aux juridictions compétentes de la République du Sénégal, sous réserve des règles impératives de compétence.',
+  );
+  ecrire.article('Article 15 — Dispositions finales et entrée en vigueur');
+  ecrire.texte(
+    'Le présent protocole, ses annexes, le devis accepté et le justificatif de paiement forment l’accord entre les Parties pour la mission décrite. Toute modification doit être consignée par écrit et acceptée par les Parties. Le protocole prend effet à la date de sa signature et, pour le démarrage opérationnel, après réception du paiement ou de l’acompte convenu.',
+  );
+  ecrire.texte(
+    'Le présent document est établi en deux exemplaires, un pour chaque Partie, ou accepté par voie électronique selon le procédé de signature retenu par MTM.',
+  );
+
+  // ---------------------------------------------------------------- Signatures : jamais coupées
+  ecrire.article('Signatures', 30 + 40 + 160);
+  ecrire.texte(
+    `Fait à ${data.villeEmission}, le ${formatDate(data.issuedAt)}.`,
+  );
+  ecrire.tableau(
+    [
+      { label: 'Le Client', width: CONTENT_WIDTH / 2 },
+      {
+        label: `Pour ${data.company.raisonSociale?.trim() || data.company.name}`,
+        width: CONTENT_WIDTH / 2,
+      },
+    ],
+    [
+      [
+        `Nom : ${data.client.nom}\nMention : « Lu et approuvé »\nDate : __________________\n\nSignature :\n\n\n`,
+        `Nom et qualité : ${data.responsable ?? 'Représentant habilité'}\nDate : __________________\n\nSignature et cachet :\n\n\n`,
+      ],
+    ],
+  );
+
+  // ---------------------------------------------------------------- Annexe
+  ecrire.tableau(
+    [
+      { label: 'Pièce / élément', width: CONTENT_WIDTH - 80 },
+      { label: 'À joindre', width: 80, align: 'right' },
+    ],
+    [
+      ['Pièce d’identité du Client', CASE],
+      ['Document foncier principal communiqué', CASE],
+      ['Plan / croquis / coordonnées GPS', CASE],
+      [
+        'Pièce d’identité ou mandat du vendeur / mandataire, si disponible',
+        CASE,
+      ],
+      ['Justificatif du paiement', CASE],
+      ['Photos / vidéos de la visite', CASE],
+      ['Rapport final de vérification', CASE],
+      ['Correspondances ou réponses des administrations', CASE],
+    ],
+    'Annexe — Check-list des pièces et éléments du dossier',
+  );
+}
+
+/**
  * Protocole d'accord de prestation de services (vérification foncière), d'après le modèle de MTM
  * « MTM_Modele_Protocole_Verification_Fonciere_Automatisable ». Le texte contractuel est repris tel quel ; seules les valeurs
  * entre crochets du modèle viennent de la fiche de la mission. Le document s'étend sur autant de pages que nécessaire.
@@ -259,326 +592,35 @@ export function renderMissionProtocol(data: MissionProtocolData): Buffer {
     if (titre) sectionTitle(page, cursor, titre);
     drawTable(page, cursor, colonnes, lignes);
   };
-  const tableDeuxColonnes = (
-    titre: string,
-    lignes: string[][],
-    droite: 'left' | 'right' = 'left',
-  ): void =>
-    tableau(
-      [
-        { label: 'Élément', width: 190 },
-        { label: 'Information', width: CONTENT_WIDTH - 190, align: droite },
-      ],
-      lignes,
-      titre,
-    );
 
-  // ---------------------------------------------------------------- Titre
-  page.text('PROTOCOLE D’ACCORD DE PRESTATION DE SERVICES', MARGIN, cursor.y, {
-    font: 'bold',
-    size: 16,
-    color: NAVY_DARK,
-  });
-  cursor.y += 22;
-  page.text(
-    'VÉRIFICATION FONCIÈRE — PHYSIQUE ET ADMINISTRATIVE',
-    MARGIN,
-    cursor.y,
-    {
-      font: 'bold',
-      size: 10,
-      color: ACCENT,
+  const redacteur: RedacteurProtocole = {
+    titre: (texteTitre) => {
+      page.text(texteTitre, MARGIN, cursor.y, {
+        font: 'bold',
+        size: 16,
+        color: NAVY_DARK,
+      });
+      cursor.y += 22;
     },
-  );
-  cursor.y += 22;
-  drawTable(
-    page,
-    cursor,
-    [
-      { label: 'Référence du protocole', width: 210 },
-      { label: 'Date d’émission', width: 190 },
-      { label: 'Version', width: CONTENT_WIDTH - 400 },
-    ],
-    [
-      [
-        data.reference,
-        formatDate(data.issuedAt),
-        `Document n° ${data.version} — modèle ${VERSION_MODELE_PROTOCOLE}`,
-      ],
-    ],
-  );
-
-  // ---------------------------------------------------------------- Parties
-  article('Entre les soussignés');
-  texte(`1. ${presentationPrestataire(data.company)}`);
-  texte('ET');
-  texte(`2. ${presentationClient(data.client)}`);
-  texte('Le Prestataire et le Client sont ensemble désignés « les Parties ».');
-
-  // ---------------------------------------------------------------- Art. 1
-  article('Article 1 — Objet et nature de la mission');
-  texte(
-    `Le présent protocole définit les conditions dans lesquelles le Client confie à ${data.company.raisonSociale?.trim() || data.company.name} une mission de vérification foncière physique et administrative portant sur le bien identifié à l’article 2. Cette mission est une prestation de diligences, de constat et de recherche d’informations. Elle a pour finalité de recueillir et confronter les éléments accessibles à la date des vérifications afin d’informer le Client sur la situation apparente du bien et les éventuelles réserves relevées.`,
-  );
-
-  // ---------------------------------------------------------------- Art. 2
-  const m = data.mission;
-  tableDeuxColonnes('Article 2 — Identification et localisation du bien', [
-    ['Nature du bien', m.natureBien ?? 'Terrain'],
-    ['Bien du catalogue MTM', data.terrain?.nom ?? 'Bien hors catalogue'],
-    ['Référence interne', data.terrain?.referenceInterne ?? '—'],
-    [
-      'Région / Département',
-      [m.region, m.departement].filter(Boolean).join(' / ') || '—',
-    ],
-    ['Commune', m.commune ?? '—'],
-    ['Quartier / Localité / Site', m.quartier ?? m.localisation ?? '—'],
-    [
-      'Lot / Parcelle / Lotissement',
-      [m.lot, m.parcelle].filter(Boolean).join(' / ') || '—',
-    ],
-    [
-      'Superficie annoncée',
-      m.superficieAnnoncee !== null
-        ? `${m.superficieAnnoncee.toLocaleString('fr-FR')} m²`
-        : '—',
-    ],
-    ['Référence foncière', m.referenceFoncier ?? '—'],
-    ['Nom du vendeur / détenteur déclaré', m.vendeurDeclare ?? '—'],
-    [
-      'Coordonnées GPS / plan de situation',
-      m.latitude !== null && m.longitude !== null
-        ? `${m.latitude}, ${m.longitude}`
-        : '—',
-    ],
-  ]);
-
-  // ---------------------------------------------------------------- Art. 3
-  article('Article 3 — Détail des vérifications convenues');
-  texte('A. Vérification physique du bien', true);
-  puces([
-    'Déplacement sur le site et visite physique à la date convenue, sous réserve de l’accessibilité du terrain et des autorisations nécessaires ;',
-    'Repérage du bien à partir des indications, plans, coordonnées ou documents remis par le Client ;',
-    'Constat visuel de la situation, des accès, de l’occupation apparente, des constructions éventuelles et des limites ou bornes visibles ;',
-    'Prises de photographies et/ou vidéos, lorsque les conditions de visite le permettent ;',
-    'Rédaction d’un compte rendu des constatations effectuées. Le constat visuel ne constitue pas un bornage officiel ni un relevé topographique certifié.',
-  ]);
-  texte('B. Vérification administrative et documentaire', true);
-  puces([
-    'Réception et examen des pièces foncières et administratives communiquées par le Client ;',
-    'Contrôle de cohérence des noms, références, superficies, numéros de parcelle et autres mentions figurant sur les documents disponibles ;',
-    'Démarches de renseignement auprès des services fonciers, cadastraux, domaniaux, collectivités territoriales ou autres organismes compétents, dans la mesure où ces informations sont accessibles et où les démarches sont autorisées ;',
-    'Vérification, lorsque cela est possible, de la concordance entre les documents présentés et les informations obtenues auprès des services concernés ;',
-    'Identification des pièces manquantes, contradictions, réserves ou éléments qui nécessitent une confirmation officielle.',
-  ]);
-  texte(
-    'Les vérifications effectivement réalisées, les administrations contactées et les réponses obtenues seront décrites dans le rapport. MTM ne déclarera pas une information « vérifiée » lorsqu’elle n’aura pas pu être confirmée par une source ou une pièce suffisamment fiable.',
-  );
-
-  // ---------------------------------------------------------------- Art. 4
-  tableDeuxColonnes(
-    'Article 4 — Date, organisation et périmètre de l’intervention',
-    [
-      [
-        'Date prévue de visite physique',
-        m.dateVisitePrevue ? formatDate(m.dateVisitePrevue) : 'À convenir',
-      ],
-      [
-        'Heure / rendez-vous',
-        [m.heureVisite, m.lieuRdv].filter(Boolean).join(' — ') || 'À convenir',
-      ],
-      [
-        'Date de début des démarches administratives',
-        m.dateDebutRecherche ? formatDate(m.dateDebutRecherche) : 'À convenir',
-      ],
-      [
-        'Délai prévisionnel de remise du rapport',
-        m.dateRemiseRapport ? formatDate(m.dateRemiseRapport) : 'À convenir',
-      ],
-      ['Intervenant MTM désigné', data.responsable ?? 'À désigner'],
-      ['Personne à contacter sur le site', m.contactSite ?? 'À communiquer'],
-    ],
-  );
-  texte(
-    'Toute modification de date sera communiquée au Client. Le calendrier demeure indicatif lorsque l’intervention dépend de l’accès au site, de la disponibilité d’un interlocuteur ou des délais de réponse des administrations.',
-  );
-
-  // ---------------------------------------------------------------- Art. 5
-  article('Article 5 — Documents et collaboration du Client');
-  texte(
-    'Avant ou au moment de la mission, le Client s’engage à transmettre les documents et renseignements dont il dispose, notamment :',
-  );
-  puces([
-    'Une copie lisible de sa pièce d’identité ;',
-    'Les documents fonciers disponibles : titre foncier, bail, délibération, NICAD, attestation, plan, extrait ou toute autre pièce utile ;',
-    'Les coordonnées précises du bien, un plan de situation ou des coordonnées GPS si disponibles ;',
-    'Les coordonnées du vendeur, propriétaire déclaré, détenteur ou mandataire ;',
-    'Tout mandat, autorisation ou accord d’accès nécessaire à la visite ou aux demandes d’informations.',
-  ]);
-  texte(
-    'Le Client déclare que les documents et renseignements transmis sont, à sa connaissance, exacts, complets et obtenus licitement. Il autorise MTM à utiliser ces éléments exclusivement pour l’exécution de la mission et à les présenter aux administrations ou interlocuteurs compétents lorsque cela est nécessaire.',
-  );
-
-  // ---------------------------------------------------------------- Art. 6
-  const r = data.reglement;
-  const dernier = r.dernierPaiement;
-  tableDeuxColonnes(
-    'Article 6 — Honoraires, paiement et validation',
-    [
-      [
-        'Montant total de la prestation',
-        r.montantConvenu !== null ? formatMoney(r.montantConvenu) : 'À fixer',
-      ],
-      ['Acompte / montant reçu', formatMoney(r.totalEnvoye)],
-      ['Solde restant dû', r.solde !== null ? formatMoney(r.solde) : '—'],
-      [
-        r.nombrePaiements > 1
-          ? 'Date et heure du dernier paiement'
-          : 'Date et heure du paiement',
-        dernier ? formatDateHeure(dernier.date) : '—',
-      ],
-      ['Mode de paiement', dernier ? modeLibelle(dernier.mode) : '—'],
-      ['Référence de transaction / reçu', dernier?.reference ?? '—'],
-      ['Statut', statutPaiementProtocole(r.statut)],
-    ],
-    'right',
-  );
-  texte(
-    'La mission débute après signature du protocole et réception du paiement ou de l’acompte convenu, sauf accord écrit différent. Le reçu ou justificatif de paiement est annexé au dossier du Client.',
-  );
-  texte(
-    'Les frais administratifs officiels, frais de déplacement exceptionnels, frais de reproduction, timbres, prestations de tiers et débours non compris dans le forfait ne peuvent être facturés en supplément qu’après information préalable du Client et, lorsque cela est nécessaire, son accord écrit.',
-  );
-
-  // ---------------------------------------------------------------- Art. 7
-  article('Article 7 — Annulation, arrêt de la mission et non-remboursement');
-  texte(
-    'Le Client reconnaît que les honoraires rémunèrent notamment la mobilisation du personnel, le temps de traitement du dossier, la préparation, les déplacements, les visites, les recherches et les démarches administratives.',
-  );
-  texte(
-    'Après le commencement effectif de la prestation — notamment dès l’engagement des recherches individualisées, la mobilisation de l’équipe, le déplacement ou la réalisation de la visite — les sommes correspondant aux diligences déjà réalisées et aux frais engagés ou non récupérables sont acquises à MTM et ne sont pas remboursables.',
-  );
-  texte(
-    'Lorsque la prestation convenue a été intégralement exécutée, le montant total des honoraires est définitivement acquis au Prestataire et aucun remboursement ne peut être exigé au seul motif que les résultats des vérifications ne correspondent pas aux attentes du Client, qu’une anomalie a été relevée, qu’un document n’a pas pu être obtenu ou que le Client décide de ne pas poursuivre son projet.',
-  );
-  texte(
-    'Si la mission est annulée avant tout commencement d’exécution, ou si MTM ne peut exécuter une partie substantielle de la prestation pour une cause qui lui est imputable, les Parties établiront un décompte des diligences réellement accomplies et des frais justifiés ; le solde correspondant à des prestations non exécutées et non engagées sera traité conformément au droit applicable. La présente clause ne prive aucune Partie des droits résultant de dispositions légales impératives.',
-  );
-  texte(
-    'Le Client reconnaît avoir pris connaissance de cette clause avant de signer le présent protocole.',
-  );
-
-  // ---------------------------------------------------------------- Art. 8
-  article('Article 8 — Rapport, livrables et réserves');
-  texte(
-    'À l’issue de la mission, MTM remettra au Client un rapport écrit pouvant comprendre, selon les éléments obtenus :',
-  );
-  puces([
-    'L’identification du bien et le rappel de la mission ;',
-    'La date de visite, les constats physiques et les photographies/vidéos disponibles ;',
-    'La liste des documents examinés ;',
-    'Les services ou interlocuteurs sollicités et les réponses effectivement obtenues ;',
-    'Les concordances, incohérences, réserves, pièces manquantes et limites de vérification ;',
-    'Une conclusion de mission formulée selon les éléments effectivement vérifiés : éléments concordants, réserves à lever ou vérification non concluante.',
-  ]);
-  texte(
-    'Le rapport est un compte rendu professionnel de diligences. Il ne remplace pas un certificat, état de droits réels, attestation ou décision délivré par une administration compétente.',
-  );
-
-  // ---------------------------------------------------------------- Art. 9
-  article(
-    'Article 9 — Limites de la prestation et absence de garantie absolue',
-  );
-  texte(
-    'MTM est tenue à une obligation de diligence et de moyens dans le cadre des vérifications décrites. La mission ne constitue ni une garantie absolue de propriété, ni une certification de l’authenticité de tout document, ni une garantie d’absence de litige, d’hypothèque, de revendication, d’occupation, de servitude ou de procédure non portée à la connaissance du Prestataire.',
-  );
-  texte(
-    'MTM ne délivre pas de titre foncier, ne décide pas de l’attribution d’un terrain et ne se substitue pas aux services publics, notaires, géomètres-experts, avocats ou juridictions. Sauf convention distincte, la prestation n’inclut pas le bornage officiel, le levé topographique certifié, la mutation, le morcellement, la régularisation, l’expertise judiciaire ou la garantie de constructibilité.',
-  );
-  texte(
-    'Les conclusions sont limitées aux pièces, réponses et constats accessibles à la date de la mission. Toute impossibilité d’obtenir une confirmation officielle sera clairement signalée.',
-  );
-
-  // ---------------------------------------------------------------- Art. 10 et 11
-  article('Article 10 — Obligations du Prestataire');
-  puces([
-    'Réaliser les diligences convenues avec professionnalisme, prudence et impartialité ;',
-    'Informer le Client des difficultés importantes ou des pièces complémentaires nécessaires ;',
-    'Ne pas présenter comme certaine une information qui n’a pas été confirmée ;',
-    'Remettre le rapport et les pièces appartenant au Client, sous réserve de conserver les traces nécessaires au suivi du dossier ;',
-    'Respecter la confidentialité des informations reçues.',
-  ]);
-  article('Article 11 — Obligations du Client');
-  puces([
-    'Fournir des informations exactes et des documents lisibles ;',
-    'Garantir l’accès au site et obtenir les autorisations nécessaires ;',
-    'Être disponible ou désigner un représentant pour faciliter la visite ;',
-    'Régler les honoraires et les frais supplémentaires préalablement acceptés ;',
-    'Ne pas modifier, tronquer ou présenter le rapport de manière trompeuse.',
-  ]);
-
-  // ---------------------------------------------------------------- Art. 12 à 15
-  article('Article 12 — Confidentialité et données personnelles');
-  texte(
-    'Les Parties s’engagent à préserver la confidentialité des informations et documents échangés. Les données personnelles du Client sont utilisées pour la gestion du dossier, l’exécution de la mission, la facturation, la conservation des justificatifs et le respect des obligations légales. Elles ne sont communiquées qu’aux personnes ou organismes dont l’intervention est nécessaire ou lorsque la loi l’exige.',
-  );
-  article('Article 13 — Force majeure et dépendance aux administrations');
-  texte(
-    'Les délais peuvent être suspendus ou prolongés en cas de force majeure, d’indisponibilité des services, de fermeture administrative, de grève, de restriction d’accès, d’informations non communicables ou de retard imputable à un tiers. MTM informera le Client et proposera, lorsque cela est possible, une nouvelle échéance ou une solution adaptée. Les délais de réponse des administrations ne sont pas garantis par MTM.',
-  );
-  article('Article 14 — Réclamations et règlement des différends');
-  texte(
-    'Toute réclamation relative à la mission doit être adressée par écrit à MTM en précisant le numéro du protocole et les motifs. Les Parties rechercheront une solution amiable. À défaut d’accord, le différend sera soumis aux juridictions compétentes de la République du Sénégal, sous réserve des règles impératives de compétence.',
-  );
-  article('Article 15 — Dispositions finales et entrée en vigueur');
-  texte(
-    'Le présent protocole, ses annexes, le devis accepté et le justificatif de paiement forment l’accord entre les Parties pour la mission décrite. Toute modification doit être consignée par écrit et acceptée par les Parties. Le protocole prend effet à la date de sa signature et, pour le démarrage opérationnel, après réception du paiement ou de l’acompte convenu.',
-  );
-  texte(
-    'Le présent document est établi en deux exemplaires, un pour chaque Partie, ou accepté par voie électronique selon le procédé de signature retenu par MTM.',
-  );
-
-  // ---------------------------------------------------------------- Signatures : jamais coupées
-  place(30 + 40 + 160);
-  sectionTitle(page, cursor, 'Signatures');
-  texte(`Fait à ${data.villeEmission}, le ${formatDate(data.issuedAt)}.`);
-  tableau(
-    [
-      { label: 'Le Client', width: CONTENT_WIDTH / 2 },
-      {
-        label: `Pour ${data.company.raisonSociale?.trim() || data.company.name}`,
-        width: CONTENT_WIDTH / 2,
-      },
-    ],
-    [
-      [
-        `Nom : ${data.client.nom}\nMention : « Lu et approuvé »\nDate : __________________\n\nSignature :\n\n\n`,
-        `Nom et qualité : ${data.responsable ?? 'Représentant habilité'}\nDate : __________________\n\nSignature et cachet :\n\n\n`,
-      ],
-    ],
-  );
-
-  // ---------------------------------------------------------------- Annexe
-  tableau(
-    [
-      { label: 'Pièce / élément', width: CONTENT_WIDTH - 80 },
-      { label: 'À joindre', width: 80, align: 'right' },
-    ],
-    [
-      ['Pièce d’identité du Client', CASE],
-      ['Document foncier principal communiqué', CASE],
-      ['Plan / croquis / coordonnées GPS', CASE],
-      [
-        'Pièce d’identité ou mandat du vendeur / mandataire, si disponible',
-        CASE,
-      ],
-      ['Justificatif du paiement', CASE],
-      ['Photos / vidéos de la visite', CASE],
-      ['Rapport final de vérification', CASE],
-      ['Correspondances ou réponses des administrations', CASE],
-    ],
-    'Annexe — Check-list des pièces et éléments du dossier',
-  );
+    sousTitre: (texteSousTitre) => {
+      page.text(texteSousTitre, MARGIN, cursor.y, {
+        font: 'bold',
+        size: 10,
+        color: ACCENT,
+      });
+      cursor.y += 22;
+    },
+    article: (titre, hauteurMini) => {
+      if (hauteurMini) {
+        place(hauteurMini);
+        sectionTitle(page, cursor, titre);
+      } else article(titre);
+    },
+    texte,
+    puces,
+    tableau,
+  };
+  redigerProtocole(data, redacteur);
 
   // ---------------------------------------------------------------- Pieds de page numérotés
   pages.forEach((p, index) =>
@@ -589,4 +631,91 @@ export function renderMissionProtocol(data: MissionProtocolData): Buffer {
     ),
   );
   return pdf.build();
+}
+
+/**
+ * Le même protocole en Word (.docx), pour l'équipe : on l'ouvre, on retouche ce qui doit l'être (une clause, une date,
+ * une mention particulière), on l'enregistre puis on le dépose dans le dossier pour le remettre au client.
+ */
+export async function renderMissionProtocolDocx(
+  data: MissionProtocolData,
+): Promise<Buffer> {
+  const contact = [
+    data.company.adresse,
+    data.company.telephone ? `Tél. : ${data.company.telephone}` : null,
+    data.company.email ? `E-mail : ${data.company.email}` : null,
+  ]
+    .map((valeur) => valeur?.trim())
+    .filter(Boolean)
+    .join(' · ');
+  const legale = ligneLegale(data.company);
+  const doc = new DocxDocument({
+    titre: `Protocole ${data.reference}`,
+    entete: [
+      [
+        {
+          texte: data.company.name.toUpperCase(),
+          gras: true,
+          taille: 13,
+          couleur: NAVY,
+        },
+      ],
+      [{ texte: contact, taille: 8, couleur: '#6B7280' }],
+      ...(legale ? [[{ texte: legale, taille: 7.5, couleur: '#6B7280' }]] : []),
+    ],
+    pied: `Protocole ${data.reference} — document n° ${data.version}`,
+  });
+  const titreArticle = (titre: string): void =>
+    doc.ajouter({
+      type: 'paragraphe',
+      runs: [{ texte: titre, gras: true, taille: 11.5, couleur: NAVY }],
+      espaceAvant: 12,
+      espaceApres: 6,
+      avecSuivant: true,
+    });
+  const redacteur: RedacteurProtocole = {
+    titre: (texte) =>
+      doc.ajouter({
+        type: 'paragraphe',
+        runs: [{ texte, gras: true, taille: 16, couleur: NAVY_DARK }],
+        espaceApres: 4,
+      }),
+    sousTitre: (texte) =>
+      doc.ajouter({
+        type: 'paragraphe',
+        runs: [{ texte, gras: true, taille: 10, couleur: ACCENT }],
+        espaceApres: 12,
+      }),
+    article: (titre) => titreArticle(titre),
+    texte: (contenu, gras = false) =>
+      doc.ajouter({
+        type: 'paragraphe',
+        runs: [{ texte: contenu, gras }],
+        alignement: 'both',
+      }),
+    puces: (elements) => {
+      for (const element of elements) {
+        doc.ajouter({
+          type: 'paragraphe',
+          runs: [{ texte: `•  ${element}` }],
+          retrait: 14,
+          espaceApres: 3,
+        });
+      }
+    },
+    tableau: (colonnes, lignes, titre) => {
+      if (titre) titreArticle(titre);
+      doc.ajouter({
+        type: 'tableau',
+        colonnes: colonnes.map((c) => ({
+          libelle: c.label,
+          largeur: c.width,
+          alignement: c.align,
+        })),
+        lignes,
+      });
+    },
+  };
+  redigerProtocole(data, redacteur);
+  return doc.toBuffer();
 }

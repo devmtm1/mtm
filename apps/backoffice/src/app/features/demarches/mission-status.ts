@@ -262,6 +262,11 @@ export const TYPES_DOCUMENT: Record<string, StatusMeaning> = {
   rapport: { tone: 'success', label: 'Rapport de vérification', help: 'Le livrable remis au client.' },
   facture: { tone: 'primary', label: 'Facture', help: 'Prix, règlements reçus et solde, généré par MTM.' },
   protocole: { tone: 'primary', label: 'Protocole de prestation', help: 'Accord signé ou à faire signer avant démarrage.' },
+  protocole_word: {
+    tone: 'primary',
+    label: 'Protocole (Word modifiable)',
+    help: 'Version Word du protocole généré : à télécharger, modifier si besoin, puis redéposer comme protocole.',
+  },
   autre: { tone: 'neutral', label: 'Autre', help: 'Autre pièce du dossier.' },
 };
 

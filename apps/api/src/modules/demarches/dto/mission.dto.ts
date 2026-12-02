@@ -45,7 +45,11 @@ export class CreateMissionDto {
   @IsOptional() @IsString() @MaxLength(120) quartier?: string;
   @IsOptional() @IsString() @MaxLength(120) lot?: string;
   @IsOptional() @IsString() @MaxLength(120) parcelle?: string;
-  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) superficieAnnoncee?: number;
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  superficieAnnoncee?: number;
   @IsOptional() @IsString() @MaxLength(200) referenceFoncier?: string;
   @IsOptional() @IsString() @MaxLength(200) vendeurDeclare?: string;
   @IsOptional() @IsDateString() dateVisitePrevue?: string;
@@ -87,7 +91,11 @@ export class UpdateMissionDto {
   @IsOptional() @IsString() @MaxLength(120) quartier?: string;
   @IsOptional() @IsString() @MaxLength(120) lot?: string;
   @IsOptional() @IsString() @MaxLength(120) parcelle?: string;
-  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) superficieAnnoncee?: number;
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  superficieAnnoncee?: number;
   @IsOptional() @IsString() @MaxLength(200) referenceFoncier?: string;
   @IsOptional() @IsString() @MaxLength(200) vendeurDeclare?: string;
   @IsOptional() @IsDateString() dateVisitePrevue?: string;

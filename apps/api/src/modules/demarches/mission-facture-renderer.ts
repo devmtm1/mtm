@@ -1,24 +1,9 @@
-import { A4, PdfDocument } from '../../common/pdf/pdf-document';
-import { formatDate, formatMoney } from '../ventes/vente-document-renderer';
 import {
-  BORDER,
-  CONTENT_WIDTH,
-  MARGIN,
-  MUTED,
-  NAVY,
-  NAVY_DARK,
-  SUCCESS,
-  TEXT,
-  WARNING,
-  drawEntete,
-  drawPied,
-  drawTable,
-  paragraphe,
-  sectionTitle,
-  type Cursor,
-  type Page,
-  type Societe,
-} from './mission-pdf-kit';
+  montantFcfa,
+  phraseArretee,
+  renderPieceAcquittee,
+} from '../../common/pdf/piece-acquittee';
+import type { Societe } from './mission-pdf-kit';
 import type { SyntheseReglement } from './mission-paiements';
 
 /** Ce dont la facture d'une mission a besoin : le client, le prix et les règlements. */
@@ -35,9 +20,17 @@ export interface MissionFactureData {
     lieuNaissance: string | null;
     telephone: string | null;
     email: string | null;
+    /** « Milan, Italie » : la résidence, quand le client vit ailleurs. */
+    residence?: string | null;
   };
   /** Nature de la prestation, ex. « Vérification foncière — Bambilor ». */
   objet: string;
+  /** Description complète du dossier (situation, lot, superficie, titre d'origine), si on la connaît. */
+  description?: string | null;
+  /** Activité affichée sous les coordonnées, ex. « Vérification foncière ». */
+  nature?: string | null;
+  /** Date de remise du rapport promise au client. */
+  dateRemiseRapport?: Date | null;
   /** Texte de la ligne de facturation. */
   designation: string;
   paiements: Array<{
@@ -79,273 +72,104 @@ export function formatDateHeure(date: Date): string {
   return `${jour} à ${heure}`;
 }
 
-function formatJour(date: Date): string {
-  return date.toLocaleDateString('fr-FR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'Africa/Dakar',
-  });
-}
-
-function statutFacture(synthese: SyntheseReglement): string {
+/** « intégralement réglée — facture acquittée », « partiellement réglée »… */
+export function statutFacture(synthese: SyntheseReglement): string {
   switch (synthese.statut) {
-    case 'partiel':
-      return `PARTIELLEMENT RÉGLÉE — SOLDE ${formatMoney(synthese.solde)}`;
     case 'solde':
-      return 'SOLDÉE';
+      return 'intégralement réglée — facture acquittée';
     case 'trop_percu':
-      return `RÉGLÉE — TROP-PERÇU ${formatMoney(synthese.excedent)}`;
+      return 'intégralement réglée — facture acquittée (trop-perçu à restituer ou à imputer)';
+    case 'partiel':
+      return 'partiellement réglée';
     default:
-      return 'NON RÉGLÉE';
+      return 'non réglée';
   }
 }
 
 /**
- * Facture d'une mission : le prix convenu, les règlements reçus (avec les
- * frais de transfert, distingués du prix) et ce qu'il reste à payer. Régénérée
- * après chaque règlement, elle garde son numéro et reflète la situation du jour.
+ * Facture d'une mission, au modèle de la facture acquittée remise aux clients : prix convenu, montant reçu (les frais de
+ * transfert distingués du prix), reste à payer, règlement et somme arrêtée en toutes lettres. Régénérée après chaque
+ * règlement, elle garde son numéro et reflète la situation du jour : « FACTURE ACQUITTÉE » une fois soldée.
  */
 export function renderMissionFacture(data: MissionFactureData): Buffer {
-  const pdf = new PdfDocument(`Facture ${data.reference}`);
-  const pied = `Facture ${data.reference} — dossier ${data.referenceDossier} — établie le ${formatDate(data.dateFacture)}`;
-  let page = pdf.addPage();
-  const cursor: Cursor = { y: 126 };
-
-  const ouvrirPage = (): Page => {
-    drawPied(page, data.company, pied);
-    const suivante = pdf.addPage();
-    drawEntete(suivante, data.company);
-    cursor.y = 120;
-    return suivante;
-  };
-  const assurerPlace = (hauteur: number): void => {
-    if (cursor.y + hauteur >= A4.height - 90) page = ouvrirPage();
-  };
-
-  drawEntete(page, data.company);
-
-  page.text('FACTURE', MARGIN, cursor.y, {
-    font: 'bold',
-    size: 18,
-    color: NAVY_DARK,
-  });
-  page.text(`n° ${data.reference}`, MARGIN, cursor.y + 18, {
-    size: 10,
-    color: MUTED,
-  });
-  page.text(
-    `Date : ${formatDate(data.dateFacture)}`,
-    A4.width - MARGIN,
-    cursor.y,
-    { size: 9.5, color: MUTED, align: 'right' },
-  );
-  cursor.y += 40;
-
-  const couleurStatut =
-    data.synthese.statut === 'partiel'
-      ? WARNING
-      : data.synthese.statut === 'non_regle'
-        ? '#B52C36'
-        : SUCCESS;
-  page.rect(MARGIN, cursor.y, CONTENT_WIDTH, 36, '#EAF1F7');
-  page.rect(MARGIN, cursor.y, 5, 36, couleurStatut);
-  page.text('STATUT', MARGIN + 16, cursor.y + 14, {
-    font: 'bold',
-    size: 8,
-    color: MUTED,
-  });
-  page.text(statutFacture(data.synthese), MARGIN + 16, cursor.y + 29, {
-    font: 'bold',
-    size: 11,
-    color: couleurStatut,
-  });
-  cursor.y += 56;
-
-  sectionTitle(page, cursor, 'Dossier et client');
-  const naissance = [
-    data.client.dateNaissance ? formatDate(data.client.dateNaissance) : null,
-    data.client.lieuNaissance ? `à ${data.client.lieuNaissance}` : null,
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const lignesClient: string[][] = [
-    ['Référence du dossier', data.referenceDossier],
-    ['Client', data.client.nom],
-    ...(naissance ? [['Né(e) le', naissance]] : []),
-    ...(data.client.telephone ? [['Téléphone', data.client.telephone]] : []),
-    ...(data.client.email ? [['E-mail', data.client.email]] : []),
-    ['Objet', data.objet],
-  ];
-  drawTable(
-    page,
-    cursor,
-    [
-      { label: 'Élément', width: 150 },
-      { label: 'Information', width: CONTENT_WIDTH - 150 },
-    ],
-    lignesClient,
-  );
-
-  assurerPlace(120);
-  sectionTitle(page, cursor, 'Détail de la prestation');
   const convenu = data.synthese.montantConvenu ?? 0;
-  drawTable(
-    page,
-    cursor,
-    [
-      { label: 'Désignation', width: CONTENT_WIDTH - 250 },
-      { label: 'Qté', width: 40, align: 'right' },
-      { label: 'Prix unitaire', width: 105, align: 'right' },
-      { label: 'Montant', width: 105, align: 'right' },
-    ],
-    [[data.designation, '1', formatMoney(convenu), formatMoney(convenu)]],
-  );
+  const acquittee =
+    data.synthese.statut === 'solde' || data.synthese.statut === 'trop_percu';
+  // Comme la synthèse : les frais de transfert ne diminuent pas ce que le client a réglé sur le prix.
+  const recu = Math.min(convenu, data.synthese.totalEnvoye);
+  const reste = data.synthese.solde ?? Math.max(0, convenu - recu);
+  const dernier = [...data.paiements].sort(
+    (a, b) => b.datePaiement.getTime() - a.datePaiement.getTime(),
+  )[0];
+  const modes = [...new Set(data.paiements.map((p) => p.mode))];
+  const texteObjet = data.description?.trim() || data.objet;
 
-  if (data.paiements.length) {
-    assurerPlace(60 + data.paiements.length * 22 + 44);
-    sectionTitle(page, cursor, 'Règlements reçus');
-    drawTable(
-      page,
-      cursor,
-      [
-        { label: 'Date', width: 150 },
-        { label: 'Mode', width: 95 },
-        { label: 'Montant envoyé', width: 95, align: 'right' },
-        { label: 'Frais', width: 75, align: 'right' },
-        { label: 'Net reçu', width: CONTENT_WIDTH - 415, align: 'right' },
-      ],
-      [
-        ...data.paiements.map((paiement) => [
-          formatDateHeure(paiement.datePaiement),
-          modeLibelle(paiement.mode),
-          formatMoney(paiement.montantEnvoye),
-          formatMoney(paiement.frais),
-          formatMoney(paiement.montantNet),
-        ]),
-        [
-          'TOTAL',
-          '',
-          formatMoney(data.synthese.totalEnvoye),
-          formatMoney(data.synthese.totalFrais),
-          formatMoney(data.synthese.totalNet),
-        ],
-      ],
-      { totalRows: 1 },
-    );
+  const mentions: Array<{ titre: string; texte: string }> = [];
+  if (data.dateRemiseRapport) {
+    mentions.push({
+      titre: 'Délai de remise du rapport',
+      texte: `Rapport détaillé, avec photographies et vidéos réalisées : au plus tard le ${data.dateRemiseRapport.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Dakar' })}, sous réserve des conditions d’accès au site et de disponibilité des informations auprès des services compétents. Toute vérification qui n’aura pas pu être menée à terme sera expressément signalée dans le rapport.`,
+    });
   }
-
-  assurerPlace(150);
-  sectionTitle(page, cursor, 'Situation de la facture');
-  drawTable(
-    page,
-    cursor,
-    [
-      { label: 'Désignation', width: CONTENT_WIDTH - 150 },
-      { label: 'Montant', width: 150, align: 'right' },
-    ],
-    [
-      ['Montant total de la prestation', formatMoney(convenu)],
-      [
-        'Montant total envoyé par le client',
-        formatMoney(data.synthese.totalEnvoye),
-      ],
-      ...(data.synthese.totalFrais > 0
-        ? [
-            [
-              'Frais de transfert supportés',
-              formatMoney(data.synthese.totalFrais),
-            ],
-          ]
-        : []),
-      [
-        data.synthese.excedent > 0
-          ? 'Trop-perçu à restituer ou à imputer'
-          : 'Solde restant sur la prestation',
-        formatMoney(
-          data.synthese.excedent > 0
-            ? data.synthese.excedent
-            : (data.synthese.solde ?? convenu),
-        ),
-      ],
-    ],
-    { totalRows: 1 },
-  );
-
-  const transactions = data.paiements.filter((paiement) => paiement.reference);
-  if (transactions.length) {
-    assurerPlace(50 + transactions.length * 28);
-    sectionTitle(page, cursor, 'Références des transactions');
-    transactions.forEach((paiement, index) => {
-      assurerPlace(30);
-      paragraphe(
-        page,
-        cursor,
-        `${index + 1}. Transaction du ${formatJour(paiement.datePaiement)} : ${paiement.reference} — montant envoyé ${formatMoney(paiement.montantEnvoye)}${paiement.frais > 0 ? ` — frais ${formatMoney(paiement.frais)} — net reçu ${formatMoney(paiement.montantNet)}` : ''}.`,
-        { size: 9 },
-      );
+  if (data.synthese.totalFrais > 0) {
+    mentions.push({
+      titre: 'Frais de transfert',
+      texte: `Les frais de transfert (${montantFcfa(data.synthese.totalFrais)} au total) sont distincts du prix de la prestation : le client a envoyé ${montantFcfa(data.synthese.totalEnvoye)} à ce jour.`,
     });
   }
 
-  if (data.synthese.totalFrais > 0) {
-    assurerPlace(70);
-    sectionTitle(page, cursor, 'Observation');
-    paragraphe(
-      page,
-      cursor,
-      `Les frais de transfert sont distincts du montant de la prestation. Le montant total envoyé par le client à ce jour est de ${formatMoney(data.synthese.totalEnvoye)}${
-        data.synthese.solde
-          ? ` ; le solde commercial de la prestation reste de ${formatMoney(data.synthese.solde)}`
-          : ''
-      }.`,
-      { size: 9 },
-    );
-  }
-
-  assurerPlace(110);
-  sectionTitle(page, cursor, 'Validation');
-  const colonne = CONTENT_WIDTH / 2 - 10;
-  const droite = MARGIN + colonne + 20;
-  page.text('Pour MTM Immobilier', MARGIN, cursor.y + 4, {
-    font: 'bold',
-    size: 9.5,
-    color: NAVY,
-  });
-  page.text(
-    data.responsable ?? 'Nom / qualité : ________________',
-    MARGIN,
-    cursor.y + 20,
-    {
-      size: 9,
-      color: TEXT,
+  return renderPieceAcquittee({
+    company: data.company,
+    titreDocument: `Facture ${data.reference}`,
+    activite: `Prestations immobilières – ${data.nature ?? 'Vérification foncière'}`,
+    titre: acquittee ? 'FACTURE ACQUITTÉE' : 'FACTURE',
+    numero: { libelle: 'N° de facture', valeur: data.reference },
+    dateEmission: data.dateFacture,
+    destinataire: {
+      libelle: 'Facturé à',
+      nom: data.client.nom,
+      lignes: [
+        data.client.residence ? `Résidence : ${data.client.residence}` : null,
+      ].filter((ligne): ligne is string => Boolean(ligne)),
     },
-  );
-  page.text('Date : ____/____/______', MARGIN, cursor.y + 36, {
-    size: 9,
-    color: MUTED,
+    objet: {
+      titre: 'Objet de la prestation',
+      texte: /[.!?]$/.test(texteObjet) ? texteObjet : `${texteObjet}.`,
+    },
+    lignes: [
+      { designation: data.designation, quantite: 1, prixUnitaire: convenu },
+    ],
+    totaux: { total: convenu, recu, reste },
+    reglements: data.paiements.map((p) => ({
+      date: p.datePaiement,
+      mode: p.mode,
+      montant: p.montantEnvoye,
+      frais: p.frais,
+      reference: p.reference,
+    })),
+    reglement: {
+      mode:
+        modes.length === 1
+          ? modes[0]
+          : modes.length > 1
+            ? 'plusieurs modes (voir le détail des règlements)'
+            : null,
+      dateReception: dernier?.datePaiement ?? null,
+      reference: data.paiements.length === 1 ? dernier?.reference : null,
+      statut: statutFacture(data.synthese),
+    },
+    mentions,
+    arretee: phraseArretee({
+      piece: 'facture',
+      montant: convenu,
+      recu,
+      mode: modes.length === 1 ? modes[0] : null,
+    }),
+    signatures: {
+      client: 'Le Client',
+      mtm: `Pour ${data.company.name.toUpperCase()}`,
+      signataireMtm: data.responsable,
+    },
+    pied: `Facture ${data.reference} — dossier ${data.referenceDossier}`,
   });
-  page.text('Signature / cachet :', MARGIN, cursor.y + 52, {
-    size: 9,
-    color: MUTED,
-  });
-  page.line(MARGIN, cursor.y + 84, MARGIN + colonne, cursor.y + 84, BORDER);
-
-  page.text('Pour le client', droite, cursor.y + 4, {
-    font: 'bold',
-    size: 9.5,
-    color: NAVY,
-  });
-  page.text(`Nom : ${data.client.nom}`, droite, cursor.y + 20, {
-    size: 9,
-    color: TEXT,
-  });
-  page.text('Date : ____/____/______', droite, cursor.y + 36, {
-    size: 9,
-    color: MUTED,
-  });
-  page.text('Signature :', droite, cursor.y + 52, { size: 9, color: MUTED });
-  page.line(droite, cursor.y + 84, droite + colonne, cursor.y + 84, BORDER);
-
-  drawPied(page, data.company, pied);
-  return pdf.build();
 }

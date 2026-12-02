@@ -6,71 +6,77 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { CompanyProfileService } from '../company/company-profile.service';
 import {
-  type RapportDonnees,
-  formaterDate,
-  formaterMontant,
-} from '../pilotage/pilotage.calculs';
-import { renderRapportPdf } from '../pilotage/rapport-pdf';
-
-const MODES: Record<string, string> = {
-  acompte: 'Acompte',
-  virement: 'Virement',
-  especes: 'Espèces',
-  cheque: 'Chèque',
-  wave: 'Wave',
-  orange_money: 'Orange Money',
-  mobile_money: 'Mobile Money',
-  carte: 'Carte bancaire',
-};
-
-function libelleMode(code: string): string {
-  return MODES[code] ?? code.replace(/_/g, ' ');
-}
+  montantFcfa,
+  phraseArretee,
+  renderPieceAcquittee,
+  type PieceAcquittee,
+} from '../../common/pdf/piece-acquittee';
+import type { Societe } from '../../common/pdf/societe';
 
 export interface RecuPaiement {
   numero: string;
   date: Date;
   montant: number;
   mode: string;
-  /** Ce qui est réglé : un loyer, un dossier de vente. */
+  reference: string | null;
+  /** Ce qui est réglé, en une phrase : « Loyer de novembre 2026 pour le logement… ». */
   objet: string;
-  /** Lignes d'information du reçu (parties, cumul, reste dû). */
-  details: Array<{ libelle: string; valeur: string }>;
+  /** « Gestion locative », « Vente immobilière ». */
+  activite: string;
+  client: string;
+  /** Ligne du tableau : ce qui est dû (le prix, le loyer). */
+  designation: string;
+  /** Montant dû au total, puis cumul reçu à la date de ce paiement (ce paiement compris). */
+  total: number;
+  cumul: number;
+  libelleTotal: string;
+  libelleClient: string;
 }
 
-/** Le reçu d'un paiement, au format que lit le moteur PDF des rapports : un bloc d'indicateurs et une ligne. */
-export function rapportRecu(recu: RecuPaiement): RapportDonnees {
+/** Le reçu d'un paiement au gabarit des pièces MTM (celui de la facture acquittée). */
+export function pieceRecu(
+  recu: RecuPaiement,
+  company: Societe,
+): PieceAcquittee {
+  const reste = Math.max(0, recu.total - recu.cumul);
   return {
-    code: 'recu_paiement',
-    titre: 'Reçu de paiement',
-    sousTitre: `Reçu n° ${recu.numero} · ${formaterDate(recu.date)}`,
-    periode: null,
-    resume: [
-      { libelle: 'Montant reçu', valeur: formaterMontant(recu.montant) },
-      { libelle: 'Mode de paiement', valeur: libelleMode(recu.mode) },
-      ...recu.details,
+    company,
+    titreDocument: `Reçu ${recu.numero}`,
+    activite: `Prestations immobilières – ${recu.activite}`,
+    titre: 'REÇU DE PAIEMENT',
+    numero: { libelle: 'N° de reçu', valeur: recu.numero },
+    dateEmission: recu.date,
+    destinataire: { libelle: 'Reçu de', nom: recu.client, lignes: [] },
+    objet: { titre: 'Objet du paiement', texte: recu.objet },
+    lignes: [
+      { designation: recu.designation, quantite: 1, prixUnitaire: recu.total },
     ],
-    sections: [
-      {
-        titre: 'Paiement enregistré',
-        colonnes: [
-          { cle: 'date', libelle: 'Date', type: 'date' },
-          { cle: 'objet', libelle: 'Objet', type: 'texte' },
-          { cle: 'mode', libelle: 'Mode', type: 'texte' },
-          { cle: 'montant', libelle: 'Montant (FCFA)', type: 'montant' },
-        ],
-        lignes: [
-          {
-            date: recu.date.toISOString().slice(0, 10),
-            objet: recu.objet,
-            mode: libelleMode(recu.mode),
-            montant: recu.montant,
-          },
-        ],
-        total: { objet: 'Total reçu', montant: recu.montant },
-        note: 'Ce reçu atteste d’un paiement validé par MTM Immobilier. Il ne remplace pas le contrat ou la quittance officielle.',
-      },
-    ],
+    totaux: {
+      total: recu.total,
+      recu: recu.cumul,
+      reste,
+      libelleTotal: recu.libelleTotal,
+    },
+    reglement: {
+      mode: recu.mode,
+      dateReception: recu.date,
+      reference: recu.reference,
+      statut:
+        reste > 0
+          ? `paiement de ${montantFcfa(recu.montant)} validé par MTM — reste à payer ${montantFcfa(reste)}`
+          : `paiement de ${montantFcfa(recu.montant)} validé par MTM — montant dû intégralement réglé`,
+    },
+    arretee: phraseArretee({
+      piece: 'recu',
+      montant: recu.montant,
+      recu: recu.montant,
+      mode: recu.mode,
+    }),
+    signatures: {
+      client: recu.libelleClient,
+      mtm: `Pour ${company.name.toUpperCase()}`,
+    },
+    pied: `Reçu ${recu.numero} — paiement validé par MTM. Il ne remplace ni le contrat ni la quittance.`,
   };
 }
 
@@ -119,42 +125,37 @@ export class RecusClientService {
       },
       _sum: { montant: true },
     });
-    const paye = Number(cumul._sum.montant ?? 0);
+    const montant = Number(paiement.montant);
+    const paye = Number(cumul._sum.montant ?? montant);
     const prix = paiement.dossierVente.prixVente
       ? Number(paiement.dossierVente.prixVente)
-      : null;
-    const client = [
-      paiement.dossierVente.prospect?.prenom,
-      paiement.dossierVente.prospect?.nom,
-    ]
-      .filter(Boolean)
-      .join(' ');
-    const bien = paiement.dossierVente.terrain
-      ? [
-          paiement.dossierVente.terrain.nom,
-          paiement.dossierVente.terrain.commune,
-        ]
-          .filter(Boolean)
-          .join(', ')
-      : 'Dossier de vente';
+      : paye;
+    const client =
+      [
+        paiement.dossierVente.prospect?.prenom,
+        paiement.dossierVente.prospect?.nom,
+      ]
+        .filter(Boolean)
+        .join(' ') || 'Client';
+    const terrain = paiement.dossierVente.terrain;
+    const bien = terrain
+      ? `terrain « ${terrain.nom} »${terrain.commune ? ` à ${terrain.commune}` : ''}`
+      : 'bien du dossier de vente';
+    const dossier = paiement.dossierVente.referenceInterne;
     return this.rendre({
       numero: paiement.reference ?? paiement.id.slice(0, 8).toUpperCase(),
       date: paiement.datePaiement,
-      montant: Number(paiement.montant),
+      montant,
       mode: paiement.mode,
-      objet: `${bien}${paiement.dossierVente.referenceInterne ? ` · dossier ${paiement.dossierVente.referenceInterne}` : ''}`,
-      details: [
-        ...(client ? [{ libelle: 'Client', valeur: client }] : []),
-        { libelle: 'Total payé à cette date', valeur: formaterMontant(paye) },
-        ...(prix !== null
-          ? [
-              {
-                libelle: 'Reste à payer',
-                valeur: formaterMontant(Math.max(0, prix - paye)),
-              },
-            ]
-          : []),
-      ],
+      reference: paiement.reference,
+      activite: 'Vente immobilière',
+      client,
+      libelleClient: 'Le Client',
+      objet: `Versement sur le prix du ${bien}${dossier ? `, dossier de vente ${dossier}` : ''}.`,
+      designation: `Prix de vente du ${bien}`,
+      total: prix,
+      cumul: paye,
+      libelleTotal: 'PRIX DE VENTE',
     });
   }
 
@@ -172,7 +173,9 @@ export class RecusClientService {
         datePaiement: true,
         modePaiement: true,
         reference: true,
-        echeance: { select: { periode: true } },
+        echeance: {
+          select: { id: true, periode: true, montantPrevu: true },
+        },
         bailLocatif: {
           select: {
             referenceInterne: true,
@@ -184,9 +187,11 @@ export class RecusClientService {
     });
     if (!paiement) throw new NotFoundException('Reçu introuvable');
     const bail = paiement.bailLocatif;
-    const locataire = [bail.locataire?.firstName, bail.locataire?.lastName]
-      .filter(Boolean)
-      .join(' ');
+    const montant = Number(paiement.montant);
+    const locataire =
+      [bail.locataire?.firstName, bail.locataire?.lastName]
+        .filter(Boolean)
+        .join(' ') || 'Locataire';
     const periode = paiement.echeance?.periode
       ? paiement.echeance.periode.toLocaleDateString('fr-FR', {
           month: 'long',
@@ -194,29 +199,45 @@ export class RecusClientService {
           timeZone: 'UTC',
         })
       : null;
+    // Ce qui a été reçu sur l'échéance jusqu'à ce paiement : le reste à payer du reçu est celui de ce jour-là.
+    let total = montant;
+    let cumul = montant;
+    if (paiement.echeance) {
+      total = Number(paiement.echeance.montantPrevu);
+      const recus = await this.prisma.paiementLoyer.aggregate({
+        where: {
+          echeanceId: paiement.echeance.id,
+          statut: 'valide',
+          datePaiement: { lte: paiement.datePaiement },
+        },
+        _sum: { montant: true },
+      });
+      cumul = Number(recus._sum.montant ?? montant);
+    }
+    const logement = [bail.bienLocatif.adresse, bail.bienLocatif.commune]
+      .filter(Boolean)
+      .join(', ');
     return this.rendre({
       numero: paiement.reference ?? paiement.id.slice(0, 8).toUpperCase(),
       date: paiement.datePaiement,
-      montant: Number(paiement.montant),
+      montant,
       mode: paiement.modePaiement,
-      objet: periode ? `Loyer de ${periode}` : 'Règlement de loyer',
-      details: [
-        ...(locataire ? [{ libelle: 'Locataire', valeur: locataire }] : []),
-        {
-          libelle: 'Logement',
-          valeur: [
-            bail.bienLocatif.adresse,
-            bail.referenceInterne && `bail ${bail.referenceInterne}`,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-        },
-      ],
+      reference: paiement.reference,
+      activite: 'Gestion locative',
+      client: locataire,
+      libelleClient: 'Le Locataire',
+      objet: `${periode ? `Loyer de ${periode}` : 'Règlement de loyer'}${logement ? ` — logement : ${logement}` : ''}${bail.referenceInterne ? `, bail ${bail.referenceInterne}` : ''}.`,
+      designation: periode ? `Loyer de ${periode}` : 'Loyer',
+      total,
+      cumul,
+      libelleTotal: 'LOYER DÛ',
     });
   }
 
   private async rendre(recu: RecuPaiement): Promise<Buffer> {
-    return renderRapportPdf(rapportRecu(recu), await this.company.getSociete());
+    return renderPieceAcquittee(
+      pieceRecu(recu, await this.company.getSociete()),
+    );
   }
 
   /** L'identifiant client rattaché au compte, ou un refus net : un compte du personnel n'a pas de reçu à lui. */
