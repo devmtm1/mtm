@@ -1,4 +1,9 @@
 import { A4, PdfDocument, type PdfFont } from '../../common/pdf/pdf-document';
+import { amountInWords } from '../../common/pdf/montant-lettres';
+import {
+  phraseArretee,
+  renderPieceAcquittee,
+} from '../../common/pdf/piece-acquittee';
 import { drawEntete, drawPied, type Societe } from '../../common/pdf/societe';
 
 /** Données d'un dossier nécessaires aux documents générés. */
@@ -95,84 +100,7 @@ function modeLabel(mode: string): string {
   return PAYMENT_MODES[mode] ?? mode.replace(/_/g, ' ');
 }
 
-/** Montant en toutes lettres (francs CFA), pour les reçus et contrats. */
-export function amountInWords(value: number): string {
-  const units = [
-    'zéro',
-    'un',
-    'deux',
-    'trois',
-    'quatre',
-    'cinq',
-    'six',
-    'sept',
-    'huit',
-    'neuf',
-    'dix',
-    'onze',
-    'douze',
-    'treize',
-    'quatorze',
-    'quinze',
-    'seize',
-    'dix-sept',
-    'dix-huit',
-    'dix-neuf',
-  ];
-  const tens = [
-    '',
-    '',
-    'vingt',
-    'trente',
-    'quarante',
-    'cinquante',
-    'soixante',
-    'soixante',
-    'quatre-vingt',
-    'quatre-vingt',
-  ];
-  const below100 = (n: number): string => {
-    if (n < 20) return units[n];
-    const t = Math.floor(n / 10);
-    const u = n % 10;
-    if (t === 7 || t === 9)
-      return `${tens[t]}-${units[10 + u]}`.replace(
-        'soixante-onze',
-        'soixante et onze',
-      );
-    if (u === 0) return t === 8 ? 'quatre-vingts' : tens[t];
-    if (u === 1 && t !== 8) return `${tens[t]} et un`;
-    return `${tens[t]}-${units[u]}`;
-  };
-  const below1000 = (n: number): string => {
-    const h = Math.floor(n / 100);
-    const rest = n % 100;
-    let out = '';
-    if (h === 1) out = 'cent';
-    else if (h > 1) out = `${units[h]} cent${rest === 0 ? 's' : ''}`;
-    if (rest > 0) out = out ? `${out} ${below100(rest)}` : below100(rest);
-    return out;
-  };
-  const n = Math.round(Math.abs(value));
-  if (n === 0) return 'zéro franc CFA';
-  const parts: string[] = [];
-  const scales: Array<[number, string, string]> = [
-    [1_000_000_000, 'milliard', 'milliards'],
-    [1_000_000, 'million', 'millions'],
-    [1_000, 'mille', 'mille'],
-  ];
-  let remaining = n;
-  for (const [scale, singular, plural] of scales) {
-    const count = Math.floor(remaining / scale);
-    if (count > 0) {
-      if (scale === 1_000 && count === 1) parts.push('mille');
-      else parts.push(`${below1000(count)} ${count > 1 ? plural : singular}`);
-      remaining %= scale;
-    }
-  }
-  if (remaining > 0) parts.push(below1000(remaining));
-  return `${parts.join(' ')} francs CFA`;
-}
+export { amountInWords };
 
 interface Cursor {
   y: number;
@@ -183,6 +111,13 @@ interface Cursor {
  * client / terrain, tableaux et pied de page. Une fonction par type.
  */
 export function renderVenteDocument(data: VenteDocumentData): Buffer {
+  // Le reçu suit le modèle de la facture acquittée ; sans versement validé, la page explicative ci-dessous reste.
+  if (
+    data.type === 'recu' &&
+    data.paiements.some((p) => p.statut === 'valide')
+  ) {
+    return renderRecuVente(data);
+  }
   const pdf = new PdfDocument(`${data.title} ${data.reference}`);
   const page = pdf.addPage();
   const cursor: Cursor = { y: 0 };
@@ -760,4 +695,76 @@ function drawFooter(page: Page, data: VenteDocumentData): void {
     data.company,
     `${data.title} ${data.reference} — document généré le ${formatDate(data.issuedAt)}`,
   );
+}
+
+/** Reçu du dernier versement validé d'un dossier de vente, au gabarit des pièces MTM. */
+function renderRecuVente(data: VenteDocumentData): Buffer {
+  const { prix, paye, reste } = totals(data);
+  const valides = data.paiements
+    .filter((p) => p.statut === 'valide')
+    .sort((a, b) => a.datePaiement.getTime() - b.datePaiement.getTime());
+  const dernier = valides[valides.length - 1];
+  const terrain = data.terrain;
+  const bien = terrain
+    ? `terrain « ${terrain.nom} »${terrain.referenceInterne ? ` (${terrain.referenceInterne})` : ''}`
+    : 'bien du dossier de vente';
+  const lieu = terrain
+    ? [terrain.localisationDetail, terrain.commune].filter(Boolean).join(', ')
+    : '';
+  const superficie = terrain?.superficie
+    ? `, d’une superficie de ${terrain.superficie} ${terrain.uniteSuperficie ?? 'm²'}`
+    : '';
+  return renderPieceAcquittee({
+    company: data.company,
+    titreDocument: `${data.title} ${data.reference}`,
+    activite: 'Prestations immobilières – Vente immobilière',
+    titre: 'REÇU DE PAIEMENT',
+    numero: { libelle: 'N° de reçu', valeur: data.reference },
+    dateEmission: data.issuedAt,
+    destinataire: {
+      libelle: 'Reçu de',
+      nom: data.client.nom,
+      lignes: [
+        data.client.telephone ? `Téléphone : ${data.client.telephone}` : null,
+      ].filter((ligne): ligne is string => Boolean(ligne)),
+    },
+    objet: {
+      titre: 'Objet du paiement',
+      texte: `Versement sur le prix du ${bien}${lieu ? ` situé à ${lieu}` : ''}${superficie}${data.dossier.referenceInterne ? `, dossier de vente ${data.dossier.referenceInterne}` : ''}.`,
+    },
+    lignes: [
+      {
+        designation: `Prix de vente du ${bien}`,
+        quantite: 1,
+        prixUnitaire: prix,
+      },
+    ],
+    totaux: { total: prix, recu: paye, reste, libelleTotal: 'PRIX DE VENTE' },
+    reglements: valides.map((p) => ({
+      date: p.datePaiement,
+      mode: p.mode,
+      montant: p.montant,
+      reference: p.reference,
+    })),
+    reglement: {
+      mode: dernier.mode,
+      dateReception: dernier.datePaiement,
+      reference: dernier.reference,
+      statut:
+        reste > 0
+          ? `versement de ${formatMoney(dernier.montant)} reçu — reste à payer ${formatMoney(reste)}`
+          : 'prix de vente intégralement réglé',
+    },
+    arretee: phraseArretee({
+      piece: 'recu',
+      montant: dernier.montant,
+      recu: dernier.montant,
+      mode: dernier.mode,
+    }),
+    signatures: {
+      client: 'Le Client',
+      mtm: `Pour ${data.company.name.toUpperCase()}`,
+    },
+    pied: `${data.title} ${data.reference}${data.dossier.referenceInterne ? ` — dossier ${data.dossier.referenceInterne}` : ''}`,
+  });
 }

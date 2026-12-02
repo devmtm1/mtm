@@ -1,10 +1,10 @@
 import { A4, PdfDocument } from '../../common/pdf/pdf-document';
 import { drawEntete, drawPied, type Societe } from '../../common/pdf/societe';
 import {
-  amountInWords,
-  formatDate,
-  formatMoney,
-} from '../ventes/vente-document-renderer';
+  phraseArretee,
+  renderPieceAcquittee,
+} from '../../common/pdf/piece-acquittee';
+import { formatDate, formatMoney } from '../ventes/vente-document-renderer';
 
 /** Données nécessaires à la quittance de loyer remise au locataire. */
 export interface QuittanceData {
@@ -31,14 +31,6 @@ export const SUCCESS = '#047857';
 export const MARGIN = 48;
 export const CONTENT_WIDTH = A4.width - MARGIN * 2;
 
-const MODE_LABELS: Record<string, string> = {
-  especes: 'Espèces',
-  virement: 'Virement',
-  mobile_money: 'Mobile money',
-  cheque: 'Chèque',
-  autre: 'Autre',
-};
-
 export function moisLabel(date: Date): string {
   return date.toLocaleDateString('fr-FR', {
     month: 'long',
@@ -47,146 +39,66 @@ export function moisLabel(date: Date): string {
   });
 }
 
-/** Quittance de loyer : le livrable de l'espace locataire (section 15). */
+/**
+ * Quittance de loyer, au modèle de la facture acquittée remise aux clients : en-tête centré, locataire, objet, loyer dû,
+ * montant reçu, règlement, somme arrêtée en toutes lettres, signatures et cachet. Le livrable de l'espace locataire.
+ */
 export function renderQuittance(data: QuittanceData): Buffer {
-  const pdf = new PdfDocument(`Quittance de loyer ${data.reference}`);
-  const page = pdf.addPage();
-
-  drawEntete(page, data.company);
-
-  const top = 128;
-  page.text('QUITTANCE DE LOYER', MARGIN, top + 12, {
-    font: 'bold',
-    size: 22,
-    color: NAVY,
+  const mois = moisLabel(data.periode);
+  const logement = [data.bien.adresse, data.bien.commune]
+    .filter(Boolean)
+    .join(', ');
+  return renderPieceAcquittee({
+    company: data.company,
+    titreDocument: `Quittance de loyer ${data.reference}`,
+    activite: 'Prestations immobilières – Gestion locative',
+    titre: 'QUITTANCE DE LOYER',
+    numero: { libelle: 'N° de quittance', valeur: data.reference },
+    dateEmission: data.issuedAt,
+    destinataire: {
+      libelle: 'Locataire',
+      nom: data.locataire.nom,
+      lignes: [
+        data.locataire.telephone
+          ? `Téléphone : ${data.locataire.telephone}`
+          : null,
+      ].filter((ligne): ligne is string => Boolean(ligne)),
+    },
+    objet: {
+      titre: 'Objet',
+      texte: `Loyer du mois de ${mois}${logement ? ` pour le logement : ${logement}` : ''} (réf. ${data.bien.referenceInterne}).`,
+    },
+    lignes: [
+      {
+        designation: `Loyer de ${mois}`,
+        quantite: 1,
+        prixUnitaire: data.montant,
+      },
+    ],
+    totaux: {
+      total: data.montant,
+      recu: data.montant,
+      reste: 0,
+      libelleTotal: 'LOYER DÛ',
+    },
+    reglement: {
+      mode: data.modePaiement,
+      dateReception: data.datePaiement,
+      reference: data.reference2,
+      statut: 'loyer intégralement réglé — quittance délivrée',
+    },
+    arretee: phraseArretee({
+      piece: 'quittance',
+      montant: data.montant,
+      recu: data.montant,
+      mode: data.modePaiement,
+    }),
+    signatures: {
+      client: 'Le Locataire',
+      mtm: `Pour ${data.company.name.toUpperCase()}`,
+    },
+    pied: `Quittance ${data.reference} — document généré le ${formatDate(data.issuedAt)}`,
   });
-  page.text(`Bien ${data.bien.referenceInterne}`, MARGIN, top + 30, {
-    size: 9.5,
-    color: MUTED,
-  });
-
-  const boxWidth = 200;
-  const boxX = A4.width - MARGIN - boxWidth;
-  page.rect(boxX, top - 8, boxWidth, 54, NAVY_SUBTLE);
-  const labelX = boxX + 12;
-  const valueX = boxX + boxWidth - 12;
-  page.text('N°', labelX, top + 8, { size: 8.5, color: MUTED });
-  page.text(data.reference, valueX, top + 8, {
-    font: 'bold',
-    size: 9.5,
-    color: TEXT,
-    align: 'right',
-  });
-  page.text('Émise le', labelX, top + 24, { size: 8.5, color: MUTED });
-  page.text(formatDate(data.issuedAt), valueX, top + 24, {
-    font: 'bold',
-    size: 9.5,
-    color: TEXT,
-    align: 'right',
-  });
-  page.text('Période', labelX, top + 40, { size: 8.5, color: MUTED });
-  page.text(moisLabel(data.periode), valueX, top + 40, {
-    font: 'bold',
-    size: 9.5,
-    color: TEXT,
-    align: 'right',
-  });
-
-  let y = top + 90;
-  const gap = 16;
-  const width = (CONTENT_WIDTH - gap) / 2;
-  const drawBox = (x: number, heading: string, lines: string[]): number => {
-    const height = 34 + lines.length * 14;
-    page.stroke(x, y, width, height, BORDER);
-    page.rect(x, y, width, 22, NAVY_SUBTLE);
-    page.text(heading, x + 12, y + 15, {
-      font: 'bold',
-      size: 8.5,
-      color: NAVY,
-    });
-    let ligneY = y + 38;
-    lines.forEach((line, index) => {
-      page.text(line, x + 12, ligneY, {
-        font: index === 0 ? 'bold' : 'regular',
-        size: index === 0 ? 10.5 : 9.5,
-        color: index === 0 ? TEXT : MUTED,
-        width: width - 24,
-      });
-      ligneY += 14;
-    });
-    return height;
-  };
-  const locataireLines = [
-    data.locataire.nom,
-    data.locataire.telephone ?? '',
-    data.locataire.email ?? '',
-  ].filter(Boolean);
-  const bienLines = [
-    data.bien.adresse,
-    [data.bien.referenceInterne, data.bien.commune].filter(Boolean).join(' · '),
-  ].filter(Boolean);
-  const boxHeight = Math.max(
-    drawBox(MARGIN, 'LOCATAIRE', locataireLines),
-    drawBox(MARGIN + width + gap, 'BIEN LOUÉ', bienLines),
-  );
-  y += boxHeight + 30;
-
-  // Montant reçu, mis en avant.
-  const highlightHeight = 52;
-  page.rect(MARGIN, y, CONTENT_WIDTH, highlightHeight, NAVY_SUBTLE);
-  page.rect(MARGIN, y, 4, highlightHeight, SUCCESS);
-  page.text('MONTANT REÇU', MARGIN + 18, y + 20, {
-    font: 'bold',
-    size: 8.5,
-    color: MUTED,
-  });
-  page.text(formatMoney(data.montant), MARGIN + 18, y + 40, {
-    font: 'bold',
-    size: 16,
-    color: SUCCESS,
-  });
-  y += highlightHeight + 18;
-
-  page.text('Détail du règlement', MARGIN, y + 10, {
-    font: 'bold',
-    size: 11,
-    color: NAVY,
-  });
-  page.line(MARGIN, y + 16, MARGIN + CONTENT_WIDTH, y + 16, BORDER);
-  y += 30;
-
-  const texte = `${data.company.name} reconnaît avoir reçu de ${data.locataire.nom} la somme de ${formatMoney(data.montant)} (${amountInWords(data.montant)}), par ${(MODE_LABELS[data.modePaiement] ?? data.modePaiement).toLowerCase()}${data.reference2 ? ` sous la référence ${data.reference2}` : ''}, le ${formatDate(data.datePaiement)}, au titre du loyer de ${moisLabel(data.periode)} pour le bien situé ${data.bien.adresse}.`;
-  const hauteurTexte = page.text(texte, MARGIN, y + 10, {
-    size: 9.5,
-    color: TEXT,
-    width: CONTENT_WIDTH,
-    lineHeight: 14.25,
-  });
-  y += hauteurTexte + 30;
-
-  const signTop = Math.max(y, A4.height - 210);
-  const signWidth = (CONTENT_WIDTH - 24) / 2;
-  ['Pour MTM Immobilier', 'Le locataire'].forEach((label, index) => {
-    const x = MARGIN + index * (signWidth + 24);
-    page.stroke(x, signTop, signWidth, 90, BORDER);
-    page.text(label, x + 12, signTop + 18, {
-      font: 'bold',
-      size: 9,
-      color: NAVY,
-    });
-    page.text('Date et signature', x + 12, signTop + 32, {
-      size: 8,
-      color: MUTED,
-    });
-  });
-
-  drawPied(
-    page,
-    data.company,
-    `Quittance ${data.reference} — document généré le ${formatDate(data.issuedAt)}`,
-  );
-
-  return pdf.build();
 }
 
 /**

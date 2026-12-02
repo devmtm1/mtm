@@ -19,7 +19,11 @@ import {
   type MissionReportData,
 } from './mission-report-renderer';
 import { renderMissionFacture } from './mission-facture-renderer';
-import { renderMissionProtocol } from './mission-protocol-renderer';
+import {
+  renderMissionProtocol,
+  renderMissionProtocolDocx,
+  type MissionProtocolData,
+} from './mission-protocol-renderer';
 import { controleProtocole } from './mission-protocole-controle';
 import { MissionReferencesService } from './mission-references.service';
 import { syntheseReglement } from './mission-paiements';
@@ -47,6 +51,62 @@ const LIBELLES_TYPE: Record<string, string> = {
 
 const libelleType = (type: string): string =>
   LIBELLES_TYPE[type] ?? type.replace(/_/g, ' ');
+
+/**
+ * « Vérification physique et administrative d'un dossier foncier situé à Malika, concernant la parcelle identifiée dans les
+ * pièces communiquées comme lot GBL/12, d'une superficie de 150 m², rattachée au TF n° 14140/DP. » Seuls les éléments
+ * renseignés sur la mission entrent dans la phrase ; sans eux, la facture reprend l'objet court.
+ */
+export function descriptionDossier(mission: {
+  typeVerification: string;
+  localisation: string | null;
+  commune: string | null;
+  quartier?: string | null;
+  lot?: string | null;
+  parcelle?: string | null;
+  superficieAnnoncee?: unknown;
+  referenceFoncier?: string | null;
+}): string | null {
+  const lieu = [mission.quartier, mission.localisation, mission.commune]
+    .map((valeur) => valeur?.trim())
+    .filter(
+      (valeur, index, liste): valeur is string =>
+        Boolean(valeur) && liste.indexOf(valeur) === index,
+    )
+    .join(', ');
+  const parcelle = mission.lot?.trim()
+    ? `lot ${mission.lot.trim()}`
+    : mission.parcelle?.trim()
+      ? `parcelle ${mission.parcelle.trim()}`
+      : null;
+  const superficie =
+    mission.superficieAnnoncee === null ||
+    mission.superficieAnnoncee === undefined
+      ? null
+      : Number(mission.superficieAnnoncee);
+  const foncier = mission.referenceFoncier?.trim() || null;
+  if (!lieu && !parcelle && !superficie && !foncier) return null;
+
+  const verification = mission.typeVerification.startsWith('verification');
+  let phrase =
+    mission.typeVerification === 'verification_fonciere'
+      ? 'Vérification physique et administrative d’un dossier foncier'
+      : verification
+        ? `${libelleType(mission.typeVerification)} d’un dossier foncier`
+        : libelleType(mission.typeVerification);
+  if (lieu) phrase += ` situé à ${lieu}`;
+  if (parcelle)
+    phrase += `, concernant la parcelle identifiée dans les pièces communiquées comme ${parcelle}`;
+  if (superficie && superficie > 0) {
+    phrase += `, d’une superficie de ${superficie.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} m²`;
+  }
+  if (foncier) {
+    phrase += /^(tf|titre|bail|d[ée]lib|nicad)/i.test(foncier)
+      ? `, rattachée au ${foncier}`
+      : `, référence foncière ${foncier}`;
+  }
+  return `${phrase}.`;
+}
 
 const documentInclude = {
   createdBy: { select: { id: true, firstName: true, lastName: true } },
@@ -456,7 +516,7 @@ export class DemarchesDocumentsService {
       paiementsProtocole,
     );
     const dernierPaiement = paiementsProtocole.at(-1) ?? null;
-    const buffer = renderMissionProtocol({
+    const donnees: MissionProtocolData = {
       reference: protocoleReference,
       issuedAt: dateEmission,
       version,
@@ -517,7 +577,8 @@ export class DemarchesDocumentsService {
       terrain: mission.terrain,
       responsable: nomComplet(mission.responsable),
       villeEmission: 'Dakar',
-    });
+    };
+    const buffer = renderMissionProtocol(donnees);
 
     const file = {
       buffer,
@@ -544,6 +605,35 @@ export class DemarchesDocumentsService {
         createdById: user.id,
       },
       include: documentInclude,
+    });
+
+    // La même version en Word, rangée à côté : l'équipe la télécharge, la modifie si besoin, l'enregistre puis dépose la
+    // version finale dans le dossier pour la rendre visible au client. Elle reste interne.
+    const word = await renderMissionProtocolDocx(donnees);
+    const nomWord = `protocole-${protocoleReference.replace(/[^A-Za-z0-9-]+/g, '-')}-v${version}.docx`;
+    const wordEnvoye = await this.cloudinary.upload(
+      {
+        buffer: word,
+        mimetype:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        originalname: nomWord,
+        size: word.length,
+      } as Express.Multer.File,
+      `demarches/${missionId}/protocoles`,
+      false,
+    );
+    await this.prisma.documentMission.create({
+      data: {
+        missionId,
+        type: 'protocole_word',
+        title: `Protocole ${protocoleReference} — document n° ${version} (Word modifiable)`,
+        isGenerated: true,
+        isPublic: false,
+        version,
+        storageKey: wordEnvoye.publicId,
+        resourceType: wordEnvoye.resourceType,
+        createdById: user.id,
+      },
     });
 
     if (!mission.protocoleReference) {
@@ -574,6 +664,8 @@ export class DemarchesDocumentsService {
             telephone: true,
             dateNaissance: true,
             lieuNaissance: true,
+            villeResidence: true,
+            paysResidence: true,
           },
         },
         responsable: { select: { firstName: true, lastName: true } },
@@ -606,6 +698,9 @@ export class DemarchesDocumentsService {
     const objet = `${libelleType(mission.typeVerification)}${lieu ? ` — ${lieu}` : ''}`;
 
     const buffer = renderMissionFacture({
+      description: descriptionDossier(mission),
+      nature: libelleType(mission.typeVerification),
+      dateRemiseRapport: mission.dateRemiseRapport,
       reference: factureReference,
       dateFacture,
       referenceDossier: mission.referenceInterne ?? mission.id.slice(0, 8),
@@ -619,6 +714,11 @@ export class DemarchesDocumentsService {
         lieuNaissance: mission.prospect.lieuNaissance,
         telephone: mission.prospect.telephone,
         email: mission.prospect.email,
+        residence:
+          [mission.prospect.villeResidence, mission.prospect.paysResidence]
+            .map((valeur) => valeur?.trim())
+            .filter(Boolean)
+            .join(', ') || null,
       },
       objet,
       designation: mission.objectif?.trim() || objet,

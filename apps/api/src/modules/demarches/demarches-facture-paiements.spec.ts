@@ -106,8 +106,13 @@ describe('DemarchesDocumentsService — facture de mission', () => {
 
     const contenu = pdfEnvoye();
     expect(contenu.startsWith('%PDF')).toBe(true);
-    expect(contenu).toContain('PARTIELLEMENT R');
-    expect(contenu).toContain('SOLDE 50 000 FCFA');
+    // Modèle de la facture acquittée : « FACTURE » tant qu'elle n'est pas soldée, puis totaux et statut.
+    expect(contenu).toContain('FACTURE');
+    expect(contenu).not.toContain('FACTURE ACQUITT');
+    expect(contenu).toContain('Montant re');
+    expect(contenu).toContain(' PAYER : 50 000 FCFA');
+    expect(contenu).toContain('partiellement r');
+    expect(contenu).toContain('250 000 FCFA');
     expect(contenu).toContain('200 000 FCFA');
     expect(contenu).toContain('1 985 FCFA');
     expect(contenu).toContain('T_EEYDM5J7P7OEM-S2T');
