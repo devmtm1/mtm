@@ -521,6 +521,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'demarches/missions/:id/pieces/:documentId',
+        title: 'Pièce du dossier',
+        canActivate: [permissionsGuard(['demarches:consulter'])],
+        loadComponent: () =>
+          import('./features/demarches/piece-lecteur/piece-lecteur').then(
+            (m) => m.PieceLecteurPage,
+          ),
+      },
+      {
         path: 'demarches/missions/:id',
         title: 'Mission de vérification',
         canActivate: [permissionsGuard(['demarches:consulter'])],

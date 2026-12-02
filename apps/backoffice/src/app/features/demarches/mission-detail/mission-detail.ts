@@ -376,6 +376,9 @@ export class MissionDetail implements OnInit {
   ]);
 
   ngOnInit(): void {
+    // « ?onglet=pieces » : on revient d'une pièce ouverte dans le back-office, sur l'onglet d'où l'on venait.
+    const onglet = this.route.snapshot.queryParamMap.get('onglet');
+    if (onglet && this.onglets().some((o) => o.id === onglet)) this.onglet.set(onglet);
     this.api.getOptions().subscribe({
       next: (options) => this.options.set(options),
       error: () => this.options.set({}),

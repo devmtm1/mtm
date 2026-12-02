@@ -67,11 +67,19 @@ export function descriptionDossier(mission: {
   superficieAnnoncee?: unknown;
   referenceFoncier?: string | null;
 }): string | null {
-  const lieu = [mission.quartier, mission.localisation, mission.commune]
+  // « Yeumbeul Nord – Malika – Tivaouane Peulh » contient déjà le quartier et la commune : on ne les répète pas.
+  const morceaux = [mission.quartier, mission.localisation, mission.commune]
     .map((valeur) => valeur?.trim())
+    .filter((valeur): valeur is string => Boolean(valeur));
+  const lieu = morceaux
     .filter(
-      (valeur, index, liste): valeur is string =>
-        Boolean(valeur) && liste.indexOf(valeur) === index,
+      (valeur, index) =>
+        morceaux.indexOf(valeur) === index &&
+        !morceaux.some(
+          (autre) =>
+            autre !== valeur &&
+            autre.toLowerCase().includes(valeur.toLowerCase()),
+        ),
     )
     .join(', ');
   const parcelle = mission.lot?.trim()
@@ -766,6 +774,30 @@ export class DemarchesDocumentsService {
       });
     }
     return document;
+  }
+
+  /**
+   * Le contenu d'une pièce, pour l'afficher dans le back-office (Word, PDF, image) sans quitter l'application. Mêmes
+   * droits que la liste des pièces : la mission doit être accessible à la personne.
+   */
+  async contenu(missionId: string, documentId: string, user: DemarchesUser) {
+    await this.access.ensureAccessible(missionId, user);
+    const document = await this.prisma.documentMission.findFirst({
+      where: { id: documentId, missionId },
+      select: { title: true, type: true, storageKey: true, resourceType: true },
+    });
+    if (!document) throw new NotFoundException('Pièce introuvable');
+    const fichier = await this.cloudinary.contenu(
+      document.storageKey,
+      document.resourceType,
+      false,
+    );
+    if (!fichier) {
+      throw new NotFoundException(
+        'Le fichier n’a pas pu être récupéré auprès du stockage. Réessayez dans un instant.',
+      );
+    }
+    return { ...fichier, titre: document.title ?? document.type };
   }
 
   /** Rend une pièce visible (ou non) dans l'espace client. */

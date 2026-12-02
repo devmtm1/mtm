@@ -166,6 +166,11 @@ export class DemarchesApiService {
     return this.http.post<DocumentMission>(`${this.baseUrl}/${id}/documents`, formulaire);
   }
 
+  /** Le contenu d'une pièce (Word, PDF, image), pour l'afficher dans le back-office sans quitter l'application. */
+  contenuDocument(id: string, documentId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${id}/documents/${documentId}/contenu`, { responseType: 'blob' });
+  }
+
   /** Génère le rapport de vérification et le publie dans l'espace client. */
   generateReport(id: string, avecPhotos = true): Observable<DocumentMission> {
     return this.http.post<DocumentMission>(`${this.baseUrl}/${id}/rapport`, { avecPhotos });

@@ -19,12 +19,36 @@ export interface UploadedAsset {
 const PRIVATE_LINK_TTL_SECONDS = 2 * 60 * 60;
 /** Durée de validité du lien Cloudinary vers lequel l'API redirige. */
 const DOWNLOAD_TTL_SECONDS = 10 * 60;
+
+const TYPES_PAR_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+/** Le type d'un fichier : son extension d'abord (Cloudinary renvoie souvent « application/octet-stream »). */
+export function typeDuFichier(publicId: string, entete: string | null): string {
+  const extension = /\.([a-z0-9]+)$/i.exec(publicId)?.[1]?.toLowerCase();
+  if (extension && TYPES_PAR_EXTENSION[extension])
+    return TYPES_PAR_EXTENSION[extension];
+  return entete?.split(';')[0]?.trim() || 'application/octet-stream';
+}
 /** Le format d'un fichier ne change pas : une consultation par fichier suffit. */
 const FORMAT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class CloudinaryService {
   private readonly logger = new Logger(CloudinaryService.name);
+  /** Stockage fictif (local jetable, tests) : les fichiers déposés restent en mémoire pour pouvoir être relus. */
+  private readonly fichiersFictifs = new Map<
+    string,
+    { buffer: Buffer; type: string }
+  >();
   private readonly formatCache = new Map<
     string,
     { format: string; expiresAt: number }
@@ -249,6 +273,55 @@ export class CloudinaryService {
     }
   }
 
+  /**
+   * Le contenu d'un fichier, lu par l'API (et non par le navigateur) : le back-office l'affiche dans sa propre page
+   * (Word, PDF, image) sans renvoyer l'utilisateur vers un autre site. `null` quand le fichier est introuvable ou que
+   * le stockage n'est pas joignable.
+   */
+  async contenu(
+    publicId: string,
+    resourceType: string,
+    isPublic: boolean,
+  ): Promise<{ buffer: Buffer; type: string } | null> {
+    const fictif = this.fichiersFictifs.get(publicId);
+    if (fictif) return fictif;
+    if (!this.isConfigured()) return null;
+    try {
+      const lien = isPublic
+        ? cloudinary.url(publicId, {
+            secure: true,
+            resource_type: resourceType,
+            type: 'upload',
+          })
+        : cloudinary.utils.private_download_url(
+            publicId,
+            await this.formatOf(publicId, resourceType),
+            {
+              resource_type: resourceType,
+              type: 'authenticated',
+              expires_at: Math.floor(Date.now() / 1000) + DOWNLOAD_TTL_SECONDS,
+            },
+          );
+      const reponse = await fetch(lien, {
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!reponse.ok) {
+        this.logger.warn(
+          `Contenu non récupéré : ${publicId} (HTTP ${reponse.status})`,
+        );
+        return null;
+      }
+      const buffer = Buffer.from(await reponse.arrayBuffer());
+      return {
+        buffer,
+        type: typeDuFichier(publicId, reponse.headers.get('content-type')),
+      };
+    } catch (error) {
+      this.logger.warn(`Contenu non récupéré : ${publicId} (${String(error)})`);
+      return null;
+    }
+  }
+
   /** Dossier Cloudinary complet (racine de l'environnement comprise) d'un sous-dossier métier. */
   dossier(folder: string): string {
     return this.rootFolder ? `${this.rootFolder}/${folder}` : folder;
@@ -389,6 +462,15 @@ export class CloudinaryService {
         : 'raw';
     const dossier = this.rootFolder ? `${this.rootFolder}/${folder}` : folder;
     const publicId = `${dossier}/test-${randomUUID()}`;
+    this.fichiersFictifs.set(publicId, {
+      buffer: file.buffer,
+      type: file.mimetype || 'application/octet-stream',
+    });
+    // Au-delà de 200 fichiers, on oublie les plus anciens : la mémoire d'un poste de test n'est pas un stockage.
+    if (this.fichiersFictifs.size > 200) {
+      const plusAncien = this.fichiersFictifs.keys().next().value;
+      if (plusAncien) this.fichiersFictifs.delete(plusAncien);
+    }
     this.logger.debug(
       `Stockage de test : ${publicId} (${file.size} octets, non envoyé)`,
     );

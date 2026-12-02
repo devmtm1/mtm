@@ -1119,7 +1119,8 @@
           @for (piece of autresPieces(); track piece.id) {
             <li class="doc-item">
               <svg lucideFileText aria-hidden="true"></svg>
-              <a class="doc-item__title" [href]="piece.secureUrl" target="_blank" rel="noopener">
+              <!-- La pièce s'ouvre dans le back-office (Word, PDF, image) : on ne quitte pas l'application. -->
+              <a class="doc-item__title" [routerLink]="['/demarches/missions', m.id, 'pieces', piece.id]">
                 {{ piece.title ?? documentLabel(piece.type) }}
                 <small>
                   {{ documentLabel(piece.type) }} · {{ piece.createdAt | date: 'dd/MM/yyyy' }} ·

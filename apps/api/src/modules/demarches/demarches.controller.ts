@@ -491,6 +491,26 @@ export class DemarchesController {
     return this.documents.findAll(id, user);
   }
 
+  /** Le contenu d'une pièce, affiché dans le back-office (Word, PDF, image) sans quitter l'application. */
+  @Get(':id/documents/:documentId/contenu')
+  @RequirePermissions('demarches:consulter')
+  async contenuDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+  ) {
+    const fichier = await this.documents.contenu(id, documentId, user);
+    res
+      .setHeader('Content-Type', fichier.type)
+      .setHeader(
+        'Content-Disposition',
+        `inline; filename*=UTF-8''${encodeURIComponent(fichier.titre)}`,
+      )
+      .setHeader('Cache-Control', 'private, no-store')
+      .send(fichier.buffer);
+  }
+
   @Post(':id/documents')
   @RequirePermissions('demarches:modifier')
   @UseInterceptors(
