@@ -530,6 +530,16 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'demarches/missions/:id/protocole/edition',
+        title: 'Modifier le protocole',
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        canActivate: [permissionsGuard(['demarches:valider'])],
+        loadComponent: () =>
+          import('./features/demarches/protocole-edition/protocole-edition').then(
+            (m) => m.ProtocoleEditionPage,
+          ),
+      },
+      {
         path: 'demarches/missions/:id/pieces/:documentId',
         title: 'Pièce du dossier',
         canActivate: [permissionsGuard(['demarches:consulter'])],

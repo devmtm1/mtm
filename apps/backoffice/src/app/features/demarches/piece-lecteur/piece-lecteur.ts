@@ -14,7 +14,8 @@ import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { LucideArrowLeft, LucideDownload, LucideFileText, LucideInfo, LucideTriangleAlert } from '@lucide/angular';
+import { LucideArrowLeft, LucideDownload, LucideFileText, LucideInfo, LucidePencil, LucideTriangleAlert } from '@lucide/angular';
+import { SessionService } from '../../../core/services/session.service';
 import { DemarchesApiService } from '../../../core/services/api/demarches-api.service';
 import type { DocumentMission } from '../../../core/models/mission.model';
 import { TYPES_DOCUMENT, label } from '../mission-status';
@@ -82,7 +83,7 @@ const EXTENSIONS: Record<Genre, string> = {
 @Component({
   selector: 'app-piece-lecteur',
   standalone: true,
-  imports: [DatePipe, RouterLink, MatButtonModule, LucideArrowLeft, LucideDownload, LucideFileText, LucideInfo, LucideTriangleAlert],
+  imports: [DatePipe, RouterLink, MatButtonModule, LucideArrowLeft, LucideDownload, LucideFileText, LucideInfo, LucidePencil, LucideTriangleAlert],
   template: `
     <section class="lecteur">
       @if (missionId) {
@@ -104,7 +105,12 @@ const EXTENSIONS: Record<Genre, string> = {
           }
         </div>
         <div class="page-header__actions">
-          <button mat-flat-button color="primary" type="button" (click)="telecharger()" [disabled]="!fichier()">
+          @if (peutModifierProtocole()) {
+            <a mat-flat-button color="primary" [routerLink]="['/demarches/missions', missionId, 'protocole', 'edition']">
+              <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>Modifier le texte
+            </a>
+          }
+          <button mat-stroked-button type="button" (click)="telecharger()" [disabled]="!fichier()">
             <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>Télécharger
           </button>
         </div>
@@ -114,8 +120,13 @@ const EXTENSIONS: Record<Genre, string> = {
         <p class="aide">
           <svg lucideInfo aria-hidden="true"></svg>
           <span>
-            Pour modifier ce protocole : téléchargez-le, modifiez-le dans Word et enregistrez-le, puis revenez aux pièces
-            de la mission et utilisez « Déposer le protocole modifié ». Rendez ensuite la nouvelle pièce visible au client.
+            @if (peutModifierProtocole()) {
+              Pour modifier ce protocole sans quitter le back-office : « Modifier le texte ». Une nouvelle version (PDF et
+              Word) est créée dans les pièces de la mission ; rendez-la ensuite visible au client.
+            } @else {
+              Pour modifier ce protocole : téléchargez-le, modifiez-le dans Word, puis déposez-le dans les pièces de la
+              mission avec « Déposer le protocole modifié ».
+            }
           </span>
         </p>
       }
@@ -192,6 +203,7 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly session = inject(SessionService);
 
   protected missionId = '';
   private documentId = '';
@@ -206,6 +218,13 @@ export class PieceLecteurPage implements OnInit, OnDestroy {
   private readonly titreLien = signal<string | null>(null);
   private retour: string | null = null;
 
+  /** Un protocole de mission se modifie dans le back-office, pour qui a le droit de valider les protocoles. */
+  protected readonly peutModifierProtocole = computed(
+    () =>
+      Boolean(this.missionId) &&
+      ['protocole', 'protocole_word'].includes(this.piece()?.type ?? '') &&
+      this.session.hasPermission('demarches:valider'),
+  );
   protected readonly titre = computed(() => this.piece()?.title ?? this.titreLien() ?? 'Pièce du dossier');
   protected readonly estProtocoleWord = computed(
     () => this.piece()?.type === 'protocole_word' || (this.titreLien() ?? '').includes('Word modifiable'),

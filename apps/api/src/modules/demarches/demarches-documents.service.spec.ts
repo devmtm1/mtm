@@ -226,6 +226,41 @@ describe('DemarchesDocumentsService — rapport de vérification', () => {
     ).toMatchObject({ type: 'protocole' });
   });
 
+  it('reprend le texte modifié à la main et refuse un texte mal formé', async () => {
+    prismaMock.missionVerification.findUnique.mockResolvedValue({
+      ...missionComplete,
+      montantDevis: 250000,
+      paiements: [],
+      protocoleReference: 'MTM-PRO-VF-001/2026',
+      protocoleEmisLe: new Date('2026-11-30'),
+      protocoleTexte: [
+        { type: 'titre', texte: 'PROTOCOLE D’ACCORD' },
+        { type: 'texte', texte: 'Clause ajoutée dans le back-office.' },
+      ],
+    });
+    prismaMock.systemSetting.findUnique.mockResolvedValue(null);
+    prismaMock.documentMission.count.mockResolvedValue(1);
+    prismaMock.documentMission.create.mockResolvedValue({
+      id: 'p2',
+      version: 2,
+    });
+    prismaMock.missionVerification.update.mockResolvedValue({ id: 'm1' });
+
+    await documents.generateProtocol('m1', responsable);
+    const envoi = (
+      documents as unknown as { cloudinary: { upload: jest.Mock } }
+    ).cloudinary.upload.mock.calls[0][0] as { buffer: Buffer };
+    expect(envoi.buffer.toString('latin1')).toContain('Clause ajout');
+
+    await expect(
+      documents.enregistrerTexteProtocole(
+        'm1',
+        [{ type: 'inconnu' }],
+        responsable,
+      ),
+    ).rejects.toThrow('Bloc 1 : type inconnu.');
+  });
+
   it('produit un PDF exploitable, avec la décision en clair', async () => {
     prismaMock.missionVerification.findUnique.mockResolvedValue(
       missionComplete,
