@@ -28,9 +28,28 @@ import {
   LucideMapPin,
   LucideUserRound,
   LucideCircleX,
+  LucideCircleAlert,
+  LucideEllipsis,
+  LucideEye,
+  LucideFolderOpen,
+  LucideImage,
+  LucideLock,
+  LucideSearch,
+  LucideInfo,
+  LucideLayoutGrid,
+  LucideReceipt,
 } from '@lucide/angular';
 import { MenuActions, type GroupeMenu } from '../../../shared/components/menu-actions/menu-actions';
-import type { Observable } from 'rxjs';
+import { forkJoin, type Observable } from 'rxjs';
+import {
+  indicateursPieces,
+  lignesPieces,
+  regrouperPieces,
+  type FiltrePieces,
+  type LignePiece,
+  type VersionProtocole,
+} from './pieces-groupes';
+import { Pagination } from '../../../shared/components/pagination/pagination';
 import { DemarchesApiService } from '../../../core/services/api/demarches-api.service';
 import { TerrainsApiService } from '../../../core/services/api/terrains-api.service';
 import type { TerrainCatalogueItem } from '../../../core/models/terrain.model';
@@ -113,6 +132,7 @@ const PARCOURS_VERIFICATION = [
 @Component({
   selector: 'app-mission-detail',
   imports: [
+    Pagination,
     LirePieceDirective,
     MenuActions,
     LucideUserRound,
@@ -140,6 +160,16 @@ const PARCOURS_VERIFICATION = [
     LucideChevronDown,
     LucideFileText,
     LucidePencil,
+    LucideCircleAlert,
+    LucideEllipsis,
+    LucideEye,
+    LucideFolderOpen,
+    LucideImage,
+    LucideLock,
+    LucideSearch,
+    LucideInfo,
+    LucideLayoutGrid,
+    LucideReceipt,
     LucideMapPinned,
     LucidePlus,
     LucideTrash2,
@@ -486,6 +516,60 @@ export class MissionDetail implements OnInit {
     this.pieces().filter((document) => estImageCloudinary(document.secureUrl)),
   );
 
+  /** Les pièces rangées par nature : protocole (versions), factures, photos, autres. */
+  protected readonly groupes = computed(() => regrouperPieces(this.pieces()));
+
+  // Tableau des pièces : filtre par nature, recherche et pagination.
+  protected readonly filtresPieces: { cle: FiltrePieces; libelle: string }[] = [
+    { cle: 'tous', libelle: 'Tous' },
+    { cle: 'protocoles', libelle: 'Protocoles' },
+    { cle: 'factures', libelle: 'Factures' },
+    { cle: 'photos', libelle: 'Photos' },
+    { cle: 'autres', libelle: 'Autres' },
+  ];
+  protected readonly filtrePieces = signal<FiltrePieces>('tous');
+  protected readonly recherchePieces = signal('');
+  protected readonly pagePieces = signal(1);
+  protected readonly taillePieces = signal(10);
+  protected readonly indicateursPieces = computed(() => indicateursPieces(this.pieces()));
+  protected readonly lignesPiecesFiltrees = computed(() =>
+    lignesPieces(this.pieces(), this.filtrePieces(), this.recherchePieces()),
+  );
+  protected readonly lignesPiecesPage = computed(() => {
+    const debut = (this.pagePieces() - 1) * this.taillePieces();
+    return this.lignesPiecesFiltrees().slice(debut, debut + this.taillePieces());
+  });
+
+  protected choisirFiltrePieces(filtre: FiltrePieces): void {
+    this.filtrePieces.set(filtre);
+    this.pagePieces.set(1);
+  }
+
+  protected rechercherPieces(terme: string): void {
+    this.recherchePieces.set(terme);
+    this.pagePieces.set(1);
+  }
+
+  protected libelleGroupe(groupe: LignePiece['groupe']): string {
+    return { protocole: 'Protocole', facture: 'Facture', photo: 'Photo', autre: 'Autre' }[groupe];
+  }
+
+  /** Supprimer depuis le tableau : une version du protocole emporte son PDF et son Word. */
+  protected supprimerLigne(ligne: LignePiece): void {
+    if (ligne.groupe === 'protocole' && ligne.word) {
+      this.supprimerVersion({
+        cle: ligne.piece.id,
+        libelle: `Version ${ligne.version ?? ''}`.trim(),
+        date: ligne.piece.createdAt,
+        principal: ligne.piece,
+        word: ligne.word,
+        depose: false,
+      });
+    } else {
+      this.supprimerDocument(ligne.piece);
+    }
+  }
+
   protected readonly autresPieces = computed(() =>
     this.pieces().filter((document) => !estImageCloudinary(document.secureUrl)),
   );
@@ -749,6 +833,30 @@ export class MissionDetail implements OnInit {
       this.api.setDocumentVisibility(mission.id, document.id, !document.isPublic),
       document.isPublic ? 'Pièce retirée de l’espace client' : 'Pièce visible par le client',
     );
+  }
+
+  /** Supprime une version du protocole : son PDF et son Word partent ensemble. */
+  protected supprimerVersion(version: VersionProtocole): void {
+    const mission = this.mission();
+    if (!mission) return;
+    const pieces = [version.principal, ...(version.word ? [version.word] : [])];
+    this.confirmer
+      .ask({
+        title: `Supprimer la ${version.libelle.toLowerCase()} du protocole ?`,
+        message:
+          pieces.length > 1
+            ? 'Son PDF et son Word seront supprimés du dossier. Les autres versions restent.'
+            : 'Ce fichier sera supprimé du dossier. Les autres versions restent.',
+        confirmLabel: 'Supprimer',
+        danger: true,
+      })
+      .subscribe((confirme) => {
+        if (!confirme) return;
+        this.executer(
+          forkJoin(pieces.map((piece) => this.api.removeDocument(mission.id, piece.id))),
+          'Version du protocole supprimée',
+        );
+      });
   }
 
   protected supprimerDocument(document: DocumentMission): void {
