@@ -1,3 +1,5 @@
+@use '../../shared/styles/onglets';
+
 .operations-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -5,26 +7,7 @@
 }
 
 .onglets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  border-bottom: 1px solid var(--mtm-border);
-
-  button {
-    padding: 10px 14px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--mtm-text-muted);
-    font: inherit;
-    cursor: pointer;
-
-    &.is-actif {
-      border-bottom-color: var(--mtm-primary);
-      color: var(--mtm-text-dark);
-      font-weight: 600;
-    }
-  }
+  @include onglets.barre-onglets('button', '.is-actif');
 }
 
 .liste {

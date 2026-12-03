@@ -1,0 +1,105 @@
+/* ==========================================================================
+   Barre d'onglets du back-office : une carte arrondie qui porte les onglets,
+   l'onglet ouvert sur fond bleu clair avec un trait bleu dessous. C'est le
+   même dessin que les onglets des fiches (FicheOnglets) : on l'utilise pour
+   toutes les barres d'onglets des écrans.
+
+   $onglet   : sélecteur d'un onglet, relatif à la barre (ex. 'button', '.onglet')
+   $actif    : sélecteur de l'onglet ouvert, accroché à l'onglet (ex. '.is-actif')
+   $compte   : sélecteur du petit compteur dans l'onglet (facultatif)
+   ========================================================================== */
+
+@mixin barre-onglets($onglet, $actif, $compte: null) {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-lg);
+  background: var(--mtm-card-bg);
+  box-shadow: var(--mtm-shadow-soft);
+  scrollbar-width: thin;
+
+  #{$onglet} {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--mtm-radius-md);
+    background: none;
+    color: var(--mtm-text-muted);
+    font: inherit;
+    font-size: var(--mtm-fs-sm);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+
+    svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+    }
+
+    &:hover {
+      background: var(--mtm-bg-hover);
+      color: var(--mtm-text-dark);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mtm-primary);
+      outline-offset: 1px;
+    }
+
+    &#{$actif},
+    &#{$actif}:hover {
+      background: var(--mtm-primary-subtle);
+      color: var(--mtm-primary);
+    }
+
+    /* Un trait de couleur sous l'onglet ouvert : on sait où l'on est d'un coup d'œil. */
+    &#{$actif}::after {
+      content: '';
+      position: absolute;
+      right: 14px;
+      bottom: 4px;
+      left: 14px;
+      height: 3px;
+      border-radius: var(--mtm-radius-pill);
+      background: var(--mtm-primary);
+    }
+
+    @media (max-width: 720px) {
+      min-height: 38px;
+      padding: 0 12px;
+    }
+  }
+
+  @if $compte {
+    #{$compte} {
+      min-width: 22px;
+      padding: 0 7px;
+      border-radius: var(--mtm-radius-pill);
+      background: var(--mtm-bg-hover);
+      color: var(--mtm-text-muted);
+      font-size: var(--mtm-fs-xs);
+      font-weight: 700;
+      line-height: 20px;
+      text-align: center;
+    }
+
+    #{$onglet}#{$actif} #{$compte} {
+      background: var(--mtm-primary);
+      color: #fff;
+    }
+  }
+}

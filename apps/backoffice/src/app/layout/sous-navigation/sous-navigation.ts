@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -37,6 +37,17 @@ export class SousNavigation {
   );
 
   private readonly compteurs = this.compteursService.compteurs;
+  private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Sur petit écran la barre défile : on amène l'onglet de la page ouverte en vue, au lieu de le laisser coupé au bord.
+    afterRenderEffect(() => {
+      this.url();
+      this.hote.nativeElement
+        .querySelector('.onglet--actif')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }
 
   /** Le sujet affiché et ses onglets autorisés ; `null` quand il n'y a pas d'onglets à montrer. */
   protected readonly sujet = computed(() => {

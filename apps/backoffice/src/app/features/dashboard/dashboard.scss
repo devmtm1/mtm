@@ -1,3 +1,5 @@
+@use '../../shared/styles/onglets';
+
 .dashboard-page {
   display: grid;
   gap: 20px;
@@ -37,50 +39,7 @@
 
 /* Les vues du tableau de bord : des onglets (QUI on regarde), comme les sujets du menu. */
 .vues {
-  display: flex;
-  gap: 4px;
-  margin-bottom: -8px;
-  border-bottom: 1px solid var(--mtm-border);
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  button {
-    flex-shrink: 0;
-    margin-bottom: -1px;
-    padding: 10px 16px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--mtm-text-muted);
-    font: inherit;
-    font-size: var(--mtm-fs-md);
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      color 0.15s ease,
-      border-color 0.15s ease;
-
-    &:hover {
-      color: var(--mtm-text-dark);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--mtm-primary-light);
-      outline-offset: -2px;
-      border-radius: var(--mtm-radius-sm);
-    }
-
-    &.is-actif {
-      border-bottom-color: var(--mtm-primary);
-      color: var(--mtm-primary);
-      font-weight: 600;
-    }
-  }
+  @include onglets.barre-onglets('button', '.is-actif');
 }
 
 /* À traiter : une liste d'une colonne, le titre en entier, un repère de couleur à gauche. */

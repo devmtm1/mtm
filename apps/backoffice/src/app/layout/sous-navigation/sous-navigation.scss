@@ -1,3 +1,5 @@
+@use '../../shared/styles/onglets';
+
 /* ==========================================================================
    Onglets d'un sujet — alignés sur la largeur des pages, défilables au doigt
    sur petit écran plutôt que renvoyés à la ligne.
@@ -10,56 +12,8 @@
 }
 
 .onglets {
-  display: flex;
-  gap: 2px;
   margin-bottom: 20px;
-  border-bottom: 1px solid var(--mtm-border);
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Quand tous les onglets ne tiennent pas, une ombre au bord montre qu'il y a une suite (au lieu d'un onglet coupé sans explication). */
-  background:
-    linear-gradient(to right, var(--mtm-bg) 30%, transparent) left center / 36px 100% no-repeat local,
-    linear-gradient(to left, var(--mtm-bg) 30%, transparent) right center / 36px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, rgba(31, 41, 55, 0.16), transparent) left center / 12px 100% no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, rgba(31, 41, 55, 0.16), transparent) right center / 12px 100% no-repeat scroll;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.onglet {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  padding: 10px 12px;
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
-  color: var(--mtm-text-muted);
-  font-size: var(--mtm-fs-md);
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
-
-  &:hover {
-    color: var(--mtm-text-dark);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mtm-primary-light);
-    outline-offset: -2px;
-    border-radius: var(--mtm-radius-sm);
-  }
-}
-
-.onglet--actif {
-  border-bottom-color: var(--mtm-primary);
-  color: var(--mtm-primary);
-  font-weight: 600;
+  @include onglets.barre-onglets('.onglet', '.onglet--actif');
 }
 
 .onglet__pastille {
