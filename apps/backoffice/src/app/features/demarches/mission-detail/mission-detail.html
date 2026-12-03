@@ -1062,6 +1062,10 @@
                 <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>
                 Générer le protocole
               </button>
+              <a mat-stroked-button [routerLink]="['/demarches/missions', m.id, 'protocole', 'edition']">
+                <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>
+                Modifier le protocole
+              </a>
             }
             <!-- Le protocole retouché dans Word (ou son PDF signé) revient ici, puis se publie au client. -->
             <label

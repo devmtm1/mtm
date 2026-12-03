@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CompanyProfileService } from '../company/company-profile.service';
 import { CloudinaryService } from '../../common/storage/cloudinary.service';
@@ -20,8 +21,11 @@ import {
 } from './mission-report-renderer';
 import { renderMissionFacture } from './mission-facture-renderer';
 import {
+  actualiserEnteteProtocole,
+  blocsProtocole,
   renderMissionProtocol,
   renderMissionProtocolDocx,
+  validerBlocsProtocole,
   type MissionProtocolData,
 } from './mission-protocol-renderer';
 import { controleProtocole } from './mission-protocole-controle';
@@ -473,7 +477,8 @@ export class DemarchesDocumentsService {
    * Sa référence est conservée lors des régénérations ; la pièce reste interne
    * jusqu’à publication explicite par un utilisateur habilité.
    */
-  async generateProtocol(missionId: string, user: DemarchesUser) {
+  /** Mission, données du protocole, référence, date et numéro de la prochaine version : ce que les rendus partagent. */
+  private async preparerProtocole(missionId: string, user: DemarchesUser) {
     await this.access.ensureAccessible(missionId, user);
     const mission = await this.prisma.missionVerification.findUnique({
       where: { id: missionId },
@@ -586,7 +591,21 @@ export class DemarchesDocumentsService {
       responsable: nomComplet(mission.responsable),
       villeEmission: 'Dakar',
     };
-    const buffer = renderMissionProtocol(donnees);
+    return { mission, donnees, protocoleReference, dateEmission, version };
+  }
+
+  async generateProtocol(missionId: string, user: DemarchesUser) {
+    const { mission, donnees, protocoleReference, dateEmission, version } =
+      await this.preparerProtocole(missionId, user);
+    // Le texte modifié à la main dans le back-office, s'il existe, est repris tel quel.
+    const texte = mission.protocoleTexte
+      ? validerBlocsProtocole(mission.protocoleTexte)
+      : null;
+    const blocs =
+      texte && 'blocs' in texte
+        ? actualiserEnteteProtocole(texte.blocs, donnees)
+        : null;
+    const buffer = renderMissionProtocol(donnees, blocs);
 
     const file = {
       buffer,
@@ -617,7 +636,7 @@ export class DemarchesDocumentsService {
 
     // La même version en Word, rangée à côté : l'équipe la télécharge, la modifie si besoin, l'enregistre puis dépose la
     // version finale dans le dossier pour la rendre visible au client. Elle reste interne.
-    const word = await renderMissionProtocolDocx(donnees);
+    const word = await renderMissionProtocolDocx(donnees, blocs);
     const nomWord = `protocole-${protocoleReference.replace(/[^A-Za-z0-9-]+/g, '-')}-v${version}.docx`;
     const wordEnvoye = await this.cloudinary.upload(
       {
@@ -651,6 +670,60 @@ export class DemarchesDocumentsService {
       });
     }
     return document;
+  }
+
+  /**
+   * Le texte du protocole à modifier dans le back-office : celui déjà modifié à la main, sinon celui que la fiche
+   * produit aujourd'hui (mêmes données que la génération).
+   */
+  async texteProtocole(missionId: string, user: DemarchesUser) {
+    const { mission, donnees } = await this.preparerProtocole(missionId, user);
+    const enregistre = mission.protocoleTexte
+      ? validerBlocsProtocole(mission.protocoleTexte)
+      : null;
+    const blocs =
+      enregistre && 'blocs' in enregistre
+        ? actualiserEnteteProtocole(enregistre.blocs, donnees)
+        : blocsProtocole(donnees);
+    return {
+      blocs,
+      modifie: Boolean(enregistre && 'blocs' in enregistre),
+      modifieLe: mission.protocoleTexteModifieLe,
+    };
+  }
+
+  /** Enregistre le texte modifié puis génère la nouvelle version (PDF et Word) du protocole. */
+  async enregistrerTexteProtocole(
+    missionId: string,
+    blocsRecus: unknown,
+    user: DemarchesUser,
+  ) {
+    await this.access.ensureAccessible(missionId, user);
+    const verification = validerBlocsProtocole(blocsRecus);
+    if ('erreur' in verification) {
+      throw new BadRequestException(verification.erreur);
+    }
+    await this.prisma.missionVerification.update({
+      where: { id: missionId },
+      data: {
+        protocoleTexte: verification.blocs as unknown as Prisma.InputJsonValue,
+        protocoleTexteModifieLe: new Date(),
+      },
+    });
+    return this.generateProtocol(missionId, user);
+  }
+
+  /** Abandonne le texte modifié : le protocole est de nouveau rédigé depuis la fiche. */
+  async reinitialiserTexteProtocole(missionId: string, user: DemarchesUser) {
+    await this.access.ensureAccessible(missionId, user);
+    await this.prisma.missionVerification.update({
+      where: { id: missionId },
+      data: {
+        protocoleTexte: Prisma.DbNull,
+        protocoleTexteModifieLe: null,
+      },
+    });
+    return this.texteProtocole(missionId, user);
   }
 
   /**

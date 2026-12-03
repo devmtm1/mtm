@@ -166,6 +166,21 @@ export class DemarchesApiService {
     return this.http.post<DocumentMission>(`${this.baseUrl}/${id}/documents`, formulaire);
   }
 
+  /** Le texte du protocole à modifier : déjà modifié à la main, ou rédigé depuis la fiche. */
+  texteProtocole(id: string): Observable<TexteProtocole> {
+    return this.http.get<TexteProtocole>(`${this.baseUrl}/${id}/protocole/texte`);
+  }
+
+  /** Enregistre le texte modifié et génère la nouvelle version du protocole (PDF et Word). */
+  enregistrerTexteProtocole(id: string, blocs: BlocProtocole[]): Observable<DocumentMission> {
+    return this.http.put<DocumentMission>(`${this.baseUrl}/${id}/protocole/texte`, { blocs });
+  }
+
+  /** Abandonne le texte modifié : le protocole est de nouveau rédigé depuis la fiche. */
+  reinitialiserTexteProtocole(id: string): Observable<TexteProtocole> {
+    return this.http.delete<TexteProtocole>(`${this.baseUrl}/${id}/protocole/texte`);
+  }
+
   /** Le contenu d'une pièce (Word, PDF, image), pour l'afficher dans le back-office sans quitter l'application. */
   contenuDocument(id: string, documentId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/${id}/documents/${documentId}/contenu`, { responseType: 'blob' });
@@ -190,4 +205,25 @@ export class DemarchesApiService {
   removeDocument(id: string, documentId: string): Observable<{ success: boolean }> {
     return this.http.delete<{ success: boolean }>(`${this.baseUrl}/${id}/documents/${documentId}`);
   }
+}
+
+/** Un bloc du protocole, tel que l'API le rédige et l'accepte modifié. */
+export type BlocProtocole =
+  | { type: 'titre'; texte: string }
+  | { type: 'sousTitre'; texte: string }
+  | { type: 'article'; titre: string; hauteurMini?: number }
+  | { type: 'texte'; texte: string; gras?: boolean }
+  | { type: 'puces'; elements: string[] }
+  | {
+      type: 'tableau';
+      titre?: string;
+      colonnes: { label: string; width: number; align?: 'left' | 'right' }[];
+      lignes: string[][];
+    };
+
+export interface TexteProtocole {
+  blocs: BlocProtocole[];
+  /** Vrai : le texte a été modifié à la main ; les changements de la fiche ne s'y reportent plus. */
+  modifie: boolean;
+  modifieLe: string | null;
 }

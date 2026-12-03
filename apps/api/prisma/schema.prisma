@@ -1484,6 +1484,10 @@ model MissionVerification {
    */
   protocoleReference String? @unique
   protocoleEmisLe    DateTime?
+  /// Texte du protocole modifié à la main dans le back-office (titres, paragraphes, listes, tableaux) ; null : le texte
+  /// est rédigé à chaque génération depuis la fiche.
+  protocoleTexte          Json?
+  protocoleTexteModifieLe DateTime?
 
   // --- Étape 5 : conclusion ---
   decision       String?

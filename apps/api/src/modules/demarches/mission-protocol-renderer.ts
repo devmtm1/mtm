@@ -516,7 +516,10 @@ export function redigerProtocole(
  * « MTM_Modele_Protocole_Verification_Fonciere_Automatisable ». Le texte contractuel est repris tel quel ; seules les valeurs
  * entre crochets du modèle viennent de la fiche de la mission. Le document s'étend sur autant de pages que nécessaire.
  */
-export function renderMissionProtocol(data: MissionProtocolData): Buffer {
+export function renderMissionProtocol(
+  data: MissionProtocolData,
+  blocs?: BlocProtocole[] | null,
+): Buffer {
   const pdf = new PdfDocument(`Protocole ${data.reference}`);
   const pages: Page[] = [];
   const cursor: Cursor = { y: 116 };
@@ -620,7 +623,8 @@ export function renderMissionProtocol(data: MissionProtocolData): Buffer {
     puces,
     tableau,
   };
-  redigerProtocole(data, redacteur);
+  if (blocs?.length) rejouerProtocole(blocs, redacteur);
+  else redigerProtocole(data, redacteur);
 
   // ---------------------------------------------------------------- Pieds de page numérotés
   pages.forEach((p, index) =>
@@ -639,6 +643,7 @@ export function renderMissionProtocol(data: MissionProtocolData): Buffer {
  */
 export async function renderMissionProtocolDocx(
   data: MissionProtocolData,
+  blocs?: BlocProtocole[] | null,
 ): Promise<Buffer> {
   const contact = [
     data.company.adresse,
@@ -716,6 +721,205 @@ export async function renderMissionProtocolDocx(
       });
     },
   };
-  redigerProtocole(data, redacteur);
+  if (blocs?.length) rejouerProtocole(blocs, redacteur);
+  else redigerProtocole(data, redacteur);
   return doc.toBuffer();
+}
+
+/**
+ * Le protocole sous forme de blocs (titres, paragraphes, listes, tableaux) : c'est ce que l'équipe modifie dans le
+ * back-office. Rejoués dans le moteur PDF ou Word, ils redonnent le même document, avec les modifications.
+ */
+export type BlocProtocole =
+  | { type: 'titre'; texte: string }
+  | { type: 'sousTitre'; texte: string }
+  | { type: 'article'; titre: string; hauteurMini?: number }
+  | { type: 'texte'; texte: string; gras?: boolean }
+  | { type: 'puces'; elements: string[] }
+  | {
+      type: 'tableau';
+      titre?: string;
+      colonnes: TableColumn[];
+      lignes: string[][];
+    };
+
+/** Le texte du protocole, rédigé depuis la fiche, sous forme de blocs modifiables. */
+export function blocsProtocole(data: MissionProtocolData): BlocProtocole[] {
+  const blocs: BlocProtocole[] = [];
+  redigerProtocole(data, {
+    titre: (texte) => blocs.push({ type: 'titre', texte }),
+    sousTitre: (texte) => blocs.push({ type: 'sousTitre', texte }),
+    article: (titre, hauteurMini) =>
+      blocs.push(
+        hauteurMini
+          ? { type: 'article', titre, hauteurMini }
+          : { type: 'article', titre },
+      ),
+    texte: (texte, gras) =>
+      blocs.push(
+        gras ? { type: 'texte', texte, gras } : { type: 'texte', texte },
+      ),
+    puces: (elements) => blocs.push({ type: 'puces', elements: [...elements] }),
+    tableau: (colonnes, lignes, titre) =>
+      blocs.push({
+        type: 'tableau',
+        ...(titre ? { titre } : {}),
+        colonnes: colonnes.map((c) => ({ ...c })),
+        lignes: lignes.map((ligne) => [...ligne]),
+      }),
+  });
+  return blocs;
+}
+
+const ENTETE_PROTOCOLE = 'Référence du protocole';
+
+/**
+ * Un texte modifié garde l'en-tête du jour de sa modification ; référence, date et surtout numéro de version doivent
+ * être ceux de la génération en cours : on reprend le tableau d'en-tête que la fiche produit aujourd'hui.
+ */
+export function actualiserEnteteProtocole(
+  blocs: BlocProtocole[],
+  data: MissionProtocolData,
+): BlocProtocole[] {
+  const frais = blocsProtocole(data).find(
+    (b) => b.type === 'tableau' && b.colonnes[0]?.label === ENTETE_PROTOCOLE,
+  );
+  if (!frais || frais.type !== 'tableau') return blocs;
+  return blocs.map((bloc) =>
+    bloc.type === 'tableau' && bloc.colonnes[0]?.label === ENTETE_PROTOCOLE
+      ? { ...bloc, lignes: frais.lignes.map((ligne) => [...ligne]) }
+      : bloc,
+  );
+}
+
+/** Rejoue des blocs (éventuellement modifiés) dans un moteur de rendu, PDF ou Word. */
+export function rejouerProtocole(
+  blocs: BlocProtocole[],
+  ecrire: RedacteurProtocole,
+): void {
+  for (const bloc of blocs) {
+    switch (bloc.type) {
+      case 'titre':
+        ecrire.titre(bloc.texte);
+        break;
+      case 'sousTitre':
+        ecrire.sousTitre(bloc.texte);
+        break;
+      case 'article':
+        ecrire.article(bloc.titre, bloc.hauteurMini);
+        break;
+      case 'texte':
+        ecrire.texte(bloc.texte, bloc.gras);
+        break;
+      case 'puces':
+        ecrire.puces(bloc.elements);
+        break;
+      case 'tableau':
+        ecrire.tableau(bloc.colonnes, bloc.lignes, bloc.titre);
+        break;
+    }
+  }
+}
+
+const LIMITE_TEXTE = 8000;
+
+/**
+ * Vérifie des blocs reçus du back-office avant de les enregistrer : types connus, textes bornés, tableaux cohérents.
+ * Renvoie des blocs propres (sans champ inconnu), ou la raison du refus.
+ */
+export function validerBlocsProtocole(
+  entree: unknown,
+): { blocs: BlocProtocole[] } | { erreur: string } {
+  if (!Array.isArray(entree) || entree.length === 0) {
+    return { erreur: 'Le protocole est vide.' };
+  }
+  if (entree.length > 600)
+    return { erreur: 'Le protocole compte trop de blocs.' };
+  const texte = (valeur: unknown, champ: string): string => {
+    if (typeof valeur !== 'string')
+      throw new Error(`${champ} : texte attendu.`);
+    if (valeur.length > LIMITE_TEXTE)
+      throw new Error(`${champ} : texte trop long.`);
+    return valeur;
+  };
+  try {
+    const blocs = entree.map((brut, index): BlocProtocole => {
+      const bloc = (brut ?? {}) as Record<string, unknown>;
+      const ou = `Bloc ${index + 1}`;
+      switch (bloc.type) {
+        case 'titre':
+        case 'sousTitre':
+          return { type: bloc.type, texte: texte(bloc.texte, ou) };
+        case 'article': {
+          const hauteur = Number(bloc.hauteurMini);
+          return {
+            type: 'article',
+            titre: texte(bloc.titre, ou),
+            ...(Number.isFinite(hauteur) && hauteur > 0 && hauteur < 800
+              ? { hauteurMini: hauteur }
+              : {}),
+          };
+        }
+        case 'texte':
+          return {
+            type: 'texte',
+            texte: texte(bloc.texte, ou),
+            ...(bloc.gras === true ? { gras: true } : {}),
+          };
+        case 'puces': {
+          if (!Array.isArray(bloc.elements) || bloc.elements.length > 100) {
+            throw new Error(`${ou} : liste invalide.`);
+          }
+          return {
+            type: 'puces',
+            elements: bloc.elements.map((e) => texte(e, ou)),
+          };
+        }
+        case 'tableau': {
+          if (
+            !Array.isArray(bloc.colonnes) ||
+            bloc.colonnes.length === 0 ||
+            bloc.colonnes.length > 6 ||
+            !Array.isArray(bloc.lignes) ||
+            bloc.lignes.length > 100
+          ) {
+            throw new Error(`${ou} : tableau invalide.`);
+          }
+          const colonnes = bloc.colonnes.map((c): TableColumn => {
+            const colonne = (c ?? {}) as Record<string, unknown>;
+            const largeur = Number(colonne.width);
+            if (!Number.isFinite(largeur) || largeur <= 0 || largeur > 1000) {
+              throw new Error(`${ou} : largeur de colonne invalide.`);
+            }
+            return {
+              label: texte(colonne.label, ou),
+              width: largeur,
+              ...(colonne.align === 'right' ? { align: 'right' as const } : {}),
+            };
+          });
+          const lignes = bloc.lignes.map((l) => {
+            if (!Array.isArray(l) || l.length !== colonnes.length) {
+              throw new Error(
+                `${ou} : chaque ligne doit avoir ${colonnes.length} cases.`,
+              );
+            }
+            return l.map((cellule) => texte(cellule, ou));
+          });
+          return {
+            type: 'tableau',
+            ...(typeof bloc.titre === 'string' && bloc.titre.trim()
+              ? { titre: texte(bloc.titre, ou) }
+              : {}),
+            colonnes,
+            lignes,
+          };
+        }
+        default:
+          throw new Error(`${ou} : type inconnu.`);
+      }
+    });
+    return { blocs };
+  } catch (erreur) {
+    return { erreur: (erreur as Error).message };
+  }
 }

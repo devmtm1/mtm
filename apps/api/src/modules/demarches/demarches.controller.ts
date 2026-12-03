@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -37,6 +38,7 @@ import {
   UpdateMissionDto,
 } from './dto/mission.dto';
 import { GenererRapportDto } from './dto/rapport-mission.dto';
+import { TexteProtocoleDto } from './dto/texte-protocole.dto';
 import {
   CreatePaiementMissionDto,
   UpdatePaiementMissionDto,
@@ -478,6 +480,62 @@ export class DemarchesController {
       userAgent: req.headers['user-agent'],
     });
     return document;
+  }
+
+  /** Le texte du protocole, à modifier dans le back-office (déjà modifié, ou rédigé depuis la fiche). */
+  @Get(':id/protocole/texte')
+  @RequirePermissions('demarches:valider')
+  texteProtocole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.documents.texteProtocole(id, user);
+  }
+
+  /** Enregistre le texte modifié et génère la nouvelle version du protocole (PDF et Word). */
+  @Put(':id/protocole/texte')
+  @RequirePermissions('demarches:valider')
+  async enregistrerTexteProtocole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TexteProtocoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+  ) {
+    const document = await this.documents.enregistrerTexteProtocole(
+      id,
+      dto.blocs,
+      user,
+    );
+    await this.audit.record({
+      userId: user.id,
+      action: 'mission.protocole.texte_modifie',
+      entityType: 'DocumentMission',
+      entityId: document.id,
+      newValue: { missionId: id, version: document.version },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    return document;
+  }
+
+  /** Abandonne le texte modifié : le protocole est de nouveau rédigé depuis la fiche. */
+  @Delete(':id/protocole/texte')
+  @RequirePermissions('demarches:valider')
+  async reinitialiserTexteProtocole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+  ) {
+    const texte = await this.documents.reinitialiserTexteProtocole(id, user);
+    await this.audit.record({
+      userId: user.id,
+      action: 'mission.protocole.texte_reinitialise',
+      entityType: 'MissionVerification',
+      entityId: id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    return texte;
   }
 
   // --- Pièces et rapport ---

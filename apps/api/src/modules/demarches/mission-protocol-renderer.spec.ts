@@ -2,8 +2,12 @@ import {
   VERSION_MODELE_PROTOCOLE,
   presentationClient,
   presentationPrestataire,
+  actualiserEnteteProtocole,
+  blocsProtocole,
   renderMissionProtocol,
+  renderMissionProtocolDocx,
   statutPaiementProtocole,
+  validerBlocsProtocole,
   type MissionProtocolData,
 } from './mission-protocol-renderer';
 
@@ -259,5 +263,81 @@ describe('Protocole — article 4', () => {
     expect(avec).toContain('M. Ndiaye');
     const sans = texteDuPdf(renderMissionProtocol(donnees()));
     expect(sans).toContain('communiquer');
+  });
+});
+
+describe('protocole modifié dans le back-office', () => {
+  it('rejouer les blocs redonne exactement le même protocole', () => {
+    const data = donnees();
+    const original = texteDuPdf(renderMissionProtocol(data));
+    const rejoue = texteDuPdf(
+      renderMissionProtocol(data, blocsProtocole(data)),
+    );
+    expect(rejoue).toBe(original);
+  });
+
+  it('reprend une modification dans le PDF et dans le Word', async () => {
+    const data = donnees();
+    const blocs = blocsProtocole(data);
+    const index = blocs.findIndex((b) => b.type === 'texte');
+    blocs[index] = {
+      type: 'texte',
+      texte: 'Clause particulière ajoutée par MTM.',
+    };
+
+    expect(texteDuPdf(renderMissionProtocol(data, blocs))).toContain(
+      'Clause particulière ajoutée par MTM.',
+    );
+    const word = await renderMissionProtocolDocx(data, blocs);
+    // Le texte d'un .docx est compressé : on vérifie le contenu de l'archive.
+    const JSZip = (await import('jszip')).default;
+    const document = await (
+      await JSZip.loadAsync(word)
+    )
+      .file('word/document.xml')!
+      .async('string');
+    expect(document).toContain('Clause particulière ajoutée par MTM.');
+  });
+
+  it('accepte les blocs du protocole et refuse un contenu mal formé', () => {
+    const blocs = blocsProtocole(donnees());
+    expect('blocs' in validerBlocsProtocole(blocs)).toBe(true);
+    expect(validerBlocsProtocole([])).toEqual({
+      erreur: 'Le protocole est vide.',
+    });
+    expect(validerBlocsProtocole([{ type: 'script', texte: 'x' }])).toEqual({
+      erreur: 'Bloc 1 : type inconnu.',
+    });
+    expect(
+      validerBlocsProtocole([
+        {
+          type: 'tableau',
+          colonnes: [{ label: 'A', width: 100 }],
+          lignes: [['a', 'b']],
+        },
+      ]),
+    ).toEqual({ erreur: 'Bloc 1 : chaque ligne doit avoir 1 cases.' });
+    expect(
+      validerBlocsProtocole([{ type: 'texte', texte: 'x'.repeat(9000) }]),
+    ).toEqual({ erreur: 'Bloc 1 : texte trop long.' });
+  });
+});
+
+describe('en-tête d’un protocole modifié', () => {
+  it('reprend la référence, la date et le numéro de la version en cours', () => {
+    const blocs = blocsProtocole(donnees({ version: 2 }));
+    const aJour = actualiserEnteteProtocole(blocs, donnees({ version: 5 }));
+    const entete = aJour.find(
+      (b) =>
+        b.type === 'tableau' &&
+        b.colonnes[0].label === 'Référence du protocole',
+    );
+    expect(entete?.type === 'tableau' && entete.lignes[0][2]).toContain(
+      'Document n° 5',
+    );
+    // Le reste du texte, lui, n'est pas touché.
+    expect(aJour.filter((b) => b.type === 'texte')).toEqual(
+      blocs.filter((b) => b.type === 'texte'),
+    );
   });
 });
