@@ -1040,125 +1040,223 @@
     />
       }
       @case ('pieces') {
-    <!-- Toutes les pièces du dossier, quelle que soit l'étape qui les a produites -->
-    <section class="page-card detail-section">
-      <div class="detail-section__head">
-        <div>
+    @let ind = indicateursPieces();
+    <!-- Les chiffres du dossier en un coup d'œil. -->
+    <section class="kpi-row pieces-kpi" aria-label="Pièces du dossier en chiffres">
+      <div class="kpi kpi--primary pieces-kpi__tuile pieces-kpi__tuile--total">
+        <span class="kpi__icon"><svg lucideFileText aria-hidden="true"></svg></span>
+        <span class="kpi__body"><strong>{{ ind.total }}</strong><span>Total des documents</span></span>
+      </div>
+      <div class="kpi kpi--success pieces-kpi__tuile pieces-kpi__tuile--publies">
+        <span class="kpi__icon"><svg lucideEye aria-hidden="true"></svg></span>
+        <span class="kpi__body"><strong>{{ ind.publies }}</strong><span>Publiés</span><small>Visibles par le client</small></span>
+      </div>
+      <div class="kpi kpi--muted pieces-kpi__tuile pieces-kpi__tuile--internes">
+        <span class="kpi__icon"><svg lucideLock aria-hidden="true"></svg></span>
+        <span class="kpi__body"><strong>{{ ind.internes }}</strong><span>Documents internes</span><small>Non visibles par le client</small></span>
+      </div>
+      <div class="kpi kpi--warning pieces-kpi__tuile pieces-kpi__tuile--a-publier" [class.pieces-kpi__tuile--zero]="ind.aPublier === 0">
+        <span class="kpi__icon"><svg lucideCircleAlert aria-hidden="true"></svg></span>
+        <span class="kpi__body"><strong>{{ ind.aPublier }}</strong><span>À publier</span><small>Protocole en cours ou dernière facture encore internes</small></span>
+      </div>
+    </section>
+
+    <section class="page-card detail-section pieces">
+      <div class="pieces__tete">
+        <span class="pieces__icone" aria-hidden="true"><svg lucideFolderOpen></svg></span>
+        <div class="pieces__titre">
           <h2>Pièces du dossier</h2>
           <p class="detail-section__hint">
-            Documents fournis par le client, photos de la visite, pièces obtenues des
-            administrations. Une pièce n’est visible par le client que si elle est publiée.
+            Protocole, factures, photos de la visite et pièces du client. Une pièce n’est visible par le client que si
+            elle est publiée.
           </p>
         </div>
         @if (canModify() && !estTerminee()) {
-          <span class="detail-section__actions">
+          <button mat-flat-button color="primary" type="button" [matMenuTriggerFor]="menuAjout" [disabled]="saving()">
+            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter un document
+            <svg class="btn-icon btn-icon--droite" lucideChevronDown aria-hidden="true"></svg>
+          </button>
+          <mat-menu #menuAjout="matMenu" xPosition="before" class="menu-actions">
             @if (canValidate()) {
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="saving()"
-                (click)="genererProtocole()"
-              >
-                <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>
-                Générer le protocole
+              <p class="menu-groupe">Protocole</p>
+              <button mat-menu-item type="button" (click)="genererProtocole()">
+                <svg class="menu-icone" lucideFileText aria-hidden="true"></svg>
+                <span class="menu-line"><strong>Générer le protocole</strong><small>PDF et Word depuis la fiche</small></span>
               </button>
-              <a mat-stroked-button [routerLink]="['/demarches/missions', m.id, 'protocole', 'edition']">
-                <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>
-                Modifier le protocole
+              <a mat-menu-item [routerLink]="['/demarches/missions', m.id, 'protocole', 'edition']">
+                <svg class="menu-icone" lucidePencil aria-hidden="true"></svg>
+                <span class="menu-line"><strong>Modifier le protocole</strong><small>Article par article, nouvelle version</small></span>
               </a>
             }
-            <!-- Le protocole retouché dans Word (ou son PDF signé) revient ici, puis se publie au client. -->
-            <label
-              class="upload-button"
-              matTooltip="Après l’avoir modifié dans Word, déposez la version finale (Word ou PDF), puis rendez-la visible au client"
-            >
-              <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Déposer le protocole modifié
-              <input
-                type="file"
-                accept=".docx,.doc,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                (change)="televerser($event, 'protocole')"
-              />
-            </label>
-            <label class="upload-button">
-              <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Ajouter une photo
-              <input
-                type="file"
-                accept="image/*,video/*"
-                (change)="televerser($event, 'photo_visite')"
-              />
-            </label>
-            <label class="upload-button">
-              <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Ajouter un document
-              <input type="file" (change)="televerser($event, 'piece_administrative')" />
-            </label>
-          </span>
+            <button mat-menu-item type="button" (click)="fichierProtocole.click()">
+              <svg class="menu-icone" lucideUpload aria-hidden="true"></svg>
+              <span class="menu-line"><strong>Déposer une version modifiée</strong><small>Protocole retouché dans Word ou signé (PDF)</small></span>
+            </button>
+            <p class="menu-groupe">Pièces</p>
+            <button mat-menu-item type="button" (click)="fichierPhoto.click()">
+              <svg class="menu-icone" lucideImage aria-hidden="true"></svg>
+              <span class="menu-line"><strong>Ajouter une photo</strong><small>Photo ou courte vidéo de la visite</small></span>
+            </button>
+            <button mat-menu-item type="button" (click)="fichierDocument.click()">
+              <svg class="menu-icone" lucideUpload aria-hidden="true"></svg>
+              <span class="menu-line"><strong>Ajouter un document</strong><small>Pièce du client ou d’une administration</small></span>
+            </button>
+          </mat-menu>
+          <input #fichierProtocole type="file" hidden
+            accept=".docx,.doc,.pdf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            (change)="televerser($event, 'protocole')" />
+          <input #fichierPhoto type="file" hidden accept="image/*,video/*" (change)="televerser($event, 'photo_visite')" />
+          <input #fichierDocument type="file" hidden (change)="televerser($event, 'piece_administrative')" />
         }
       </div>
-      @if (photosLibres().length) {
-        <ul class="photo-grid">
-          @for (photo of photosLibres(); track photo.id) {
-            <li>
-              <a
-                [href]="photo.secureUrl"
-                target="_blank"
-                rel="noopener"
-                [matTooltip]="photo.title ?? 'Ouvrir la photo en grand'"
-              >
-                <img loading="lazy" decoding="async"
-                  [src]="vignette(photo.secureUrl)"
-                  [alt]="photo.title ?? documentLabel(photo.type)"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </a>
-              @if (photo.isPublic) {
-                <span class="photo-grid__tag">Visible</span>
+
+      <div class="pieces__barre">
+        <div class="pieces__filtres" role="group" aria-label="Filtrer les pièces">
+          @for (f of filtresPieces; track f.cle) {
+            <button type="button" class="filtre" [class.filtre--actif]="filtrePieces() === f.cle"
+              [attr.aria-pressed]="filtrePieces() === f.cle" (click)="choisirFiltrePieces(f.cle)">
+              @switch (f.cle) {
+                @case ('tous') { <svg lucideLayoutGrid aria-hidden="true"></svg> }
+                @case ('protocoles') { <svg lucideFileText aria-hidden="true"></svg> }
+                @case ('factures') { <svg lucideReceipt aria-hidden="true"></svg> }
+                @case ('photos') { <svg lucideImage aria-hidden="true"></svg> }
+                @default { <svg lucideFolderOpen aria-hidden="true"></svg> }
               }
-            </li>
+              {{ f.libelle }} <span class="filtre__compte">{{ ind.comptes[f.cle] }}</span>
+            </button>
           }
-        </ul>
+        </div>
+        <label class="pieces__recherche">
+          <svg lucideSearch aria-hidden="true"></svg>
+          <input type="search" placeholder="Rechercher un document…" aria-label="Rechercher un document" autocomplete="off"
+            [value]="recherchePieces()" (input)="rechercherPieces($any($event.target).value)" />
+        </label>
+      </div>
+
+      @if (filtrePieces() === 'tous' && (ind.comptes.protocoles > 1 || ind.comptes.factures > 1)) {
+        <p class="pieces__note">
+          <svg lucideInfo aria-hidden="true"></svg>
+          <span>
+            Ici : la version en cours du protocole et la dernière facture. Les versions précédentes sont dans
+            « Protocoles » et « Factures ».
+          </span>
+        </p>
       }
-      @if (autresPieces().length) {
-        <ul class="doc-list">
-          @for (piece of autresPieces(); track piece.id) {
-            <li class="doc-item">
-              <svg lucideFileText aria-hidden="true"></svg>
-              <!-- La pièce s'ouvre dans le back-office (Word, PDF, image) : on ne quitte pas l'application. -->
-              <a class="doc-item__title" [routerLink]="['/demarches/missions', m.id, 'pieces', piece.id]">
-                {{ piece.title ?? documentLabel(piece.type) }}
-                <small>
-                  {{ documentLabel(piece.type) }} · {{ piece.createdAt | date: 'dd/MM/yyyy' }} ·
-                  {{ personne(piece.createdBy) }}
-                </small>
-              </a>
-              @if (piece.isPublic) {
-                <span class="status-pill status-pill--success">Visible par le client</span>
-              } @else {
-                <span class="status-pill">Interne</span>
+
+      @if (lignesPiecesPage().length) {
+        <div class="table-scroll">
+          <table class="data-table data-table--douce pieces__table">
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                <th scope="col">Type</th>
+                <th scope="col">Référence</th>
+                <th scope="col">Date</th>
+                <th scope="col">Auteur</th>
+                <th scope="col">Version</th>
+                <th scope="col">Visibilité</th>
+                <th scope="col" class="is-right"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of lignesPiecesPage(); track l.piece.id) {
+                <tr>
+                  <td>
+                    <a class="pieces__doc" [routerLink]="['/demarches/missions', m.id, 'pieces', l.piece.id]">
+                      @switch (l.format) {
+                        @case ('image') {
+                          <img class="pieces__vignette" loading="lazy" [src]="vignette(l.piece.secureUrl)" alt="" />
+                        }
+                        @case ('pdf') { <span class="format format--pdf" aria-hidden="true">PDF</span> }
+                        @case ('word') { <span class="format format--word" aria-hidden="true">W</span> }
+                        @default { <span class="format" aria-hidden="true"><svg lucideFileText></svg></span> }
+                      }
+                      <span class="pieces__nom">
+                        <strong>{{ l.piece.title ?? documentLabel(l.piece.type) }}</strong>
+                        <small>{{ documentLabel(l.piece.type) }}</small>
+                      </span>
+                    </a>
+                    @if (l.word) {
+                      <a class="lien-word" [routerLink]="['/demarches/missions', m.id, 'pieces', l.word.id]">
+                        <span class="format format--word format--mini" aria-hidden="true">W</span>Version Word
+                      </a>
+                    }
+                  </td>
+                  <td><span class="type-pill" [class]="'type-pill type-pill--' + l.groupe">{{ libelleGroupe(l.groupe) }}</span></td>
+                  <td class="pieces__ref">{{ l.reference ?? '—' }}</td>
+                  <td class="pieces__date">{{ l.piece.createdAt | date: 'dd/MM/yyyy' }}<small>{{ l.piece.createdAt | date: 'HH:mm' }}</small></td>
+                  <td>{{ personne(l.piece.createdBy) }}</td>
+                  <td>
+                    @if (l.version) {
+                      <span class="version-pill" [class.version-pill--en-cours]="l.enCours">{{ l.version }}</span>
+                    }
+                    @if (l.enCours) {
+                      <small class="en-cours">{{ l.groupe === 'facture' ? 'Dernière' : 'En cours' }}</small>
+                    }
+                    @if (!l.version && !l.enCours) { — }
+                  </td>
+                  <td>
+                    @if (l.piece.isPublic) {
+                      <span class="status-pill status-pill--success"><svg lucideEye aria-hidden="true"></svg>Client</span>
+                    } @else {
+                      <span class="status-pill"><svg lucideLock aria-hidden="true"></svg>Interne</span>
+                    }
+                  </td>
+                  <td class="is-right">
+                    <button mat-icon-button type="button" class="pieces__actions" [matMenuTriggerFor]="menuPiece" aria-label="Actions sur la pièce">
+                      <svg class="btn-icon" lucideEllipsis aria-hidden="true"></svg>
+                    </button>
+                    <mat-menu #menuPiece="matMenu" xPosition="before" class="menu-actions">
+                      <a mat-menu-item [routerLink]="['/demarches/missions', m.id, 'pieces', l.piece.id]">
+                        <svg class="menu-icone" lucideFileText aria-hidden="true"></svg>{{ l.format === 'pdf' ? 'Ouvrir le PDF' : 'Ouvrir' }}
+                      </a>
+                      @if (l.word) {
+                        <a mat-menu-item [routerLink]="['/demarches/missions', m.id, 'pieces', l.word.id]">
+                          <svg class="menu-icone" lucideFileText aria-hidden="true"></svg>Ouvrir le Word
+                        </a>
+                      }
+                      @if (l.groupe === 'protocole' && l.enCours && canValidate()) {
+                        <a mat-menu-item [routerLink]="['/demarches/missions', m.id, 'protocole', 'edition']">
+                          <svg class="menu-icone" lucidePencil aria-hidden="true"></svg>Modifier le protocole
+                        </a>
+                      }
+                      @if (canPublish()) {
+                        <button mat-menu-item type="button" (click)="basculerVisibilite(l.piece)">
+                          @if (l.piece.isPublic) {
+                            <svg class="menu-icone" lucideLock aria-hidden="true"></svg>Retirer du client
+                          } @else {
+                            <svg class="menu-icone" lucideEye aria-hidden="true"></svg>Publier au client
+                          }
+                        </button>
+                      }
+                      @if (canModify()) {
+                        <button mat-menu-item type="button" class="menu-danger" (click)="supprimerLigne(l)">
+                          <svg class="menu-icone" lucideTrash2 aria-hidden="true"></svg>{{ l.word ? 'Supprimer cette version (PDF et Word)' : 'Supprimer' }}
+                        </button>
+                      }
+                    </mat-menu>
+                  </td>
+                </tr>
               }
-              @if (canPublish()) {
-                <button mat-button type="button" (click)="basculerVisibilite(piece)">
-                  {{ piece.isPublic ? 'Retirer du client' : 'Publier au client' }}
-                </button>
-              }
-              @if (canModify()) {
-                <button
-                  mat-icon-button
-                  type="button"
-                  aria-label="Supprimer la pièce"
-                  (click)="supprimerDocument(piece)"
-                >
-                  <svg class="btn-icon" lucideTrash2 aria-hidden="true"></svg>
-                </button>
-              }
-            </li>
-          }
-        </ul>
-      }
-      @if (!pieces().length) {
+            </tbody>
+          </table>
+        </div>
+        <app-pagination
+          [page]="pagePieces()"
+          [pageSize]="taillePieces()"
+          [total]="lignesPiecesFiltrees().length"
+          nom="document"
+          [tailles]="[10, 25, 50]"
+          (pageChange)="pagePieces.set($event)"
+          (pageSizeChange)="taillePieces.set($event); pagePieces.set(1)"
+        />
+      } @else {
         <p class="detail-note">
-          Aucune pièce du dossier. Les photos prises pendant une visite se rattachent directement au
-          constat concerné, dans l’étape « Vérification physique ».
+          @if (recherchePieces()) {
+            Aucun document ne correspond à « {{ recherchePieces() }} ».
+          } @else {
+            Aucune pièce dans cette catégorie.
+          }
         </p>
       }
     </section>

@@ -481,3 +481,422 @@
     padding-top: 16px;
   }
 }
+
+/* Pièces du dossier : indicateurs, filtres par nature, recherche et tableau. */
+/* Indicateurs de l'onglet : l'icône dans un grand rond coloré à gauche, le chiffre en gros, un fond teinté. */
+.pieces-kpi {
+  margin-bottom: 16px;
+
+  &__tuile.kpi {
+    flex-direction: row;
+    gap: 16px;
+    min-height: 0;
+    padding: 18px 20px;
+    border-radius: var(--mtm-radius-lg);
+
+    .kpi__icon {
+      order: -1;
+      flex: 0 0 52px;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+
+      svg {
+        width: 24px;
+        height: 24px;
+      }
+    }
+
+    .kpi__body {
+      strong {
+        order: 0;
+        font-size: 28px;
+      }
+
+      > span {
+        order: 1;
+        color: var(--mtm-text-dark);
+      }
+
+      small {
+        order: 2;
+      }
+    }
+  }
+
+  &__tuile--total.kpi {
+    background: linear-gradient(135deg, var(--mtm-card-bg) 55%, var(--mtm-primary-subtle));
+  }
+
+  &__tuile--publies.kpi {
+    background: linear-gradient(135deg, var(--mtm-card-bg) 55%, var(--mtm-success-bg));
+  }
+
+  &__tuile--internes.kpi {
+    background: linear-gradient(135deg, var(--mtm-card-bg) 55%, var(--mtm-bg-hover));
+  }
+
+  &__tuile--a-publier.kpi {
+    background: linear-gradient(135deg, var(--mtm-card-bg) 55%, var(--mtm-warning-bg));
+  }
+
+  /* Sur téléphone, deux tuiles par ligne : l'icône passe au-dessus du chiffre pour laisser la place au texte. */
+  @media (max-width: 720px) {
+    &__tuile.kpi {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 14px;
+
+      .kpi__icon {
+        flex-basis: 40px;
+        width: 40px;
+        height: 40px;
+
+        svg {
+          width: 20px;
+          height: 20px;
+        }
+      }
+
+      .kpi__body strong {
+        font-size: 24px;
+      }
+    }
+  }
+
+  /* Rien à publier : la tuile se fait discrète. */
+  &__tuile--zero.kpi {
+    background: var(--mtm-card-bg);
+
+    .kpi__icon {
+      background: var(--mtm-bg-hover);
+      color: var(--mtm-text-muted);
+    }
+  }
+}
+
+.pieces {
+  display: grid;
+  gap: 14px;
+
+  &__tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+  }
+
+  &__icone {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-primary-subtle);
+    color: var(--mtm-primary);
+
+    svg {
+      width: 22px;
+      height: 22px;
+    }
+  }
+
+  &__titre {
+    flex: 1 1 280px;
+    min-width: 0;
+
+    h2 {
+      margin: 0;
+    }
+  }
+
+  &__barre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  &__filtres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__recherche {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 300px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-card-bg);
+
+    svg {
+      width: 16px;
+      height: 16px;
+      color: var(--mtm-text-muted);
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      font: inherit;
+      outline: none;
+    }
+
+    &:focus-within {
+      border-color: var(--mtm-primary);
+    }
+  }
+
+  &__note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-xs);
+
+    svg {
+      flex: none;
+      width: 15px;
+      height: 15px;
+      color: var(--mtm-primary);
+    }
+  }
+
+  &__actions {
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+
+    &:hover {
+      border-color: var(--mtm-primary);
+      color: var(--mtm-primary);
+    }
+  }
+
+  &__doc {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 220px;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover strong {
+      color: var(--mtm-primary);
+      text-decoration: underline;
+    }
+  }
+
+  &__nom {
+    display: grid;
+    min-width: 0;
+
+    strong {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    small {
+      color: var(--mtm-text-muted);
+      font-size: var(--mtm-fs-xs);
+    }
+  }
+
+  &__vignette {
+    flex: none;
+    width: 44px;
+    height: 34px;
+    border-radius: var(--mtm-radius-sm);
+    object-fit: cover;
+    background: var(--mtm-bg-hover);
+  }
+
+  &__ref {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__date {
+    white-space: nowrap;
+
+    small {
+      display: block;
+      color: var(--mtm-text-muted);
+      font-size: var(--mtm-fs-xs);
+    }
+  }
+}
+
+.filtre {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-card-bg);
+  color: var(--mtm-text);
+  font: inherit;
+  font-size: var(--mtm-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+
+  > svg {
+    width: 16px;
+    height: 16px;
+    color: var(--mtm-text-muted);
+  }
+
+  &:hover {
+    border-color: var(--mtm-primary);
+  }
+
+  &__compte {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: var(--mtm-radius-pill);
+    background: var(--mtm-bg-hover);
+    font-size: var(--mtm-fs-xs);
+    text-align: center;
+  }
+
+  &--actif {
+    border-color: var(--mtm-primary);
+    background: var(--mtm-primary);
+    color: #fff;
+
+    > svg {
+      color: #fff;
+    }
+
+    .filtre__compte {
+      background: rgb(255 255 255 / 0.22);
+    }
+  }
+}
+
+/* Le format d'un document, d'un coup d'œil : Word en bleu, PDF en rouge MTM. */
+.format {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--mtm-radius-sm);
+  background: var(--mtm-bg-hover);
+  color: var(--mtm-text-muted);
+  font-size: 10px;
+  font-weight: 800;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &--pdf {
+    background: #fbeaec;
+    color: #b52c36;
+  }
+
+  &--word {
+    background: var(--mtm-primary-subtle);
+    color: var(--mtm-primary);
+    font-size: 15px;
+  }
+}
+
+.type-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--mtm-radius-pill);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--protocole {
+    background: var(--mtm-primary-subtle);
+    color: var(--mtm-primary);
+  }
+
+  &--facture {
+    background: #fbeaec;
+    color: #b52c36;
+  }
+
+  &--photo {
+    background: var(--mtm-success-bg);
+    color: var(--mtm-success);
+  }
+
+  &--autre {
+    background: var(--mtm-bg-hover);
+    color: var(--mtm-text-muted);
+  }
+}
+
+.version-pill {
+  padding: 1px 8px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-pill);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+
+  &--en-cours {
+    border-color: var(--mtm-primary);
+    color: var(--mtm-primary);
+  }
+}
+
+.en-cours {
+  display: inline;
+  margin-left: 6px;
+  white-space: nowrap;
+  color: var(--mtm-primary);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+}
+
+.pieces__table .status-pill svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+/* Le Word modifiable d'une version du protocole, juste sous son nom. */
+.lien-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0 44px;
+  color: var(--mtm-primary);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.format--mini {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.btn-icon--droite {
+  margin: 0 0 0 4px;
+}

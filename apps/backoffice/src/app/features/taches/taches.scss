@@ -1,3 +1,5 @@
+@use '../../shared/styles/onglets';
+
 .taches-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6,39 +8,7 @@
 
 /* Onglets : les mêmes que ceux des sujets du menu. */
 .onglets {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--mtm-border);
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  button {
-    flex-shrink: 0;
-    margin-bottom: -1px;
-    padding: 10px 16px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--mtm-text-muted);
-    font: inherit;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--mtm-text-dark);
-    }
-
-    &.is-actif {
-      border-bottom-color: var(--mtm-primary);
-      color: var(--mtm-primary);
-      font-weight: 600;
-    }
-  }
+  @include onglets.barre-onglets('button', '.is-actif');
 }
 
 /* Barre de filtres : la recherche, la priorité et les puces sur une seule ligne ; elles passent à la ligne quand la place manque. */

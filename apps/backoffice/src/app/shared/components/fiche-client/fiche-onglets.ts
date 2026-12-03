@@ -143,64 +143,21 @@ export interface OngletFiche {
     </div>
   `,
   styles: `
+    @use '../../styles/onglets';
+
     :host {
       display: block;
       min-width: 0;
     }
+    /* La barre d'onglets commune du back-office (shared/styles/_onglets.scss). */
     .onglets {
-      display: flex;
-      gap: 32px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      border-bottom: 1px solid var(--mtm-border);
-      scrollbar-width: thin;
-    }
-    .onglet {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      margin-bottom: -1px;
-      padding: 14px 4px;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      background: none;
-      color: var(--mtm-text-muted);
-      font: inherit;
-      font-size: var(--mtm-fs-md);
-      font-weight: 500;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    .onglet svg {
-      width: 18px;
-      height: 18px;
-    }
-    .onglet:hover {
-      color: var(--mtm-primary);
-    }
-    .onglet--actif {
-      border-bottom-color: var(--mtm-primary);
-      color: var(--mtm-primary);
-      font-weight: 600;
-    }
-    .onglet:focus-visible {
-      outline: 2px solid var(--mtm-primary);
-      outline-offset: 2px;
-    }
-    .onglet__compte {
-      min-width: 20px;
-      padding: 0 7px;
-      border-radius: var(--mtm-radius-pill);
-      background: var(--mtm-primary-subtle, #e4edf6);
-      color: var(--mtm-primary);
-      font-size: var(--mtm-fs-xs);
-      font-weight: 600;
-      line-height: 20px;
-      text-align: center;
-    }
-    .onglet__compte--alerte {
-      background: #fbe4e6;
-      color: #8f1d28;
+      @include onglets.barre-onglets('.onglet', '.onglet--actif', '.onglet__compte');
+
+      .onglet__compte--alerte,
+      .onglet.onglet--actif .onglet__compte.onglet__compte--alerte {
+        background: #fbe4e6;
+        color: #8f1d28;
+      }
     }
   `,
 })
@@ -216,6 +173,15 @@ export class FicheOnglets {
   private demande = this.route.snapshot.queryParamMap.get('onglet');
 
   constructor() {
+    // Sur un écran étroit, la barre défile : l'onglet ouvert reste visible au lieu d'être coupé au bord.
+    effect(() => {
+      const id = this.actif();
+      queueMicrotask(() =>
+        document
+          .getElementById('onglet-' + id)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+      );
+    });
     effect(() => {
       const present = this.onglets().some((onglet) => onglet.id === this.demande);
       if (!this.demande || !present) return;

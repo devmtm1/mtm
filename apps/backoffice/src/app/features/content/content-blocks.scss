@@ -1,3 +1,5 @@
+@use '../../shared/styles/onglets';
+
 .content-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6,74 +8,12 @@
 
 // Rubriques : une rangée d'onglets, défilante au doigt sur petit écran.
 .rubriques {
-  display: flex;
-  gap: 6px;
-  padding: 5px;
-  overflow-x: auto;
-  border: 1px solid var(--mtm-border);
-  border-radius: var(--mtm-radius-lg);
-  background: var(--mtm-card-bg);
-  scrollbar-width: none;
+  @include onglets.barre-onglets('.rubrique', '.is-active', '.rubrique__count');
 
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.rubrique {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: calc(var(--mtm-radius-lg) - 4px);
-  background: transparent;
-  color: var(--mtm-text-muted);
-  font: inherit;
-  font-size: var(--mtm-fs-md);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-
-  &:hover {
-    background: var(--mtm-bg-hover);
-    color: var(--mtm-text-dark);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mtm-primary);
-    outline-offset: 2px;
-  }
-
-  &.is-active {
-    background: var(--mtm-primary);
-    color: #ffffff;
-  }
-
-  &__count {
-    min-width: 24px;
-    padding: 1px 7px;
-    border-radius: var(--mtm-radius-pill);
-    background: var(--mtm-bg-surface);
-    color: var(--mtm-text-muted);
-    font-size: var(--mtm-fs-xs);
-    font-weight: 700;
-    text-align: center;
-
-    // Un contenu masqué dans la rubrique : le point d'attention se voit sans ouvrir.
-    &.is-warn {
-      background: var(--mtm-warning-bg, #fdf0d9);
-      color: var(--mtm-warning);
-    }
-  }
-
-  &.is-active &__count {
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
+  .rubrique__count.is-warn,
+  .rubrique.is-active .rubrique__count.is-warn {
+    background: var(--mtm-warning-bg, #fdf0d9);
+    color: var(--mtm-warning);
   }
 }
 
