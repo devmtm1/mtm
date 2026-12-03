@@ -3709,3 +3709,87 @@ model VisiteTerrainFichier {
   @@index([visiteId, role])
   @@map("visites_terrain_fichiers")
 }
+
+// ============================================================================
+// Comptabilité générale SYSCOHADA révisé — étape 1 : exercices et périodes
+// ============================================================================
+
+/// Un exercice comptable (en principe l'année civile, du 1er janvier au 31 décembre).
+/// Découpé en périodes mensuelles ; une écriture ne peut être passée que dans un mois ouvert.
+model ExerciceComptable {
+  id           String    @id @default(uuid())
+  /// Code court, unique : « 2026 », ou « 2026-2027 » pour un exercice à cheval.
+  code         String    @unique
+  libelle      String
+  debut        DateTime  @db.Date
+  fin          DateTime  @db.Date
+  /// ouvert | cloture (la clôture annuelle viendra à l'étape des à-nouveaux)
+  statut       String    @default("ouvert")
+  clotureLe    DateTime?
+  clotureParId String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  periodes PeriodeComptable[]
+
+  @@index([debut])
+  @@map("compta_exercices")
+}
+
+/// Un mois de l'exercice. Clôturé : plus aucune écriture ne peut y être passée ni modifiée.
+model PeriodeComptable {
+  id               String            @id @default(uuid())
+  exerciceId       String
+  exercice         ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Cascade)
+  /// 1 pour le premier mois de l'exercice.
+  numero           Int
+  /// « Janvier 2026 »
+  libelle          String
+  debut            DateTime          @db.Date
+  fin              DateTime          @db.Date
+  /// ouverte | cloturee
+  statut           String            @default("ouverte")
+  clotureeLe       DateTime?
+  clotureeParId    String?
+  /// Motif de la dernière réouverture, consigné aussi dans l'historique des actions.
+  motifReouverture String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([exerciceId, numero])
+  @@index([debut, fin])
+  @@map("compta_periodes")
+}
+
+/// Un compte du plan comptable général (SYSCOHADA révisé). Le numéro porte la classe et la place dans le plan ; un compte
+/// qui a des sous-comptes est un compte de total. Un compte mouvementé ne se supprime pas : il se met en sommeil.
+model CompteGeneral {
+  id                    String   @id @default(uuid())
+  /// « 4731 », « 521100 » : des chiffres seulement, le premier est la classe.
+  numero                String   @unique
+  intitule              String
+  classe                Int
+  /// capitaux | immobilisation | amortissement | stock | fournisseur | client | salarie | tiers | banque | caisse | tresorerie | charge | produit | hors_bilan | aucune
+  nature                String
+  /// Regroupe des comptes de tiers (clients, fournisseurs, mandants…).
+  collectif             Boolean  @default(false)
+  /// Ses lignes se rapprochent une à une (lettrage).
+  lettrable             Boolean  @default(false)
+  /// aucun | solde | detail : ce qui passe à l'exercice suivant.
+  reportANouveau        String   @default("solde")
+  /// Une section analytique est exigée à la saisie (classes 6 et 7, à partir de l'étape des sections).
+  analytiqueObligatoire Boolean  @default(false)
+  /// Rubrique des états financiers (AI, BI, DJ…), posée à l'étape des états.
+  rubrique              String?
+  /// actif | sommeil
+  statut                String   @default("actif")
+  /// syscohada (plan de référence) | import (plan du cabinet) | saisie (créé dans l'ERP)
+  origine               String   @default("saisie")
+  createdById           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([classe])
+  @@map("compta_comptes")
+}

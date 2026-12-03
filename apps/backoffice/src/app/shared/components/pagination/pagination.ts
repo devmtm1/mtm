@@ -117,7 +117,7 @@ export const TAILLE_PAGE_DEFAUT = 25;
       font-size: var(--mtm-fs-md);
     }
     .pagination__taille .mat-mdc-form-field {
-      width: 84px;
+      width: 96px;
       --mat-form-field-container-height: 38px;
       --mat-form-field-container-vertical-padding: 7px;
     }

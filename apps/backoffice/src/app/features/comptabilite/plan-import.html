@@ -1,0 +1,236 @@
+<div class="compta-page">
+  <header class="page-header">
+    <div>
+      <a class="back-link" routerLink="/comptabilite/plan"
+        ><svg lucideArrowLeft aria-hidden="true"></svg>Retour au plan comptable</a
+      >
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Importer un plan comptable</h1>
+      <p class="page-header__subtitle">
+        Déposez le plan du cabinet : un export de Sage ou un tableau Excel, avec une colonne pour le
+        numéro et une pour l’intitulé. Vous verrez d’abord ce qui va changer ; rien n’est enregistré
+        avant que vous cliquiez sur « Importer ».
+      </p>
+    </div>
+  </header>
+
+  <section class="page-card formulaire-compte">
+    <h2>1. Le fichier</h2>
+    <p class="aide">
+      Une colonne pour le numéro, une pour l’intitulé. Des titres « N° compte » et « Intitulé » en
+      première ligne sont reconnus ; sans titres, la première colonne est lue comme le numéro.
+    </p>
+    <label
+      class="zone-depot"
+      [class.is-survol]="survol()"
+      [class.is-choisi]="fichier()"
+      [class.is-occupe]="occupe()"
+      (dragover)="survoler($event, true)"
+      (dragleave)="survoler($event, false)"
+      (drop)="deposer($event)"
+    >
+      <input
+        type="file"
+        class="zone-depot__champ"
+        accept=".xlsx,.csv,.txt"
+        (click)="vider($event)"
+        (change)="choisir($event)"
+        [disabled]="occupe()"
+      />
+      <svg lucideFileSpreadsheet aria-hidden="true"></svg>
+      @if (fichier(); as f) {
+        <strong>{{ f.name }}</strong>
+        <span>{{
+          occupe() ? 'Lecture du fichier…' : 'Cliquez pour choisir un autre fichier'
+        }}</span>
+      } @else {
+        <strong>Choisir le fichier du plan</strong>
+        <span>ou le glisser ici · Excel, CSV ou texte, 5 Mo au plus</span>
+      }
+    </label>
+  </section>
+
+  @if (occupe() && !apercu()) {
+    <div class="skeleton" style="height: 220px"></div>
+  }
+
+  @if (apercu(); as a) {
+    <section class="page-card formulaire-compte">
+      <h2>2. Ce que l’import va faire</h2>
+      @if (a.longueurFixe) {
+        <p class="aide">
+          Ce plan écrit tous ses numéros sur {{ a.longueurFixe }} chiffres, comme Sage : les zéros
+          ajoutés à la fin sont retirés pour retrouver les comptes du plan (40110000 est lu 4011).
+          La colonne « Dans le fichier » montre le numéro d’origine.
+        </p>
+      }
+      <div class="import-resume">
+        <div>
+          <strong>{{ a.aCreer.length }}</strong
+          ><span>comptes à créer</span>
+        </div>
+        <div>
+          <strong>{{ a.identiques }}</strong
+          ><span>déjà dans le plan, identiques</span>
+        </div>
+        <div>
+          <strong>{{ a.intitulesDifferents.length }}</strong
+          ><span>intitulés différents</span>
+        </div>
+        <div>
+          <strong>{{ a.rejets.length }}</strong
+          ><span>lignes écartées</span>
+        </div>
+      </div>
+
+      @if (a.aCreer.length > 0) {
+        <h2>Comptes à créer</h2>
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-comptes">
+            <thead>
+              <tr>
+                <th scope="col">Numéro</th>
+                @if (a.longueurFixe) {
+                  <th scope="col">Dans le fichier</th>
+                }
+                <th scope="col">Intitulé</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of a.aCreer.slice(0, lignesApercu); track c.numero) {
+                <tr>
+                  <td class="numero">{{ c.numero }}</td>
+                  @if (a.longueurFixe) {
+                    <td class="numero ecrit">{{ c.ecrit ?? c.numero }}</td>
+                  }
+                  <td>{{ c.intitule }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (a.aCreer.length > lignesApercu) {
+          <p class="aide">… et {{ a.aCreer.length - lignesApercu }} autres.</p>
+        }
+      }
+
+      @if (a.intitulesDifferents.length > 0) {
+        <h2>Intitulés différents</h2>
+        <p class="aide">
+          Ces comptes existent déjà sous un autre intitulé. Par défaut, l’intitulé actuel est gardé.
+        </p>
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-comptes">
+            <thead>
+              <tr>
+                <th scope="col">Numéro</th>
+                @if (a.longueurFixe) {
+                  <th scope="col">Dans le fichier</th>
+                }
+                <th scope="col">Intitulé actuel</th>
+                <th scope="col">Intitulé du fichier</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of a.intitulesDifferents.slice(0, lignesApercu); track d.numero) {
+                <tr>
+                  <td class="numero">{{ d.numero }}</td>
+                  @if (a.longueurFixe) {
+                    <td class="numero ecrit">{{ d.ecrit ?? d.numero }}</td>
+                  }
+                  <td>{{ d.actuel }}</td>
+                  <td>{{ d.fichier }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <label class="case">
+          <input type="checkbox" [checked]="remplacer()" (change)="remplacer.set(!remplacer())" />
+          Remplacer ces intitulés par ceux du fichier
+        </label>
+      }
+
+      @if (a.rejets.length > 0) {
+        <h2>Lignes écartées</h2>
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-comptes">
+            <thead>
+              <tr>
+                <th scope="col">Ligne</th>
+                <th scope="col">Valeur</th>
+                <th scope="col">Raison</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of a.rejets.slice(0, lignesApercu); track r.ligne) {
+                <tr>
+                  <td class="numero">{{ r.ligne }}</td>
+                  <td>{{ r.valeur }}</td>
+                  <td>{{ r.raison }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <div class="formulaire-compte__actions">
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          (click)="importer()"
+          [disabled]="
+            occupe() ||
+            (a.aCreer.length === 0 && !(remplacer() && a.intitulesDifferents.length > 0))
+          "
+        >
+          Importer
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (resultat(); as r) {
+    <section class="page-card formulaire-compte">
+      <h2>Import terminé</h2>
+      <div class="import-resume">
+        <div>
+          <strong>{{ r.crees }}</strong
+          ><span>comptes créés</span>
+        </div>
+        <div>
+          <strong>{{ r.intitulesRemplaces }}</strong
+          ><span>intitulés remplacés</span>
+        </div>
+        <div>
+          <strong>{{ r.identiques }}</strong
+          ><span>déjà identiques</span>
+        </div>
+        <div>
+          <strong>{{ r.rejets.length }}</strong
+          ><span>lignes écartées</span>
+        </div>
+      </div>
+      <div class="formulaire-compte__actions">
+        <a mat-flat-button color="primary" routerLink="/comptabilite/plan"
+          >Voir le plan comptable</a
+        >
+      </div>
+    </section>
+  }
+
+  <section class="page-card formulaire-compte">
+    <h2>Compléter avec le plan SYSCOHADA de référence</h2>
+    <p class="aide">
+      Ajoute les comptes du plan SYSCOHADA révisé qui manquent encore. Aucun compte existant n’est
+      modifié : ni son intitulé, ni ses réglages.
+    </p>
+    <div class="formulaire-compte__actions">
+      <button mat-stroked-button type="button" (click)="completer()" [disabled]="completion()">
+        Compléter le plan
+      </button>
+    </div>
+  </section>
+</div>

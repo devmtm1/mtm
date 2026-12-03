@@ -1,0 +1,241 @@
+<div class="exercices-page">
+  <header class="page-card tete-exercices">
+    <span class="tete-exercices__icone" aria-hidden="true"><svg lucideCalendarRange></svg></span>
+    <div class="tete-exercices__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Exercices et mois comptables</h1>
+      <p class="page-header__subtitle">
+        Un exercice, c’est l’année comptable de MTM, découpée en mois. On n’enregistre une opération
+        que dans un mois ouvert. Quand un mois est terminé et vérifié, on le clôture : ses chiffres
+        ne bougent plus.
+      </p>
+    </div>
+    @if (!loading() && courant(); as ex) {
+      <dl class="tete-exercices__chiffres">
+        <div>
+          <dt>Mois clôturés</dt>
+          <dd>
+            {{ moisClotures() }}<small>/{{ ex.periodes.length }}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Mois ouverts</dt>
+          <dd>{{ moisOuverts() }}</dd>
+        </div>
+        <div>
+          <dt>À clôturer</dt>
+          <dd class="is-texte">{{ libelleProchain() ?? 'Aucun' }}</dd>
+        </div>
+      </dl>
+    }
+  </header>
+
+  @if (creation()) {
+    <form class="page-card creation" [formGroup]="form" (ngSubmit)="creer()">
+      <h2 class="creation__titre">Nouvel exercice</h2>
+      <p class="creation__aide">
+        Choisissez le premier et le dernier mois. Les dates proposées suivent le dernier exercice,
+        sans trou. Chaque mois sera créé ouvert.
+      </p>
+      <div class="creation__champs">
+        <mat-form-field appearance="outline">
+          <mat-label>Premier mois</mat-label>
+          <input matInput type="month" formControlName="premierMois" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Dernier mois</mat-label>
+          <input matInput type="month" formControlName="dernierMois" />
+        </mat-form-field>
+      </div>
+      <div class="creation__actions">
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="creation.set(false)"
+          [disabled]="enregistrement()"
+        >
+          Annuler
+        </button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="enregistrement()">
+          Créer l’exercice
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 64px"></div>
+    <div class="skeleton" style="height: 520px"></div>
+  } @else if (exercices().length === 0) {
+    @if (!creation()) {
+      <div class="page-card empty-state">
+        <svg lucideCalendarRange aria-hidden="true"></svg>
+        <h3>Aucun exercice pour l’instant</h3>
+        <p>
+          Pour commencer la comptabilité, créez l’exercice de l’année : ses douze mois seront prêts
+          à recevoir les écritures.
+        </p>
+        @if (peutParametrer) {
+          <button mat-flat-button color="primary" type="button" (click)="ouvrirCreation()">
+            Créer le premier exercice
+          </button>
+        } @else {
+          <p>La comptabilité ou la Direction doit le créer.</p>
+        }
+      </div>
+    }
+  } @else {
+    <div class="barre-exercices">
+      <div class="onglets" role="tablist" aria-label="Exercices">
+        @for (e of exercices(); track e.id) {
+          <button
+            type="button"
+            role="tab"
+            [class.is-actif]="e.id === courant()?.id"
+            [attr.aria-selected]="e.id === courant()?.id"
+            (click)="choisir(e)"
+          >
+            Exercice {{ e.code }}
+            @if (e.statut === 'cloture') {
+              <svg lucideLock aria-hidden="true"></svg>
+            }
+          </button>
+        }
+      </div>
+      @if (peutParametrer && !creation()) {
+        <button mat-flat-button color="primary" type="button" (click)="ouvrirCreation()">
+          <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvel exercice
+        </button>
+      }
+    </div>
+
+    @if (courant(); as ex) {
+      <section class="page-section annee">
+        <header class="annee__tete">
+          <div class="annee__titre">
+            <h2>{{ ex.libelle }}</h2>
+            <p>Du {{ dateLongue(ex.debut) }} au {{ dateLongue(ex.fin) }}</p>
+          </div>
+          <div class="annee__avancement">
+            <div class="annee__legende">
+              <span
+                >{{ moisClotures() }} mois clôturé{{ moisClotures() > 1 ? 's' : '' }} sur
+                {{ ex.periodes.length }}</span
+              >
+              <strong>{{ avancement() }} %</strong>
+            </div>
+            <div
+              class="barre"
+              role="progressbar"
+              [attr.aria-valuenow]="moisClotures()"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="ex.periodes.length"
+              [attr.aria-label]="'Mois clôturés de l’' + ex.libelle.toLowerCase()"
+            >
+              <span [style.width.%]="avancement()"></span>
+            </div>
+          </div>
+          @if (ex.statut === 'cloture') {
+            <span class="status-pill status-pill--success"
+              ><svg lucideLock aria-hidden="true"></svg>Exercice clôturé</span
+            >
+          } @else {
+            <span class="status-pill status-pill--primary"
+              ><svg lucideLockOpen aria-hidden="true"></svg>Exercice ouvert</span
+            >
+          }
+        </header>
+
+        <ol class="mois">
+          @for (p of ex.periodes; track p.id) {
+            <li
+              class="mois__carte"
+              [class.is-cloture]="p.statut === 'cloturee'"
+              [class.is-en-cours]="p.id === moisEnCours()"
+              [class.is-a-cloturer]="p.id === prochainACloturer()"
+            >
+              <div class="mois__tete">
+                <span class="mois__numero">{{ p.numero < 10 ? '0' + p.numero : p.numero }}</span>
+                @if (p.statut === 'cloturee') {
+                  <span class="status-pill status-pill--success"
+                    ><svg lucideLock aria-hidden="true"></svg>Clôturé</span
+                  >
+                } @else if (p.id === moisEnCours()) {
+                  <span class="status-pill status-pill--primary"
+                    ><svg lucideCalendarCheck aria-hidden="true"></svg>Mois en cours</span
+                  >
+                } @else {
+                  <span class="status-pill status-pill--info"
+                    ><svg lucideLockOpen aria-hidden="true"></svg>Ouvert</span
+                  >
+                }
+              </div>
+              <strong class="mois__nom">{{ p.libelle }}</strong>
+              @if (p.statut === 'cloturee') {
+                <p class="mois__meta">
+                  Clôturé le {{ date(p.clotureeLe) }}
+                  @if (p.clotureePar) {
+                    <br />par {{ p.clotureePar.nom }}
+                  }
+                </p>
+              } @else if (p.motifReouverture) {
+                <p class="mois__meta">Rouvert : {{ p.motifReouverture }}</p>
+              } @else if (p.id === prochainACloturer()) {
+                <p class="mois__meta">Terminé : prêt à être vérifié puis clôturé</p>
+              } @else {
+                <p class="mois__meta">Accepte les écritures</p>
+              }
+
+              @if (p.peutEtreCloturee && peutCloturer) {
+                <div class="mois__action">
+                  @if (p.id === prochainACloturer()) {
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      (click)="cloturer(p)"
+                      [disabled]="occupe() === p.id"
+                    >
+                      <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Clôturer ce mois
+                    </button>
+                  } @else {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      (click)="cloturer(p)"
+                      [disabled]="occupe() === p.id"
+                    >
+                      <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Clôturer ce mois
+                    </button>
+                  }
+                </div>
+              } @else if (p.peutEtreRouverte && peutRouvrir) {
+                <div class="mois__action">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="rouvrir(p)"
+                    [disabled]="occupe() === p.id"
+                  >
+                    <svg class="btn-icon" lucideRotateCcw aria-hidden="true"></svg>Rouvrir
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ol>
+
+        <footer class="annee__pied">
+          <span
+            ><i class="pastille pastille--cloture"></i>Clôturé : les chiffres ne bougent plus</span
+          >
+          <span><i class="pastille pastille--ouvert"></i>Ouvert : accepte les écritures</span>
+          <span
+            ><i class="pastille pastille--a-cloturer"></i>Le prochain mois à vérifier et
+            clôturer</span
+          >
+        </footer>
+      </section>
+    }
+  }
+</div>

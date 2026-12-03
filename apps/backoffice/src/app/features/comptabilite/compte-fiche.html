@@ -1,0 +1,216 @@
+<div class="compta-page">
+  @if (loading() && !compte()) {
+    <div class="skeleton" style="height: 120px"></div>
+    <div class="skeleton" style="height: 460px"></div>
+  } @else if (compte(); as c) {
+    <header class="page-header">
+      <div>
+        <a class="back-link" routerLink="/comptabilite/plan" [queryParams]="{ classe: c.classe }"
+          ><svg lucideArrowLeft aria-hidden="true"></svg>Retour au plan comptable</a
+        >
+        <ol class="chemin" aria-label="Place dans le plan">
+          @for (p of c.chemin; track p.numero) {
+            <li>
+              <a [routerLink]="['/comptabilite/plan', p.numero]" [title]="p.intitule">{{
+                p.numero.length === 1 ? 'Classe ' + p.numero : p.numero
+              }}</a>
+            </li>
+          }
+          <li aria-current="page">{{ c.numero }}</li>
+        </ol>
+        <h1 class="page-header__title titre-compte">
+          <span class="titre-compte__numero">{{ c.numero }}</span>
+          <span>{{ c.intitule }}</span>
+        </h1>
+        <div class="pastilles">
+          <span class="status-pill" [class.status-pill--primary]="c.type === 'detail'">{{
+            c.type === 'total' ? 'Compte de total' : 'Compte de détail'
+          }}</span>
+          <span class="status-pill">{{ c.libelleNature }}</span>
+          @if (c.statut === 'sommeil') {
+            <span class="status-pill status-pill--warning">
+              <svg lucideMoon aria-hidden="true"></svg>En sommeil
+            </span>
+          }
+        </div>
+      </div>
+    </header>
+
+    @if (c.statut === 'sommeil') {
+      <div class="alert-banner bandeau-sommeil" role="status">
+        <svg lucideMoon aria-hidden="true"></svg>
+        <span
+          >Ce compte est en sommeil : il reste dans le plan, mais n’est plus proposé à la
+          saisie.</span
+        >
+      </div>
+    }
+
+    <div class="fiche-compte">
+      <form class="page-card formulaire-compte" [formGroup]="form" (ngSubmit)="enregistrer()">
+        <div class="formulaire-compte__entete">
+          <h2>Intitulé et réglages</h2>
+          <p class="aide">
+            @if (c.type === 'total') {
+              Il regroupe {{ c.sousComptes.length }} sous-compte{{
+                c.sousComptes.length > 1 ? 's' : ''
+              }}
+              : les écritures se passent sur eux.
+            } @else {
+              C’est sur ce compte que se passent les écritures.
+            }
+          </p>
+        </div>
+
+        <div class="formulaire-compte__grille">
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="formulaire-compte__large"
+          >
+            <mat-label>Intitulé</mat-label>
+            <input matInput formControlName="intitule" maxlength="200" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Nature</mat-label>
+            <mat-select formControlName="nature">
+              @for (n of natures; track n.valeur) {
+                <mat-option [value]="n.valeur">{{ n.libelle }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>Guide les contrôles de saisie et les états</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>À la clôture, reporter</mat-label>
+            <mat-select formControlName="reportANouveau">
+              @for (r of reports; track r.valeur) {
+                <mat-option [value]="r.valeur">{{ r.libelle }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ aideReport() }}</mat-hint>
+          </mat-form-field>
+        </div>
+
+        <fieldset class="options-compte">
+          <legend>Comportement à la saisie</legend>
+          <label class="option-compte">
+            <input type="checkbox" formControlName="collectif" />
+            <span>
+              <strong>Collectif</strong>
+              <small
+                >Il regroupe des comptes de tiers : clients, propriétaires, fournisseurs…</small
+              >
+            </span>
+          </label>
+          <label class="option-compte">
+            <input type="checkbox" formControlName="lettrable" />
+            <span>
+              <strong>Lettrable</strong>
+              <small>Ses lignes se rapprochent une à une : une facture avec son règlement.</small>
+            </span>
+          </label>
+          <label class="option-compte">
+            <input type="checkbox" formControlName="analytiqueObligatoire" />
+            <span>
+              <strong>Activité obligatoire</strong>
+              <small>Chaque écriture précise l’activité : vente, location, démarches…</small>
+            </span>
+          </label>
+        </fieldset>
+
+        @if (peutParametrer) {
+          <div class="formulaire-compte__pied">
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              [disabled]="occupe() || form.pristine"
+            >
+              Enregistrer
+            </button>
+            <div class="formulaire-compte__secondaires">
+              @if (c.numero.length > 1) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="basculerSommeil()"
+                  [disabled]="occupe()"
+                >
+                  @if (c.statut === 'sommeil') {
+                    <svg class="btn-icon" lucideSun aria-hidden="true"></svg>Réactiver
+                  } @else {
+                    <svg class="btn-icon" lucideMoon aria-hidden="true"></svg>Mettre en sommeil
+                  }
+                </button>
+              }
+              @if (c.peutEtreSupprime) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="bouton-danger"
+                  (click)="supprimer()"
+                  [disabled]="occupe()"
+                >
+                  <svg class="btn-icon" lucideTrash2 aria-hidden="true"></svg>Supprimer
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </form>
+
+      <aside class="fiche-compte__cote">
+        <section class="page-card encadre">
+          <h2>En bref</h2>
+          <dl class="info-list info-list--compte">
+            <div>
+              <dt>Classe</dt>
+              <dd>{{ c.classe }}</dd>
+            </div>
+            <div>
+              <dt>Écritures reçues</dt>
+              <dd>{{ c.mouvemente ? 'Oui' : 'Aucune' }}</dd>
+            </div>
+            <div class="is-wide">
+              <dt>Origine</dt>
+              <dd>{{ origines[c.origine] }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="page-card encadre">
+          <div class="encadre__tete">
+            <h2>Sous-comptes</h2>
+            @if (c.sousComptes.length > 0) {
+              <span class="encadre__nombre">{{ c.sousComptes.length }}</span>
+            }
+          </div>
+          @if (c.sousComptes.length === 0) {
+            <p class="aide">Aucun sous-compte.</p>
+          } @else {
+            <ul class="sous-comptes">
+              @for (s of c.sousComptes; track s.numero) {
+                <li [class.is-sommeil]="s.statut === 'sommeil'">
+                  <a [routerLink]="['/comptabilite/plan', s.numero]">
+                    <strong>{{ s.numero }}</strong>
+                    <span>{{ s.intitule }}</span>
+                    <svg lucideChevronRight aria-hidden="true"></svg>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+          @if (peutParametrer) {
+            <a
+              mat-stroked-button
+              routerLink="/comptabilite/plan/nouveau"
+              [queryParams]="{ parent: c.numero }"
+            >
+              <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter un sous-compte
+            </a>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</div>

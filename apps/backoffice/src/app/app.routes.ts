@@ -418,6 +418,38 @@ export const routes: Routes = [
         loadComponent: () => import('./features/visites/visite-fiche').then((m) => m.VisiteFichePage),
       },
       {
+        path: 'comptabilite/plan',
+        title: 'Plan comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/plan-comptable').then((m) => m.PlanComptablePage),
+      },
+      {
+        path: 'comptabilite/plan/nouveau',
+        title: 'Nouveau compte',
+        canActivate: [permissionsGuard(['comptabilite:administrer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/compte-nouveau').then((m) => m.CompteNouveauPage),
+      },
+      {
+        path: 'comptabilite/plan/import',
+        title: 'Importer un plan comptable',
+        canActivate: [permissionsGuard(['comptabilite:administrer'])],
+        loadComponent: () => import('./features/comptabilite/plan-import').then((m) => m.PlanImportPage),
+      },
+      {
+        path: 'comptabilite/plan/:numero',
+        title: 'Compte du plan comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/compte-fiche').then((m) => m.CompteFichePage),
+      },
+      {
+        path: 'comptabilite/exercices',
+        title: 'Exercices comptables',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/exercices').then((m) => m.ExercicesComptablesPage),
+      },
+      {
         path: 'materiel',
         title: 'Patrimoine matériel',
         canActivate: [permissionsGuard(['materiel:consulter'])],
