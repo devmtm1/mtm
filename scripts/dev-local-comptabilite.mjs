@@ -3,6 +3,9 @@
  *
  * Étape 1 : deux exercices, 2025 (tous les mois clôturés) et 2026 (janvier à octobre clôturés, novembre prêt à l'être,
  * décembre en cours). Étape 2 : le plan SYSCOHADA de référence est chargé par le seed ; on vérifie seulement qu'il est là.
+ * Étape 3 : les journaux et sections usuels, un code taxe d'exemple (TVA à 18 %, à confirmer par l'expert-comptable), la
+ * caisse rattachée à 5711 avec son journal CA1. Le reste (banque, Wave, Orange Money, catégories) est laissé à rattacher,
+ * pour essayer l'écran « À rattacher ».
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -63,9 +66,73 @@ async function creerExercice(bd, annee, moisClotures, cloturePar) {
   }
 }
 
+const JOURNAUX = [
+  ['VT', 'Ventes', 'ventes'],
+  ['HA', 'Achats', 'achats'],
+  ['GL', 'Gestion locative', 'operations_diverses'],
+  ['OD', 'Opérations diverses', 'operations_diverses'],
+  ['AN', 'À-nouveaux', 'a_nouveaux'],
+];
+const SECTIONS = [
+  ['VEN', 'Ventes de terrains', 'vente'],
+  ['LOC', 'Gestion locative', 'locatif'],
+  ['SEJ', 'Séjours meublés', null],
+  ['DEM', 'Démarches administratives', 'demarches'],
+  ['LOT', 'Lotissements', null],
+  ['CON', 'Construction', 'construction'],
+  ['STR', 'Structure (frais généraux)', 'general'],
+];
+
+/** Étape 3 : de quoi voir chaque onglet des paramètres rempli, et l'écran « À rattacher » avec du travail. */
+async function peuplerParametres(bd, auteur) {
+  for (const [code, intitule, type] of JOURNAUX) {
+    await bd.query(
+      `INSERT INTO compta_journaux (id, code, intitule, type, "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, now())`,
+      [code, intitule, type, auteur],
+    );
+  }
+  for (const [code, intitule, activite] of SECTIONS) {
+    await bd.query(
+      `INSERT INTO compta_sections (id, code, intitule, activite, "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, now())`,
+      [code, intitule, activite, auteur],
+    );
+  }
+  // Exemple pour l'essai : le taux et le compte sont à confirmer par l'expert-comptable.
+  await bd.query(
+    `INSERT INTO compta_taxes (id, code, intitule, type, taux, "compteNumero", "createdById", "updatedAt")
+     SELECT gen_random_uuid(), 'TVA18', 'TVA sur prestations de services', 'tva_collectee', 18, '4432', $1, now()
+     WHERE EXISTS (SELECT 1 FROM compta_comptes WHERE numero = '4432')`,
+    [auteur],
+  );
+  const caisse = (await bd.query(`SELECT id, nom FROM comptes_tresorerie WHERE code = 'CAISSE'`)).rows[0];
+  const compteCaisse = (await bd.query(`SELECT 1 FROM compta_comptes WHERE numero = '5711'`)).rowCount;
+  if (caisse && compteCaisse) {
+    await bd.query(`UPDATE comptes_tresorerie SET "compteGeneralNumero" = '5711' WHERE id = $1`, [caisse.id]);
+    await bd.query(
+      `INSERT INTO compta_journaux (id, code, intitule, type, "compteNumero", "compteTresorerieId", "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), 'CA1', $1, 'tresorerie', '5711', $2, $3, now())`,
+      [caisse.nom, caisse.id, auteur],
+    );
+  }
+}
+
 export async function peuplerComptabilite({ urlBase }) {
   const bd = await connecter(urlBase);
   try {
+    // Les paramètres d'abord : ils pointent vers les exercices et les comptes.
+    for (const table of [
+      'compta_compteurs_journaux',
+      'compta_articles',
+      'compta_rattachements_categories',
+      'compta_journaux',
+      'compta_taxes',
+      'compta_sections',
+    ]) {
+      await bd.query(`DELETE FROM ${table}`);
+    }
+    await bd.query('UPDATE comptes_tresorerie SET "compteGeneralNumero" = NULL');
     await bd.query('DELETE FROM compta_exercices');
 
     const cloturePar = (await bd.query('SELECT id FROM users WHERE email = $1', [COMPTE_CLOTURE])).rows[0]?.id ?? null;
@@ -91,10 +158,12 @@ export async function peuplerComptabilite({ urlBase }) {
         [awa, roleId],
       );
     }
+    await peuplerParametres(bd, awa ?? null);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
       exercices: '2025 (12 mois clôturés), 2026 (10 mois clôturés)',
       'plan comptable': `${comptes} comptes`,
+      paramètres: 'journaux et sections usuels, TVA18 (exemple), caisse rattachée à 5711 (CA1)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

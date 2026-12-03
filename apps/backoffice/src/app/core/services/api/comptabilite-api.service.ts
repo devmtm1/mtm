@@ -178,7 +178,154 @@ export interface RapportImportPlan {
   intitulesRemplaces: number;
 }
 
-/** Comptabilité générale SYSCOHADA : exercices et périodes, plan comptable. */
+// ------------------------------------------------------------------ journaux, taxes, analytique, articles
+
+export type TypeJournal = 'achats' | 'ventes' | 'tresorerie' | 'operations_diverses' | 'a_nouveaux';
+export type TypeTaxe = 'tva_collectee' | 'tva_deductible' | 'retenue';
+export type Activite = 'vente' | 'locatif' | 'demarches' | 'construction' | 'general';
+export type StatutReferentiel = 'actif' | 'sommeil';
+export type EtatRattachement = 'ok' | 'a_rattacher' | 'compte_en_sommeil';
+
+export const TYPES_JOURNAL: { valeur: TypeJournal; libelle: string; aide: string }[] = [
+  { valeur: 'tresorerie', libelle: 'Trésorerie', aide: 'Une banque, un portefeuille ou une caisse' },
+  { valeur: 'ventes', libelle: 'Ventes', aide: 'Les factures émises' },
+  { valeur: 'achats', libelle: 'Achats', aide: 'Les factures reçues' },
+  {
+    valeur: 'operations_diverses',
+    libelle: 'Opérations diverses',
+    aide: 'Ce qui ne passe ni par la banque, ni par une facture',
+  },
+  { valeur: 'a_nouveaux', libelle: 'À-nouveaux', aide: 'Les soldes repris au début de l’année' },
+];
+
+export const TYPES_TAXE: { valeur: TypeTaxe; libelle: string; racine: string }[] = [
+  { valeur: 'tva_collectee', libelle: 'TVA collectée', racine: '443' },
+  { valeur: 'tva_deductible', libelle: 'TVA déductible', racine: '445' },
+  { valeur: 'retenue', libelle: 'Retenue à la source', racine: '447' },
+];
+
+export const ACTIVITES: { valeur: Activite; libelle: string }[] = [
+  { valeur: 'vente', libelle: 'Ventes' },
+  { valeur: 'locatif', libelle: 'Gestion locative' },
+  { valeur: 'demarches', libelle: 'Démarches' },
+  { valeur: 'construction', libelle: 'Construction' },
+  { valeur: 'general', libelle: 'Général' },
+];
+
+export interface CompteLie {
+  numero: string;
+  intitule: string;
+  statut: StatutCompte;
+}
+
+export interface JournalComptable {
+  id: string;
+  code: string;
+  intitule: string;
+  type: TypeJournal;
+  libelleType: string;
+  compte: CompteLie | null;
+  compteTresorerie: { id: string; code: string; nom: string } | null;
+  statut: StatutReferentiel;
+}
+
+export interface CodeTaxe {
+  id: string;
+  code: string;
+  intitule: string;
+  type: TypeTaxe;
+  libelleType: string;
+  taux: number;
+  compte: CompteLie;
+  /** Nombre d'articles qui s'en servent. */
+  articles: number;
+  statut: StatutReferentiel;
+}
+
+export interface SectionAnalytique {
+  id: string;
+  code: string;
+  intitule: string;
+  activite: Activite | null;
+  libelleActivite: string | null;
+  statut: StatutReferentiel;
+}
+
+export interface ArticleComptable {
+  id: string;
+  code: string;
+  intitule: string;
+  compte: CompteLie;
+  taxe: { id: string; code: string; taux: number } | null;
+  section: { id: string; code: string; intitule: string } | null;
+  statut: StatutReferentiel;
+}
+
+export interface RattachementTresorerie {
+  id: string;
+  code: string;
+  nom: string;
+  type: string;
+  modes: string[];
+  actif: boolean;
+  compte: CompteLie | null;
+  journal: { id: string; code: string; statut: StatutReferentiel } | null;
+  etat: EtatRattachement;
+  /** Compte proposé (existant, de détail, libre), à valider d'un clic. */
+  proposition: CompteLie | null;
+}
+
+export interface RattachementCategorie {
+  sens: 'depense' | 'recette';
+  categorie: string;
+  libelle: string;
+  compte: CompteLie | null;
+  section: { id: string; code: string; intitule: string } | null;
+  etat: EtatRattachement;
+  proposition: CompteLie | null;
+}
+
+export interface Rattachements {
+  tresorerie: RattachementTresorerie[];
+  categories: RattachementCategorie[];
+  /** Ce qui reste à rattacher (ou à revoir : compte endormi depuis). */
+  aRattacher: number;
+}
+
+export interface JournalSaisi {
+  code?: string;
+  intitule?: string;
+  type?: TypeJournal;
+  compteNumero?: string | null;
+  statut?: StatutReferentiel;
+}
+
+export interface TaxeSaisie {
+  code?: string;
+  intitule?: string;
+  type?: TypeTaxe;
+  taux?: number;
+  compteNumero?: string;
+  statut?: StatutReferentiel;
+}
+
+export interface SectionSaisie {
+  code?: string;
+  intitule?: string;
+  activite?: Activite | null;
+  statut?: StatutReferentiel;
+}
+
+export interface ArticleSaisi {
+  code?: string;
+  intitule?: string;
+  compteNumero?: string;
+  taxeId?: string | null;
+  sectionId?: string | null;
+  statut?: StatutReferentiel;
+}
+
+/** Comptabilité générale SYSCOHADA : exercices et périodes, plan comptable, journaux, taxes, analytique, articles. */
 @Injectable({ providedIn: 'root' })
 export class ComptabiliteApiService {
   private readonly http = inject(HttpClient);
@@ -272,5 +419,82 @@ export class ComptabiliteApiService {
 
   completerPlan(): Observable<{ ajoutes: number }> {
     return this.http.post<{ ajoutes: number }>(`${this.baseUrl}/comptes/completer`, {});
+  }
+
+  // ---------------------------------------------------------------- journaux, taxes, analytique, articles
+
+  journaux(): Observable<JournalComptable[]> {
+    return this.http.get<JournalComptable[]>(`${this.baseUrl}/journaux`);
+  }
+
+  creerJournal(journal: JournalSaisi): Observable<JournalComptable> {
+    return this.http.post<JournalComptable>(`${this.baseUrl}/journaux`, journal);
+  }
+
+  modifierJournal(id: string, journal: JournalSaisi): Observable<JournalComptable> {
+    return this.http.patch<JournalComptable>(`${this.baseUrl}/journaux/${id}`, journal);
+  }
+
+  creerJournauxUsuels(): Observable<{ crees: number }> {
+    return this.http.post<{ crees: number }>(`${this.baseUrl}/journaux/usuels`, {});
+  }
+
+  taxes(): Observable<CodeTaxe[]> {
+    return this.http.get<CodeTaxe[]>(`${this.baseUrl}/taxes`);
+  }
+
+  creerTaxe(taxe: TaxeSaisie): Observable<CodeTaxe> {
+    return this.http.post<CodeTaxe>(`${this.baseUrl}/taxes`, taxe);
+  }
+
+  modifierTaxe(id: string, taxe: TaxeSaisie): Observable<CodeTaxe> {
+    return this.http.patch<CodeTaxe>(`${this.baseUrl}/taxes/${id}`, taxe);
+  }
+
+  sections(): Observable<SectionAnalytique[]> {
+    return this.http.get<SectionAnalytique[]>(`${this.baseUrl}/sections`);
+  }
+
+  creerSection(section: SectionSaisie): Observable<SectionAnalytique> {
+    return this.http.post<SectionAnalytique>(`${this.baseUrl}/sections`, section);
+  }
+
+  modifierSection(id: string, section: SectionSaisie): Observable<SectionAnalytique> {
+    return this.http.patch<SectionAnalytique>(`${this.baseUrl}/sections/${id}`, section);
+  }
+
+  creerSectionsUsuelles(): Observable<{ crees: number }> {
+    return this.http.post<{ crees: number }>(`${this.baseUrl}/sections/usuelles`, {});
+  }
+
+  articles(): Observable<ArticleComptable[]> {
+    return this.http.get<ArticleComptable[]>(`${this.baseUrl}/articles`);
+  }
+
+  creerArticle(article: ArticleSaisi): Observable<ArticleComptable> {
+    return this.http.post<ArticleComptable>(`${this.baseUrl}/articles`, article);
+  }
+
+  modifierArticle(id: string, article: ArticleSaisi): Observable<ArticleComptable> {
+    return this.http.patch<ArticleComptable>(`${this.baseUrl}/articles/${id}`, article);
+  }
+
+  rattachements(): Observable<Rattachements> {
+    return this.http.get<Rattachements>(`${this.baseUrl}/rattachements`);
+  }
+
+  rattacherTresorerie(id: string, compteNumero: string): Observable<Rattachements> {
+    return this.http.post<Rattachements>(`${this.baseUrl}/rattachements/tresorerie/${id}`, {
+      compteNumero,
+    });
+  }
+
+  rattacherCategorie(rattachement: {
+    sens: 'depense' | 'recette';
+    categorie: string;
+    compteNumero: string;
+    sectionId?: string | null;
+  }): Observable<Rattachements> {
+    return this.http.post<Rattachements>(`${this.baseUrl}/rattachements/categories`, rattachement);
   }
 }

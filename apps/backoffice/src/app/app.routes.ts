@@ -450,6 +450,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/exercices').then((m) => m.ExercicesComptablesPage),
       },
       {
+        path: 'comptabilite/parametres',
+        title: 'Paramètres de la comptabilité',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/parametres-comptables').then((m) => m.ParametresComptablesPage),
+      },
+      {
         path: 'materiel',
         title: 'Patrimoine matériel',
         canActivate: [permissionsGuard(['materiel:consulter'])],

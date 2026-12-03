@@ -2981,9 +2981,13 @@ model CompteTresorerie {
   /// Les mouvements antérieurs ne comptent pas dans le solde.
   dateSoldeInitial DateTime @default(now()) @db.Date
   actif            Boolean  @default(true)
+  /// Son compte de classe 5 dans le plan comptable (rattachement fait par la comptabilité).
+  compteGeneralNumero String?        @unique
+  compteGeneral    CompteGeneral?    @relation(fields: [compteGeneralNumero], references: [numero], onDelete: Restrict)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  journal          JournalComptable?
   operations       OperationFinanciere[]
   mouvementsSortie MouvementFonds[]      @relation("MouvementFondsSource")
   mouvementsEntree MouvementFonds[]      @relation("MouvementFondsDestination")
@@ -3731,7 +3735,8 @@ model ExerciceComptable {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  periodes PeriodeComptable[]
+  periodes  PeriodeComptable[]
+  compteurs CompteurJournal[]
 
   @@index([debut])
   @@map("compta_exercices")
@@ -3790,6 +3795,131 @@ model CompteGeneral {
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
+  journaux         JournalComptable[]
+  taxes            CodeTaxe[]
+  articles         ArticleComptable[]
+  rattachements    RattachementCategorie[]
+  comptesTresorerie CompteTresorerie[]
+
   @@index([classe])
   @@map("compta_comptes")
+}
+
+/// Un journal : VT, HA, BQ1, CA1, OD… Un journal de trésorerie suit un compte de classe 5, et le compte de trésorerie
+/// de l'ERP (caisse, banque, Wave) qui l'alimente. Les pièces s'y numérotent sans trou, exercice par exercice.
+model JournalComptable {
+  id                 String            @id @default(uuid())
+  /// « BQ1 » : lettres majuscules et chiffres, 6 au plus.
+  code               String            @unique
+  intitule           String
+  /// achats | ventes | tresorerie | operations_diverses | a_nouveaux
+  type               String
+  /// Compte de classe 5 du journal de trésorerie.
+  compteNumero       String?
+  compte             CompteGeneral?    @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  compteTresorerieId String?           @unique
+  compteTresorerie   CompteTresorerie? @relation(fields: [compteTresorerieId], references: [id], onDelete: SetNull)
+  /// actif | sommeil
+  statut             String            @default("actif")
+  createdById        String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  compteurs CompteurJournal[]
+
+  @@map("compta_journaux")
+}
+
+/// Le dernier numéro de pièce attribué dans un journal pour un exercice.
+model CompteurJournal {
+  journalId  String
+  journal    JournalComptable  @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  exerciceId String
+  exercice   ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  dernier    Int               @default(0)
+  updatedAt  DateTime          @updatedAt
+
+  @@id([journalId, exerciceId])
+  @@map("compta_compteurs_journaux")
+}
+
+/// Un code taxe : son taux et le compte de classe 4 où elle s'enregistre. La loi change le taux, pas le logiciel.
+model CodeTaxe {
+  id           String             @id @default(uuid())
+  code         String             @unique
+  intitule     String
+  /// tva_collectee | tva_deductible | retenue
+  type         String
+  /// En pour cent : 18.00
+  taux         Decimal            @db.Decimal(5, 2)
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  /// actif | sommeil
+  statut       String             @default("actif")
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  articles ArticleComptable[]
+
+  @@map("compta_taxes")
+}
+
+/// Une section analytique : l'activité de MTM à laquelle une charge ou un produit se rapporte.
+model SectionAnalytique {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  intitule    String
+  /// Activité de l'ERP qui l'alimente : vente | locatif | demarches | construction | general.
+  activite    String?
+  /// actif | sommeil
+  statut      String   @default("actif")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rattachements RattachementCategorie[]
+  articles      ArticleComptable[]
+
+  @@map("compta_sections")
+}
+
+/// Le compte comptable d'une catégorie de dépense (classe 6) ou de recette (classe 7) du module Finances.
+model RattachementCategorie {
+  id           String             @id @default(uuid())
+  /// depense | recette
+  sens         String
+  /// Le code de la catégorie dans Finances : « loyer_bureaux ».
+  categorie    String
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  modifieParId String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([sens, categorie])
+  @@map("compta_rattachements_categories")
+}
+
+/// Une prestation facturée (honoraires de gestion, mission, commission…) : son compte de produit, sa taxe et sa
+/// section. Personne ne choisit un compte en facturant.
+model ArticleComptable {
+  id           String             @id @default(uuid())
+  code         String             @unique
+  intitule     String
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  taxeId       String?
+  taxe         CodeTaxe?          @relation(fields: [taxeId], references: [id], onDelete: Restrict)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// actif | sommeil
+  statut       String             @default("actif")
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@map("compta_articles")
 }

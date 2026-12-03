@@ -268,7 +268,8 @@ export class ComptesService {
 
     const avant: Record<string, unknown> = {};
     const apres: Record<string, unknown> = {};
-    for (const cle of Object.keys(donnees) as (keyof typeof donnees)[]) {
+    for (const cle of Object.keys(donnees) as (keyof typeof donnees &
+      keyof CompteGeneral)[]) {
       if (donnees[cle] === undefined) continue;
       const a = actuel[cle];
       const b = modifie[cle];
@@ -307,6 +308,11 @@ export class ComptesService {
       sousComptes,
     });
     if (erreur) throw new BadRequestException(erreur);
+    const usage = await this.usageDansLesParametres(numero);
+    if (usage)
+      throw new BadRequestException(
+        `Le compte ${numero} sert ${usage} : changez ce réglage d’abord, ou mettez le compte en sommeil.`,
+      );
     await this.prisma.compteGeneral.delete({ where: { numero } });
     await this.audit.record({
       userId: user.id,
@@ -506,6 +512,38 @@ export class ComptesService {
   private estMouvemente(numero: string): Promise<boolean> {
     void numero;
     return Promise.resolve(false);
+  }
+
+  /** Où le compte sert dans les paramètres de la comptabilité (« au journal BQ1 »), ou null. */
+  private async usageDansLesParametres(numero: string): Promise<string | null> {
+    const [journal, taxe, article, tresorerie, categorie] = await Promise.all([
+      this.prisma.journalComptable.findFirst({
+        where: { compteNumero: numero },
+        select: { code: true },
+      }),
+      this.prisma.codeTaxe.findFirst({
+        where: { compteNumero: numero },
+        select: { code: true },
+      }),
+      this.prisma.articleComptable.findFirst({
+        where: { compteNumero: numero },
+        select: { code: true },
+      }),
+      this.prisma.compteTresorerie.findFirst({
+        where: { compteGeneralNumero: numero },
+        select: { nom: true },
+      }),
+      this.prisma.rattachementCategorie.findFirst({
+        where: { compteNumero: numero },
+        select: { categorie: true },
+      }),
+    ]);
+    if (journal) return `au journal ${journal.code}`;
+    if (taxe) return `au code taxe ${taxe.code}`;
+    if (article) return `à l’article ${article.code}`;
+    if (tresorerie) return `au compte de trésorerie « ${tresorerie.nom} »`;
+    if (categorie) return `à la catégorie « ${categorie.categorie} »`;
+    return null;
   }
 
   private async numeros(): Promise<Set<string>> {

@@ -226,6 +226,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
           { label: 'Clôtures mensuelles', route: '/finances/clotures', permission: 'finances:consulter' },
           { label: 'Plan comptable', route: '/comptabilite/plan', permission: 'comptabilite:consulter' },
           { label: 'Exercices comptables', route: '/comptabilite/exercices', permission: 'comptabilite:consulter' },
+          { label: 'Paramètres comptables', route: '/comptabilite/parametres', permission: 'comptabilite:consulter' },
         ],
       },
     ],

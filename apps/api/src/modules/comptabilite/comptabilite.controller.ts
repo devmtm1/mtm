@@ -27,6 +27,19 @@ import {
 } from './dto/comptes.dto';
 import { CreerExerciceDto, RouvrirPeriodeDto } from './dto/exercices.dto';
 import { ExercicesService } from './exercices.service';
+import {
+  CreerArticleDto,
+  CreerJournalDto,
+  CreerSectionDto,
+  CreerTaxeDto,
+  ModifierArticleDto,
+  ModifierJournalDto,
+  ModifierSectionDto,
+  ModifierTaxeDto,
+  RattacherCategorieDto,
+  RattacherTresorerieDto,
+} from './dto/referentiels.dto';
+import { ReferentielsService } from './referentiels.service';
 import { MAX_TAILLE_IMPORT } from '../terrains/import/lecture-tableur';
 
 @ApiTags('comptabilite')
@@ -35,6 +48,7 @@ export class ComptabiliteController {
   constructor(
     private readonly exercices: ExercicesService,
     private readonly comptes: ComptesService,
+    private readonly referentiels: ReferentielsService,
   ) {}
 
   @Get('exercices')
@@ -170,5 +184,152 @@ export class ComptabiliteController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.comptes.supprimer(numero, user);
+  }
+
+  // ------------------------------------------------------------ journaux
+
+  @Get('journaux')
+  @RequirePermissions('comptabilite:consulter')
+  journaux() {
+    return this.referentiels.journaux();
+  }
+
+  @Post('journaux')
+  @RequirePermissions('comptabilite:administrer')
+  creerJournal(
+    @Body() dto: CreerJournalDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.creerJournal(dto, user);
+  }
+
+  /** Crée les journaux usuels qui manquent (VT, HA, GL, OD, AN), avant « :id ». */
+  @Post('journaux/usuels')
+  @RequirePermissions('comptabilite:administrer')
+  journauxUsuels(@CurrentUser() user: AuthenticatedUser) {
+    return this.referentiels.creerJournauxUsuels(user);
+  }
+
+  @Patch('journaux/:id')
+  @RequirePermissions('comptabilite:administrer')
+  modifierJournal(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModifierJournalDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.modifierJournal(id, dto, user);
+  }
+
+  // ------------------------------------------------------------ taxes
+
+  @Get('taxes')
+  @RequirePermissions('comptabilite:consulter')
+  taxes() {
+    return this.referentiels.taxes();
+  }
+
+  @Post('taxes')
+  @RequirePermissions('comptabilite:administrer')
+  creerTaxe(@Body() dto: CreerTaxeDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.referentiels.creerTaxe(dto, user);
+  }
+
+  @Patch('taxes/:id')
+  @RequirePermissions('comptabilite:administrer')
+  modifierTaxe(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModifierTaxeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.modifierTaxe(id, dto, user);
+  }
+
+  // ------------------------------------------------------------ sections analytiques
+
+  @Get('sections')
+  @RequirePermissions('comptabilite:consulter')
+  sections() {
+    return this.referentiels.sections();
+  }
+
+  @Post('sections')
+  @RequirePermissions('comptabilite:administrer')
+  creerSection(
+    @Body() dto: CreerSectionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.creerSection(dto, user);
+  }
+
+  /** Crée les sections usuelles qui manquent (VEN, LOC, SEJ, DEM, LOT, CON, STR), avant « :id ». */
+  @Post('sections/usuelles')
+  @RequirePermissions('comptabilite:administrer')
+  sectionsUsuelles(@CurrentUser() user: AuthenticatedUser) {
+    return this.referentiels.creerSectionsUsuelles(user);
+  }
+
+  @Patch('sections/:id')
+  @RequirePermissions('comptabilite:administrer')
+  modifierSection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModifierSectionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.modifierSection(id, dto, user);
+  }
+
+  // ------------------------------------------------------------ articles
+
+  @Get('articles')
+  @RequirePermissions('comptabilite:consulter')
+  articles() {
+    return this.referentiels.articles();
+  }
+
+  @Post('articles')
+  @RequirePermissions('comptabilite:administrer')
+  creerArticle(
+    @Body() dto: CreerArticleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.creerArticle(dto, user);
+  }
+
+  @Patch('articles/:id')
+  @RequirePermissions('comptabilite:administrer')
+  modifierArticle(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ModifierArticleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.modifierArticle(id, dto, user);
+  }
+
+  // ------------------------------------------------------------ rattachements
+
+  /** Comptes de trésorerie et catégories de Finances, avec leur compte comptable ou ce qu'il manque. */
+  @Get('rattachements')
+  @RequirePermissions('comptabilite:consulter')
+  rattachements() {
+    return this.referentiels.rattachements();
+  }
+
+  @Post('rattachements/tresorerie/:id')
+  @RequirePermissions('comptabilite:administrer')
+  rattacherTresorerie(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RattacherTresorerieDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.rattacherTresorerie(id, dto.compteNumero, user);
+  }
+
+  @Post('rattachements/categories')
+  @RequirePermissions('comptabilite:administrer')
+  rattacherCategorie(
+    @Body() dto: RattacherCategorieDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.referentiels.rattacherCategorie(dto, user);
   }
 }
