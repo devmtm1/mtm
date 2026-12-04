@@ -229,6 +229,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
           { label: 'États comptables', route: '/comptabilite/etats', permission: 'comptabilite:consulter' },
           { label: 'Lettrage', route: '/comptabilite/lettrage', permission: 'comptabilite:consulter' },
           { label: 'Balance âgée', route: '/comptabilite/balance-agee', permission: 'comptabilite:consulter' },
+          { label: 'Pointage bancaire', route: '/comptabilite/rapprochement', permission: 'comptabilite:consulter' },
           { label: 'Plan comptable', route: '/comptabilite/plan', permission: 'comptabilite:consulter' },
           { label: 'Plan tiers', route: '/comptabilite/tiers', permission: 'comptabilite:consulter' },
           { label: 'Exercices comptables', route: '/comptabilite/exercices', permission: 'comptabilite:consulter' },

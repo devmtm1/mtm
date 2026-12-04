@@ -399,8 +399,8 @@ export class PiecesService {
       }>;
       contrePasseDeId?: string | null;
       motifContrePassation?: string | null;
-      /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule). */
-      origine?: 'evenement' | 'reprise';
+      /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule) | rapprochement (une ligne du relevé). */
+      origine?: 'evenement' | 'reprise' | 'rapprochement';
     },
   ): Promise<string> {
     const journal = await tx.journalComptable.findUnique({
@@ -441,6 +441,24 @@ export class PiecesService {
       },
     });
     return piece.id;
+  }
+
+  /**
+   * Crée et valide une pièce dans la transaction donnée (une ligne du relevé bancaire comptabilisée depuis l'écran de
+   * rapprochement) : mêmes contrôles qu'une saisie, numéro pris dans la même transaction.
+   */
+  async creerValidee(
+    tx: PrismaTransaction,
+    p: Parameters<PiecesService['creerProposee']>[1],
+    valideeParId: string,
+  ): Promise<{ id: string; numero: string }> {
+    const id = await this.creerProposee(tx, p);
+    await tx.pieceComptable.update({
+      where: { id },
+      data: { createdById: valideeParId },
+    });
+    const numero = await this.validerDans(tx, id, valideeParId);
+    return { id, numero: numero.affiche };
   }
 
   /**

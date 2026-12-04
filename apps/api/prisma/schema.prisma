@@ -3010,6 +3010,7 @@ model CompteTresorerie {
   mouvementsEntree MouvementFonds[]      @relation("MouvementFondsDestination")
   cloturesCaisse   ClotureCaisse[]
   releves          ReleveLigne[]
+  etatsRapprochement EtatRapprochementBancaire[]
 
   @@map("comptes_tresorerie")
 }
@@ -3298,6 +3299,7 @@ model ReleveLigne {
   rapprocheParId   String?
   rapprochePar     User?            @relation("ReleveRapprochePar", fields: [rapprocheParId], references: [id], onDelete: SetNull)
   rapprocheLe      DateTime?
+  pointage         PointageBancaire?
 
   @@unique([compteId, empreinte])
   @@index([compteId, date])
@@ -4144,6 +4146,7 @@ model LigneEcriture {
   createdAt    DateTime           @default(now())
 
   lettrage     LigneLettree?
+  pointage     PointageBancaire?
 
   @@unique([pieceId, ordre])
   @@index([compteNumero])
@@ -4184,6 +4187,46 @@ model LigneLettree {
 
   @@index([lettrageId])
   @@map("compta_lignes_lettrees")
+}
+
+/// Le pointage d'une ligne du relevé bancaire (importé dans Finances) sur l'écriture validée qui lui répond, sur le
+/// compte 52x ou 55x rattaché à la banque. Une ligne du relevé, une écriture, une seule fois. Les écritures ne bougent
+/// pas : dépointer supprime le pointage.
+model PointageBancaire {
+  releveLigneId String        @id
+  releveLigne   ReleveLigne   @relation(fields: [releveLigneId], references: [id], onDelete: Cascade)
+  ligneId       String        @unique
+  ligne         LigneEcriture @relation(fields: [ligneId], references: [id], onDelete: Cascade)
+  /// automatique | manuel | comptabilise (la pièce a été créée depuis la ligne du relevé)
+  mode          String
+  createdById   String?
+  createdAt     DateTime      @default(now())
+
+  @@map("compta_pointages_bancaires")
+}
+
+/// L'état de rapprochement d'un compte bancaire à une date (la fin d'un mois), conservé tel qu'il a été arrêté : le solde
+/// du relevé saisi, le solde comptable, ce qui n'est pas encore passé de part et d'autre, et l'écart.
+model EtatRapprochementBancaire {
+  id                    String           @id @default(uuid())
+  compteTresorerieId    String
+  compteTresorerie      CompteTresorerie @relation(fields: [compteTresorerieId], references: [id], onDelete: Restrict)
+  compteNumero          String
+  au                    DateTime         @db.Date
+  soldeReleve           Decimal          @db.Decimal(15, 2)
+  soldeComptable        Decimal          @db.Decimal(15, 2)
+  /// Écritures du compte pas encore passées en banque : débit moins crédit.
+  ecrituresEnAttente    Decimal          @db.Decimal(15, 2)
+  /// Lignes du relevé pas encore en comptabilité : entrées moins sorties.
+  releveNonComptabilise Decimal          @db.Decimal(15, 2)
+  ecart                 Decimal          @db.Decimal(15, 2)
+  /// Le détail des lignes en suspens, figé à l'enregistrement.
+  detail                Json
+  createdById           String?
+  createdAt             DateTime         @default(now())
+
+  @@unique([compteTresorerieId, au])
+  @@map("compta_etats_rapprochement")
 }
 
 /// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),

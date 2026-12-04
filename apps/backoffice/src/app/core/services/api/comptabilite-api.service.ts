@@ -768,6 +768,80 @@ export interface RegleComptabilisation {
   incomplete: boolean;
 }
 
+// ---------------------------------------------------------------- rapprochement bancaire
+
+export interface CompteRapprochement {
+  id: string;
+  code: string;
+  nom: string;
+  type: string;
+  actif: boolean;
+  compte: { numero: string; intitule: string } | null;
+  journal: { id: string; code: string } | null;
+  lignesNonPointees: number;
+}
+
+export interface LigneReleveCompta {
+  id: string;
+  date: string;
+  libelle: string;
+  reference: string | null;
+  /** Positif : entrée sur le compte ; négatif : sortie. */
+  montant: number;
+  statutFinances: string;
+  motifFinances: string | null;
+  pointage: { ligneId: string; mode: string; date: string } | null;
+}
+
+export interface EcritureBanque {
+  id: string;
+  date: string;
+  pieceId: string;
+  piece: string | null;
+  journal: string;
+  libelle: string;
+  reference: string | null;
+  /** Débit moins crédit. */
+  montant: number;
+  pointage: { releveLigneId: string; mode: string; date: string } | null;
+}
+
+export interface EtatRapprochementConserve {
+  id: string;
+  au: string;
+  compteNumero: string;
+  soldeReleve: number;
+  soldeComptable: number;
+  ecrituresEnAttente: number;
+  releveNonComptabilise: number;
+  ecart: number;
+  enregistreLe: string;
+}
+
+export interface EtatRapprochement {
+  compte: {
+    id: string;
+    code: string;
+    nom: string;
+    type: string;
+    numero: string | null;
+    journal: { id: string; code: string } | null;
+  };
+  au: string;
+  debut: string | null;
+  releve: LigneReleveCompta[];
+  ecritures: EcritureBanque[];
+  pointees: { mode: string; releve: LigneReleveCompta; ecriture: EcritureBanque }[];
+  calcul: {
+    soldeComptable: number;
+    ecrituresEnAttente: number;
+    releveNonComptabilise: number;
+    soldeReleveAttendu: number;
+  } | null;
+  enregistre: EtatRapprochementConserve | null;
+  historique: EtatRapprochementConserve[];
+}
+
 // ---------------------------------------------------------------- lettrage et suivi des tiers
 
 export interface CompteLettrable {
@@ -1201,6 +1275,58 @@ export class ComptabiliteApiService {
     },
   ): Observable<RegleComptabilisation> {
     return this.http.put<RegleComptabilisation>(`${this.baseUrl}/regles-comptabilisation/${code}`, regle);
+  }
+
+  // ---------------------------------------------------------------- rapprochement bancaire
+
+  comptesRapprochement(): Observable<CompteRapprochement[]> {
+    return this.http.get<CompteRapprochement[]>(`${this.baseUrl}/rapprochement/comptes`);
+  }
+
+  etatRapprochement(compteId: string, au: string): Observable<EtatRapprochement> {
+    return this.http.get<EtatRapprochement>(`${this.baseUrl}/rapprochement/${compteId}`, {
+      params: new HttpParams().set('au', au),
+    });
+  }
+
+  pointageAutomatique(compteId: string, au: string): Observable<{ pointees: number }> {
+    return this.http.post<{ pointees: number }>(`${this.baseUrl}/rapprochement/${compteId}/automatique`, { au });
+  }
+
+  pointer(releveLigneId: string, ligneId: string): Observable<{ pointee: boolean }> {
+    return this.http.post<{ pointee: boolean }>(`${this.baseUrl}/rapprochement/pointages`, {
+      releveLigneId,
+      ligneId,
+    });
+  }
+
+  depointer(releveLigneId: string): Observable<{ depointee: boolean }> {
+    return this.http.delete<{ depointee: boolean }>(`${this.baseUrl}/rapprochement/pointages/${releveLigneId}`);
+  }
+
+  comptabiliserReleve(
+    releveLigneId: string,
+    corps: { compteNumero: string; sectionCode?: string | null; tiersCode?: string | null; libelle?: string | null },
+  ): Observable<{ pieceId: string; numero: string }> {
+    return this.http.post<{ pieceId: string; numero: string }>(
+      `${this.baseUrl}/rapprochement/releve/${releveLigneId}/comptabiliser`,
+      corps,
+    );
+  }
+
+  enregistrerEtatRapprochement(
+    compteId: string,
+    au: string,
+    soldeReleve: number,
+  ): Observable<EtatRapprochementConserve> {
+    return this.http.post<EtatRapprochementConserve>(`${this.baseUrl}/rapprochement/${compteId}/etats`, {
+      au,
+      soldeReleve,
+    });
+  }
+
+  pdfEtatRapprochement(id: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/rapprochement/etats/${id}/pdf`, { responseType: 'blob' });
   }
 
   // ---------------------------------------------------------------- lettrage et suivi des tiers

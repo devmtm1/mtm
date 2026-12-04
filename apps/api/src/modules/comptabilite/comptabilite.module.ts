@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppelsLoyerService } from './appels-loyer';
 import { LettrageService } from './lettrage.service';
+import { RapprochementComptableService } from './rapprochement.service';
 import { CloudinaryService } from '../../common/storage/cloudinary.service';
 import { AuditModule } from '../audit/audit.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -35,6 +36,7 @@ import { TiersService } from './tiers.service';
     RepriseService,
     AppelsLoyerService,
     LettrageService,
+    RapprochementComptableService,
     CloudinaryService,
   ],
   exports: [

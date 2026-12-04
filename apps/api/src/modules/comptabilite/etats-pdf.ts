@@ -5,10 +5,12 @@ import {
   type PdfFont,
 } from '../../common/pdf/pdf-document';
 import {
+  ACCENT,
   BORDER,
   MUTED,
   NAVY,
   NAVY_SUBTLE,
+  SUCCESS,
   TEXT,
   drawEntete,
   type Page,
@@ -539,5 +541,95 @@ export function renderReleveTiers(
     e.message(
       `Loyers appelés et pas encore encaissés : ${montantPdf(appeles, false)} FCFA. Ils vous seront crédités à leur encaissement.`,
     );
+  return e.build();
+}
+
+/**
+ * L'état de rapprochement bancaire d'une fin de mois, tel qu'il a été arrêté : le solde comptable, ce que la banque
+ * n'a pas encore passé, ce que la comptabilité n'a pas encore passé, le solde attendu du relevé et l'écart.
+ */
+export function renderEtatRapprochement(
+  etat: {
+    banque: string;
+    au: string;
+    soldeReleve: number;
+    soldeComptable: number;
+    ecrituresEnAttente: number;
+    releveNonComptabilise: number;
+    ecart: number;
+    enregistreLe: string;
+    ecritures: ReadonlyArray<{
+      date: string;
+      piece: string | null;
+      libelle: string;
+      reference: string | null;
+      montant: number;
+    }>;
+    releve: ReadonlyArray<{
+      date: string;
+      libelle: string;
+      reference: string | null;
+      montant: number;
+    }>;
+  },
+  periode: PeriodeEtat,
+  societe: Societe,
+): Buffer {
+  const e = new EditionEtat(
+    `État de rapprochement au ${jour(etat.au)}`,
+    periode,
+    societe,
+    [
+      { titre: 'Date', largeur: 52 },
+      { titre: 'Pièce', largeur: 82 },
+      { titre: 'Libellé', largeur: 240 },
+      { titre: 'Référence', largeur: 80 },
+      { titre: 'Montant', largeur: 77, droite: true },
+    ],
+  );
+  const signe = (v: number) => montantPdf(v, false);
+  e.message(`Compte : ${etat.banque}`, NAVY);
+  e.espace();
+  e.ligne(
+    ['', '', 'Solde comptable du compte', '', signe(etat.soldeComptable)],
+    'total',
+  );
+  e.espace();
+  e.ligne(['Écritures pas encore passées en banque (à retrancher)'], 'titre');
+  if (etat.ecritures.length === 0) e.message('Aucune.');
+  for (const l of etat.ecritures)
+    e.ligne([
+      jour(l.date),
+      l.piece ?? '',
+      l.libelle,
+      l.reference ?? '',
+      signe(l.montant),
+    ]);
+  e.ligne(['', '', 'Total', '', signe(etat.ecrituresEnAttente)], 'total');
+  e.espace();
+  e.ligne(['Lignes du relevé pas encore en comptabilité (à ajouter)'], 'titre');
+  if (etat.releve.length === 0) e.message('Aucune.');
+  for (const l of etat.releve)
+    e.ligne([jour(l.date), '', l.libelle, l.reference ?? '', signe(l.montant)]);
+  e.ligne(['', '', 'Total', '', signe(etat.releveNonComptabilise)], 'total');
+  e.espace();
+  const attendu =
+    etat.soldeComptable - etat.ecrituresEnAttente + etat.releveNonComptabilise;
+  e.ligne(['', '', 'Solde attendu du relevé', '', signe(attendu)], 'total');
+  e.ligne(
+    ['', '', 'Solde du relevé de la banque', '', signe(etat.soldeReleve)],
+    'total',
+  );
+  e.ligne(['', '', 'Écart', '', signe(etat.ecart)], 'total');
+  e.espace();
+  e.message(
+    etat.ecart === 0
+      ? 'Le compte est rapproché : aucun écart.'
+      : `Écart de ${montantPdf(Math.abs(etat.ecart), false)} FCFA à expliquer.`,
+    etat.ecart === 0 ? SUCCESS : ACCENT,
+  );
+  e.message(
+    `Entrées en banque en positif, sorties en négatif. État arrêté le ${jour(etat.enregistreLe.slice(0, 10))}.`,
+  );
   return e.build();
 }

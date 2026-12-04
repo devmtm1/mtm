@@ -1,0 +1,410 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideLandmark></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Pointage bancaire</h1>
+      <p class="page-header__subtitle">
+        Chaque ligne du relevé de la banque est pointée sur l’écriture qui lui répond. Ce qui reste
+        de part et d’autre explique la différence entre le solde du relevé et le solde comptable ;
+        les frais et agios sans écriture se comptabilisent ici.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (comptes().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun compte bancaire ni portefeuille dans Finances. Une caisse se contrôle par sa clôture,
+        pas par un relevé.
+      </p>
+    </section>
+  } @else {
+    <div class="page-card filtres-etat">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtres-etat__large">
+        <mat-label>Banque ou portefeuille</mat-label>
+        <mat-select [value]="compteId()" (selectionChange)="choisirCompte($event.value)">
+          @for (c of comptes(); track c.id) {
+            <mat-option [value]="c.id">
+              {{ c.nom }}{{ c.compte ? ' · ' + c.compte.numero : ' · non rattaché' }}
+              @if (c.lignesNonPointees > 0) {
+                <span class="reste">— {{ c.lignesNonPointees }} à pointer</span>
+              }
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <label class="champ-mois">
+        <span>Mois</span>
+        <input type="month" [value]="mois()" (change)="changerMois($event)" />
+      </label>
+      <div class="filtres-etat__exports">
+        @if (peutImporter) {
+          <a mat-stroked-button routerLink="/finances/rapprochement">Importer un relevé</a>
+        }
+        @if (peutValider && etat()?.calcul) {
+          <button mat-stroked-button type="button" [disabled]="occupe()" (click)="automatique()">
+            <svg class="btn-icon" lucideWandSparkles aria-hidden="true"></svg>Pointage automatique
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (etat(); as e) {
+      @if (!e.compte.numero) {
+        <section class="page-section">
+          <p class="etat-vide">
+            {{ e.compte.nom }} n’est rattaché à aucun compte 52x ou 55x. Rattachez-le dans
+            <a routerLink="/comptabilite/parametres">Paramètres comptables › Rattachements</a>.
+          </p>
+        </section>
+      } @else if (e.calcul; as c) {
+        <section class="page-card etat bloc-etat" [class.is-chargement]="lecture()">
+          <h2>État au {{ e.au | date: 'dd/MM/yyyy' }} · compte {{ e.compte.numero }}</h2>
+          <dl class="equation">
+            <div>
+              <dt>Solde comptable</dt>
+              <dd>{{ montant(c.soldeComptable, false) }}</dd>
+            </div>
+            <div>
+              <dt>− écritures pas encore passées en banque</dt>
+              <dd>{{ montant(c.ecrituresEnAttente, false) }}</dd>
+            </div>
+            <div>
+              <dt>+ lignes du relevé pas encore en comptabilité</dt>
+              <dd>{{ montant(c.releveNonComptabilise, false) }}</dd>
+            </div>
+            <div class="equation__total">
+              <dt>= solde attendu du relevé</dt>
+              <dd>{{ montant(c.soldeReleveAttendu, false) }}</dd>
+            </div>
+          </dl>
+          <div class="saisie-solde">
+            <label>
+              <span>Solde du relevé de la banque au {{ e.au | date: 'dd/MM/yyyy' }}</span>
+              <input
+                type="text"
+                inputmode="decimal"
+                [value]="soldeSaisi()"
+                [placeholder]="
+                  e.enregistre ? montant(e.enregistre.soldeReleve, false) : 'ex. 12 500 000'
+                "
+                (input)="saisirSolde($event)"
+              />
+            </label>
+            @if (ecart(); as x) {
+              <strong class="ecart is-ecart">Écart {{ montant(x, false) }} F</strong>
+            } @else if (ecart() === 0) {
+              <strong class="ecart is-ok">Aucun écart</strong>
+            }
+            @if (peutValider) {
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="soldeReleve() === null || occupe()"
+                (click)="enregistrer()"
+              >
+                Enregistrer l’état
+              </button>
+            }
+          </div>
+          @if (e.enregistre; as en) {
+            <p class="aide">
+              État enregistré le {{ en.enregistreLe | date: 'dd/MM/yyyy à HH:mm' }} avec un relevé à
+              {{ montant(en.soldeReleve, false) }} F. L’enregistrer de nouveau le remplace.
+            </p>
+          }
+          @if (e.debut) {
+            <p class="aide">
+              Le relevé est suivi depuis le {{ e.debut | date: 'dd/MM/yyyy' }}, date de la première
+              écriture du compte.
+            </p>
+          }
+        </section>
+
+        <div class="deux-colonnes" [class.is-chargement]="lecture()">
+          <section class="page-card etat">
+            <h2>Relevé · pas encore en comptabilité ({{ e.releve.length }})</h2>
+            @if (e.releve.length === 0) {
+              <p class="etat-vide">Tout le relevé est en comptabilité.</p>
+            } @else {
+              <table class="data-table data-table--douce table-etat table-pointage">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Date</th>
+                    <th scope="col">Libellé</th>
+                    <th scope="col" class="col-montant">Montant</th>
+                    @if (peutValider) {
+                      <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of e.releve; track l.id) {
+                    <tr
+                      [class.is-choisie]="releveChoisi()?.id === l.id"
+                      (click)="peutValider && choisirReleve(l)"
+                    >
+                      <td class="col-court">{{ l.date | date: 'dd/MM/yyyy' }}</td>
+                      <td>
+                        {{ l.libelle }}
+                        @if (l.reference) {
+                          <span class="sous-texte">{{ l.reference }}</span>
+                        }
+                        @if (l.pointage) {
+                          <span class="sous-texte"
+                            >Pointée sur une écriture du
+                            {{ l.pointage.date | date: 'dd/MM/yyyy' }}</span
+                          >
+                        }
+                      </td>
+                      <td class="col-montant">{{ montant(l.montant, false) }}</td>
+                      @if (peutValider) {
+                        <td class="col-actions">
+                          @if (!l.pointage) {
+                            <button
+                              mat-button
+                              type="button"
+                              (click)="$event.stopPropagation(); ouvrirComptabilisation(l)"
+                            >
+                              Comptabiliser
+                            </button>
+                          }
+                        </td>
+                      }
+                    </tr>
+                    @if (aComptabiliser()?.id === l.id) {
+                      <tr class="ligne-saisie">
+                        <td colspan="4">
+                          <div class="saisie-comptabilisation">
+                            <app-choix-compte
+                              label="Compte de contrepartie"
+                              aide="Frais bancaires, agios, intérêts…"
+                              [classes]="[4, 6, 7]"
+                              racine="6"
+                              [(numero)]="contrepartie"
+                            />
+                            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                              <mat-label>Section</mat-label>
+                              <mat-select
+                                [value]="section()"
+                                (selectionChange)="section.set($event.value)"
+                              >
+                                <mat-option [value]="null">Aucune</mat-option>
+                                @for (s of sections(); track s.id) {
+                                  <mat-option [value]="s.code"
+                                    >{{ s.code }} · {{ s.intitule }}</mat-option
+                                  >
+                                }
+                              </mat-select>
+                            </mat-form-field>
+                            <label class="champ-libelle">
+                              <span>Libellé</span>
+                              <input
+                                type="text"
+                                maxlength="200"
+                                [value]="libelle()"
+                                (input)="saisirLibelle($event)"
+                              />
+                            </label>
+                            <div class="actions">
+                              <button mat-button type="button" (click)="fermerComptabilisation()">
+                                Annuler
+                              </button>
+                              <button
+                                mat-flat-button
+                                color="primary"
+                                type="button"
+                                [disabled]="!contrepartie() || occupe()"
+                                (click)="comptabiliser()"
+                              >
+                                Valider la pièce
+                              </button>
+                            </div>
+                            <p class="aide">
+                              Une pièce validée est créée dans le journal
+                              {{ e.compte.journal?.code ?? 'de la banque' }} au
+                              {{ l.date | date: 'dd/MM/yyyy' }}, puis pointée sur cette ligne.
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            }
+          </section>
+
+          <section class="page-card etat">
+            <h2>Écritures · pas encore passées en banque ({{ e.ecritures.length }})</h2>
+            @if (e.ecritures.length === 0) {
+              <p class="etat-vide">Toutes les écritures sont passées en banque.</p>
+            } @else {
+              <table class="data-table data-table--douce table-etat table-pointage">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Date</th>
+                    <th scope="col" class="col-court">Pièce</th>
+                    <th scope="col">Libellé</th>
+                    <th scope="col" class="col-montant">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (x of e.ecritures; track x.id) {
+                    <tr
+                      [class.is-choisie]="ecritureChoisie()?.id === x.id"
+                      (click)="peutValider && choisirEcriture(x)"
+                    >
+                      <td class="col-court">{{ x.date | date: 'dd/MM/yyyy' }}</td>
+                      <td class="col-court">
+                        <a
+                          class="code"
+                          [routerLink]="['/comptabilite/pieces', x.pieceId]"
+                          (click)="$event.stopPropagation()"
+                          >{{ x.piece }}</a
+                        >
+                      </td>
+                      <td>
+                        {{ x.libelle }}
+                        @if (x.pointage) {
+                          <span class="sous-texte"
+                            >Au relevé du {{ x.pointage.date | date: 'dd/MM/yyyy' }}</span
+                          >
+                        }
+                      </td>
+                      <td class="col-montant">{{ montant(x.montant, false) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </section>
+        </div>
+
+        @if (peutValider && (releveChoisi() || ecritureChoisie())) {
+          <div class="page-card barre-pointage">
+            <span>
+              Relevé : {{ releveChoisi() ? montant(releveChoisi()!.montant, false) : '—' }} ·
+              écriture :
+              {{ ecritureChoisie() ? montant(ecritureChoisie()!.montant, false) : '—' }}
+            </span>
+            @if (refus(); as r) {
+              <span class="aide">{{ r }}</span>
+            }
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="!!refus() || occupe()"
+              (click)="pointer()"
+            >
+              <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Pointer
+            </button>
+          </div>
+        }
+
+        <section class="page-card etat" [class.is-chargement]="lecture()">
+          <h2>Pointées ce mois ({{ e.pointees.length }})</h2>
+          @if (e.pointees.length === 0) {
+            <p class="etat-vide">Aucune ligne du relevé de ce mois n’est encore pointée.</p>
+          } @else {
+            <table class="data-table data-table--douce table-etat">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-court">Relevé</th>
+                  <th scope="col">Libellé du relevé</th>
+                  <th scope="col" class="col-court">Pièce</th>
+                  <th scope="col" class="col-montant">Montant</th>
+                  <th scope="col" class="col-court">Pointage</th>
+                  @if (peutValider) {
+                    <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of e.pointees; track p.releve.id) {
+                  <tr>
+                    <td class="col-court">{{ p.releve.date | date: 'dd/MM/yyyy' }}</td>
+                    <td>{{ p.releve.libelle }}</td>
+                    <td class="col-court">
+                      <a class="code" [routerLink]="['/comptabilite/pieces', p.ecriture.pieceId]">{{
+                        p.ecriture.piece
+                      }}</a>
+                    </td>
+                    <td class="col-montant">{{ montant(p.releve.montant, false) }}</td>
+                    <td class="col-court">{{ modes[p.mode] ?? p.mode }}</td>
+                    @if (peutValider) {
+                      <td class="col-actions">
+                        <button
+                          type="button"
+                          class="bouton-icone"
+                          [disabled]="occupe()"
+                          [attr.aria-label]="'Dépointer ' + p.releve.libelle"
+                          title="Dépointer : les deux lignes reviennent en suspens"
+                          (click)="depointer(p.releve)"
+                        >
+                          <svg lucideUnlink aria-hidden="true"></svg>
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+
+        @if (e.historique.length > 0) {
+          <section class="page-card etat">
+            <h2>États conservés</h2>
+            <table class="data-table data-table--douce table-etat">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-court">Au</th>
+                  <th scope="col" class="col-montant">Relevé</th>
+                  <th scope="col" class="col-montant">Comptabilité</th>
+                  <th scope="col" class="col-montant">Écart</th>
+                  <th scope="col" class="col-court">Arrêté le</th>
+                  @if (peutExporter) {
+                    <th scope="col" class="col-actions"><span class="sr-only">PDF</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (h of e.historique; track h.id) {
+                  <tr>
+                    <td class="col-court">{{ h.au | date: 'dd/MM/yyyy' }}</td>
+                    <td class="col-montant">{{ montant(h.soldeReleve, false) }}</td>
+                    <td class="col-montant">{{ montant(h.soldeComptable, false) }}</td>
+                    <td class="col-montant" [class.is-ecart]="h.ecart !== 0">
+                      {{ montant(h.ecart, false) }}
+                    </td>
+                    <td class="col-court">{{ h.enregistreLe | date: 'dd/MM/yyyy' }}</td>
+                    @if (peutExporter) {
+                      <td class="col-actions">
+                        <button mat-button type="button" (click)="telecharger(h.id, h.au)">
+                          <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>PDF
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </section>
+        }
+      } @else {
+        <section class="page-section">
+          <p class="etat-vide">
+            Aucune écriture validée sur le compte {{ e.compte.numero }} pour l’instant.
+          </p>
+        </section>
+      }
+    }
+  }
+</div>

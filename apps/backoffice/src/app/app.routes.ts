@@ -521,6 +521,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/balance-agee').then((m) => m.BalanceAgeePage),
       },
       {
+        path: 'comptabilite/rapprochement',
+        title: 'Pointage bancaire',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/rapprochement-bancaire').then((m) => m.RapprochementBancairePage),
+      },
+      {
         path: 'comptabilite/reprise',
         title: 'Reprise à la date de bascule',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

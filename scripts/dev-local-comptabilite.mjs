@@ -24,6 +24,9 @@
  * « Loyers appelés pour les mandants » (collectif, suivi par propriétaire ; à confirmer par l'expert-comptable), au
  * journal GL. Au premier passage du moteur, les loyers de novembre impayés débitent leurs locataires : ils apparaissent
  * dans la balance âgée. Le loyer de décembre encaissé d'avance (étape 8) attend son appel du 5 décembre.
+ * Étape 12 : une banque fictive « Banque d'essai — rapprochement » rattachée à 5211, avec son journal BQE ; trois
+ * pièces validées en novembre (deux remises d'espèces, un chèque Senelec) et son relevé de novembre et début décembre
+ * (dont des frais et des agios sans écriture). Le relevé de fin novembre finit à 1 343 250 F.
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -507,6 +510,61 @@ async function peuplerAppels(bd) {
   return true;
 }
 
+/**
+ * Étape 12 : une banque d'essai (fictive) pour le rapprochement, avec ses écritures validées de novembre et son relevé.
+ * Écritures : remise d'espèces de 1 500 000 F le 4, chèque Senelec de 150 000 F le 10, remise de 200 000 F le 28.
+ * Relevé : les deux premières, des frais (5 000 F) et des agios (1 750 F) sans écriture, la remise du 28 passée le 2/12.
+ */
+async function peuplerRapprochement(bd, auteur) {
+  if (!auteur) return null;
+  const compte = (await bd.query(`SELECT 1 FROM compta_comptes WHERE numero = '5211'`)).rowCount;
+  if (!compte) return null;
+  const banque = (
+    await bd.query(
+      `INSERT INTO comptes_tresorerie (id, code, nom, type, modes, "soldeInitial", "dateSoldeInitial", actif, "compteGeneralNumero", "updatedAt")
+       VALUES (gen_random_uuid(), 'BQ-ESSAI', 'Banque d''essai — rapprochement (fictif)', 'banque', '{}', 0, '2026-11-01', true, '5211', now())
+       ON CONFLICT (code) DO UPDATE SET "compteGeneralNumero" = '5211'
+       RETURNING id`,
+    )
+  ).rows[0].id;
+  await bd.query(`DELETE FROM releve_lignes WHERE "compteId" = $1`, [banque]);
+  await bd.query(
+    `INSERT INTO compta_journaux (id, code, intitule, type, "compteNumero", "compteTresorerieId", "createdById", "updatedAt")
+     VALUES (gen_random_uuid(), 'BQE', 'Banque d''essai (fictif)', 'tresorerie', '5211', $1, $2, now())`,
+    [banque, auteur],
+  );
+  const pieces = [
+    ['2026-11-04', 'Remise d’espèces de la caisse', null, [
+      { compte: '5211', debit: 1500000 },
+      { compte: '5711', credit: 1500000 },
+    ]],
+    ['2026-11-10', 'Chèque Senelec — électricité d’octobre', 'CHQ 0012', [
+      { compte: '6052', section: 'STR', debit: 150000 },
+      { compte: '5211', credit: 150000 },
+    ]],
+    ['2026-11-28', 'Remise d’espèces de la caisse', null, [
+      { compte: '5211', debit: 200000 },
+      { compte: '5711', credit: 200000 },
+    ]],
+  ];
+  for (const [date, libelle, reference, lignes] of pieces)
+    await ecrirePiece(bd, { journal: 'BQE', date, libelle, reference, lignes, valider: true, auteur });
+  const releve = [
+    ['2026-11-05', 'VERSEMENT ESPECES', null, 1500000],
+    ['2026-11-13', 'CHEQUE 0012 PAYE', 'CHQ 0012', -150000],
+    ['2026-11-25', 'FRAIS TENUE DE COMPTE', null, -5000],
+    ['2026-11-30', 'AGIOS NOVEMBRE', null, -1750],
+    ['2026-12-02', 'VERSEMENT ESPECES', null, 200000],
+  ];
+  for (const [i, [date, libelle, reference, montant]] of releve.entries())
+    await bd.query(
+      `INSERT INTO releve_lignes (id, "compteId", date, libelle, reference, montant, empreinte, "importeParId")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7)`,
+      [banque, date, libelle, reference, montant, `essai-rapprochement-${i}`, auteur],
+    );
+  return 'banque d’essai 5211 (journal BQE) : 3 écritures de novembre, relevé de 5 lignes ; solde du relevé au 30/11 : 1 343 250 F';
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -522,7 +580,7 @@ export async function peuplerComptabilite({ urlBase }) {
     // Les pièces d'abord (TRUNCATE passe outre la protection des écritures validées : base jetable seulement), puis
     // les paramètres : ils pointent vers les exercices et les comptes.
     await bd.query(
-      'TRUNCATE compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
+      'TRUNCATE compta_pointages_bancaires, compta_etats_rapprochement, compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
     );
     for (const table of [
       'compta_collectifs_tiers',
@@ -568,6 +626,7 @@ export async function peuplerComptabilite({ urlBase }) {
     const locatif = await peuplerGestionLocative(bd);
     const activites = await peuplerActivites(bd);
     const appels = await peuplerAppels(bd);
+    const rapprochement = await peuplerRapprochement(bd, awa ?? null);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -588,6 +647,7 @@ export async function peuplerComptabilite({ urlBase }) {
       'appel des loyers': appels
         ? 'à partir des échéances du 01/11/2026, attente 471800 (exemple à confirmer), journal GL ; lettrage et balance âgée dans Comptabilité'
         : 'non réglé (pas de compte d’essai)',
+      rapprochement: rapprochement ?? 'non préparé (compte 5211 ou compte d’essai absent)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

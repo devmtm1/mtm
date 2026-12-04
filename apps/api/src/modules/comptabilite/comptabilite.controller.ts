@@ -85,6 +85,13 @@ import {
   ListerLettrageDto,
 } from './dto/lettrage.dto';
 import { LettrageService } from './lettrage.service';
+import {
+  ComptabiliserReleveDto,
+  DateRapprochementDto,
+  EnregistrerEtatRapprochementDto,
+  PointerDto,
+} from './dto/rapprochement.dto';
+import { RapprochementComptableService } from './rapprochement.service';
 import { FiltreEtatDto } from './dto/etats.dto';
 
 @ApiTags('comptabilite')
@@ -101,6 +108,7 @@ export class ComptabiliteController {
     private readonly reprise: RepriseService,
     private readonly appels: AppelsLoyerService,
     private readonly lettrage: LettrageService,
+    private readonly rapprochement: RapprochementComptableService,
   ) {}
 
   @Get('exercices')
@@ -796,5 +804,81 @@ export class ComptabiliteController {
     @Res({ passthrough: true }) reponse: Response,
   ) {
     return this.envoyer(this.etats.releveTiers(code, filtre, user), reponse);
+  }
+
+  // ---------------------------------------------------------------- rapprochement bancaire
+
+  /** Les comptes bancaires et portefeuilles, avec leur compte 52x/55x et ce qui reste à pointer. */
+  @Get('rapprochement/comptes')
+  @RequirePermissions('comptabilite:consulter')
+  comptesRapprochement() {
+    return this.rapprochement.comptes();
+  }
+
+  /** L'état du rapprochement d'un compte à une date : suspens de part et d'autre, pointages du mois, état conservé. */
+  @Get('rapprochement/:compteId')
+  @RequirePermissions('comptabilite:consulter')
+  etatRapprochement(
+    @Param('compteId', ParseUUIDPipe) compteId: string,
+    @Query() q: DateRapprochementDto,
+  ) {
+    return this.rapprochement.etat(compteId, q.au);
+  }
+
+  @Post('rapprochement/:compteId/automatique')
+  @RequirePermissions('comptabilite:valider')
+  pointageAutomatique(
+    @Param('compteId', ParseUUIDPipe) compteId: string,
+    @Body() dto: DateRapprochementDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rapprochement.automatique(compteId, dto.au, user);
+  }
+
+  @Post('rapprochement/pointages')
+  @RequirePermissions('comptabilite:valider')
+  pointer(@Body() dto: PointerDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.rapprochement.pointer(dto.releveLigneId, dto.ligneId, user);
+  }
+
+  @Delete('rapprochement/pointages/:releveLigneId')
+  @RequirePermissions('comptabilite:valider')
+  depointer(
+    @Param('releveLigneId', ParseUUIDPipe) releveLigneId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rapprochement.depointer(releveLigneId, user);
+  }
+
+  /** Comptabilise une ligne du relevé sans écriture (frais, agios) : pièce validée dans le journal de la banque. */
+  @Post('rapprochement/releve/:releveLigneId/comptabiliser')
+  @RequirePermissions('comptabilite:valider')
+  comptabiliserReleve(
+    @Param('releveLigneId', ParseUUIDPipe) releveLigneId: string,
+    @Body() dto: ComptabiliserReleveDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rapprochement.comptabiliser(releveLigneId, dto, user);
+  }
+
+  /** Arrête et conserve l'état de rapprochement à une date, avec le solde du relevé. */
+  @Post('rapprochement/:compteId/etats')
+  @RequirePermissions('comptabilite:valider')
+  enregistrerEtatRapprochement(
+    @Param('compteId', ParseUUIDPipe) compteId: string,
+    @Body() dto: EnregistrerEtatRapprochementDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.rapprochement.enregistrer(compteId, dto, user);
+  }
+
+  @Get('rapprochement/etats/:id/pdf')
+  @RequirePermissions('comptabilite:exporter')
+  pdfEtatRapprochement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.rapprochement.pdf(id, user), reponse);
   }
 }
