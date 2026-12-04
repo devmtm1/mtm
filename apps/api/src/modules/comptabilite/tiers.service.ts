@@ -27,6 +27,7 @@ import {
   erreurCollectif,
   erreurDelai,
   erreurNinea,
+  memeFournisseur,
   nomComplet,
   normaliserNinea,
   type ModeReglement,
@@ -34,6 +35,14 @@ import {
 } from './tiers.regles';
 
 type Utilisateur = { id: string };
+
+/** Ce qu'on sait d'un prestataire saisi ailleurs dans l'ERP (un intervenant de chantier). */
+export interface PrestataireSaisi {
+  nom: string;
+  ninea?: string | null;
+  telephone?: string | null;
+  email?: string | null;
+}
 type Client = PrismaTransaction;
 
 /** Le champ du compte tiers qui pointe vers la fiche de l'ERP, selon le type. */
@@ -207,6 +216,21 @@ export class TiersService {
       }
     }
 
+    // Les prestataires de chantier saisis avant le plan tiers : chacun rejoint sa fiche fournisseur.
+    const prestataires = await this.prisma.intervenantChantier.findMany({
+      where: { fournisseurId: null },
+      select: { id: true, nom: true, telephone: true, email: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    for (const p of prestataires) {
+      const r = await this.fournisseurPourPrestataire(p, user.id);
+      await this.prisma.intervenantChantier.update({
+        where: { id: p.id },
+        data: { fournisseurId: r.fournisseurId },
+      });
+      if (r.cree) crees.fournisseur++;
+    }
+
     // Les noms : la fiche a pu être renommée depuis la création du compte.
     const tous = await this.prisma.compteTiers.findMany({
       include: INCLUDE_TIERS,
@@ -347,6 +371,74 @@ export class TiersService {
       newValue: { ...dto },
     });
     return this.detail(actuel.code);
+  }
+
+  /**
+   * La fiche fournisseur d'un prestataire saisi ailleurs (un intervenant de chantier) : celle qui existe déjà, reconnue
+   * par son NINEA ou son téléphone, sinon une nouvelle, avec son compte FRS. Ce qui manquait à la fiche trouvée (NINEA,
+   * téléphone, e-mail) est complété ; le reste n'est pas touché. Un NINEA mal formé est refusé.
+   */
+  async fournisseurPourPrestataire(
+    p: PrestataireSaisi,
+    auteurId: string | null,
+  ): Promise<{ fournisseurId: string; code: string; cree: boolean }> {
+    const ninea = this.nineaValide(p.ninea);
+    const telephone = p.telephone?.trim() || null;
+    const email = p.email?.trim() || null;
+    const cherche = { ninea, telephone };
+    const connu = ninea
+      ? await this.prisma.fournisseur.findFirst({ where: { ninea } })
+      : null;
+    const trouve =
+      connu ??
+      (telephone
+        ? (
+            await this.prisma.fournisseur.findMany({
+              where: { telephone: { not: null } },
+              orderBy: { createdAt: 'asc' },
+            })
+          ).find((f) => memeFournisseur(cherche, f))
+        : undefined);
+    if (trouve) {
+      const complements = {
+        ...(ninea && !trouve.ninea ? { ninea } : {}),
+        ...(telephone && !trouve.telephone ? { telephone } : {}),
+        ...(email && !trouve.email ? { email } : {}),
+      };
+      if (Object.keys(complements).length)
+        await this.prisma.fournisseur.update({
+          where: { id: trouve.id },
+          data: complements,
+        });
+      const code = await this.assurer('fournisseur', trouve.id, auteurId);
+      return { fournisseurId: trouve.id, code, cree: false };
+    }
+    const { fournisseurId, code } = await this.prisma.$transaction(
+      async (tx) => {
+        const f = await tx.fournisseur.create({
+          data: {
+            nom: p.nom.trim(),
+            ninea,
+            telephone,
+            email,
+            createdById: auteurId,
+          },
+        });
+        return {
+          fournisseurId: f.id,
+          code: await this.assurer('fournisseur', f.id, auteurId, tx),
+        };
+      },
+    );
+    if (auteurId)
+      await this.audit.record({
+        userId: auteurId,
+        action: 'comptabilite.fournisseur.created',
+        entityType: 'Fournisseur',
+        entityId: code,
+        newValue: { code, nom: p.nom.trim(), ninea, source: 'chantier' },
+      });
+    return { fournisseurId, code, cree: true };
   }
 
   /** Un nouveau fournisseur, et son compte FRS, ensemble. */

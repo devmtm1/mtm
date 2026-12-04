@@ -95,6 +95,31 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
     await prisma.prospect.create({
       data: { nom: 'Curieux', prenom: 'Simple' },
     });
+    // Deux prestataires de chantier saisis avant le plan tiers : le même électricien (même téléphone) sur deux lignes.
+    const projet = await prisma.projetConstruction.create({
+      data: {
+        referenceInterne: 'CH-2026-0001',
+        clientId: acheteuse.id,
+        intitule: 'Villa Ngor',
+        typeProjet: 'villa',
+      },
+    });
+    await prisma.intervenantChantier.createMany({
+      data: [
+        {
+          projetId: projet.id,
+          nom: 'Électricité Faye',
+          metier: 'electricite',
+          telephone: '+221 77 555 44 33',
+        },
+        {
+          projetId: projet.id,
+          nom: 'Faye électricien',
+          metier: 'electricite',
+          telephone: '775554433',
+        },
+      ],
+    });
 
     expect(
       (await appel('post', tokenComptable, '/comptabilite/comptes/completer'))
@@ -121,9 +146,14 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
       client: 1,
       locataire: 1,
       proprietaire: 1,
-      fournisseur: 0,
+      fournisseur: 1,
       salarie: 2,
     });
+    const prestataires = await context.prisma.intervenantChantier.findMany({
+      select: { fournisseurId: true },
+    });
+    expect(new Set(prestataires.map((p) => p.fournisseurId)).size).toBe(1);
+    expect(prestataires[0].fournisseurId).not.toBeNull();
     const second = await appel(
       'post',
       tokenComptable,
@@ -132,7 +162,7 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
     expect(second.body.total).toBe(0);
 
     const liste = await appel('get', tokenLecteur, '/comptabilite/tiers');
-    expect(liste.body.total).toBe(5);
+    expect(liste.body.total).toBe(6);
     expect(
       liste.body.elements.map((t: { code: string; intitule: string }) => [
         t.code,
@@ -140,6 +170,7 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
       ]),
     ).toEqual([
       ['CLI00001', 'Sokhna Thiam'],
+      ['FRS00001', 'Électricité Faye'],
       ['LOC00001', 'Aminata Diallo'],
       ['PRO00001', 'Ousmane Gueye'],
       ['SAL00001', 'Awa Ndiaye'],
@@ -264,7 +295,7 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
     );
     expect(cree.status).toBe(201);
     expect(cree.body).toMatchObject({
-      code: 'FRS00001',
+      code: 'FRS00002',
       type: 'fournisseur',
       intitule: 'SARL Bâtir',
       delaiReglementJours: 30,
@@ -280,14 +311,14 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
       { nom: 'Bâtir bis', ninea: '00456782g3' },
     );
     expect(doublon.status).toBe(409);
-    expect(doublon.body.message).toContain('FRS00001');
+    expect(doublon.body.message).toContain('FRS00002');
     // Le garder sur sa propre fiche reste possible.
     expect(
       (
         await appel(
           'patch',
           tokenComptable,
-          '/comptabilite/tiers/FRS00001/fournisseur',
+          '/comptabilite/tiers/FRS00002/fournisseur',
           { ninea: '0045 678 2G3' },
         )
       ).status,
@@ -296,7 +327,7 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
     const renomme = await appel(
       'patch',
       tokenComptable,
-      '/comptabilite/tiers/FRS00001/fournisseur',
+      '/comptabilite/tiers/FRS00002/fournisseur',
       { nom: 'SARL Bâtir Sénégal', email: '' },
     );
     expect(renomme.status).toBe(200);
@@ -304,7 +335,7 @@ describeE2e('Comptabilité — plan tiers (e2e)', () => {
     expect(
       (await appel('get', tokenLecteur, '/comptabilite/tiers?q=bâtir')).body
         .elements[0].code,
-    ).toBe('FRS00001');
+    ).toBe('FRS00002');
   });
 
   it('prend le compte collectif du type, sauf réglage propre au tiers', async () => {

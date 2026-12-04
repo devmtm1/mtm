@@ -2568,6 +2568,9 @@ model IntervenantChantier {
    */
   statut         String    @default("engage")
   notes          String?
+  /// La fiche fournisseur, et donc le compte tiers FRS, de ce prestataire : partagée d'un chantier à l'autre.
+  fournisseurId  String?
+  fournisseur    Fournisseur? @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2575,6 +2578,7 @@ model IntervenantChantier {
   depenses DepenseChantier[]
 
   @@index([projetId, statut])
+  @@index([fournisseurId])
   @@map("intervenants_chantier")
 }
 
@@ -4004,8 +4008,11 @@ model Fournisseur {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
-  compteTiers CompteTiers?
+  compteTiers  CompteTiers?
+  /// Les prestataires de chantier rattachés à cette fiche (un même maçon sur plusieurs chantiers).
+  intervenants IntervenantChantier[]
 
   @@index([nom])
+  @@index([ninea])
   @@map("fournisseurs")
 }

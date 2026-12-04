@@ -124,3 +124,37 @@ export function erreurNinea(ninea: string): string | null {
     return 'Le NINEA ne contient que des chiffres et des lettres (7 à 15 caractères).';
   return null;
 }
+
+/**
+ * Un téléphone réduit à ses chiffres, sans indicatif du Sénégal (+221, 00221) : « +221 77 123 45 67 » et
+ * « 77.123.45.67 » donnent tous deux 771234567. Null s'il n'y a pas assez de chiffres pour reconnaître quelqu'un.
+ */
+export function normaliserTelephone(
+  telephone: string | null | undefined,
+): string | null {
+  let chiffres = (telephone ?? '').replace(/\D/g, '');
+  if (chiffres.startsWith('00')) chiffres = chiffres.slice(2);
+  if (chiffres.startsWith('221') && chiffres.length === 12)
+    chiffres = chiffres.slice(3);
+  return chiffres.length >= 7 ? chiffres : null;
+}
+
+/** Ce qui permet de reconnaître un fournisseur déjà connu. */
+export interface IdentiteFournisseur {
+  ninea: string | null;
+  telephone: string | null;
+}
+
+/**
+ * Le même fournisseur ? Par son NINEA quand les deux en ont un (deux NINEA différents : deux entreprises, même avec le
+ * même téléphone) ; sinon par son téléphone. Jamais par le nom seul : deux « Moussa Diop » maçons ne sont pas forcément
+ * la même personne.
+ */
+export function memeFournisseur(
+  a: IdentiteFournisseur,
+  b: IdentiteFournisseur,
+): boolean {
+  if (a.ninea && b.ninea) return a.ninea === b.ninea;
+  const ta = normaliserTelephone(a.telephone);
+  return ta !== null && ta === normaliserTelephone(b.telephone);
+}

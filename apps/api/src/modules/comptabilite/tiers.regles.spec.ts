@@ -3,8 +3,10 @@ import {
   erreurCollectif,
   erreurDelai,
   erreurNinea,
+  memeFournisseur,
   nomComplet,
   normaliserNinea,
+  normaliserTelephone,
   typeDuCode,
 } from './tiers.regles';
 
@@ -66,5 +68,42 @@ describe('règlement et collectif', () => {
     expect(erreurCollectif('4731', compte('4731'))).toBeNull();
     expect(erreurCollectif('5211', compte('5211'))).toMatch(/classe 4/);
     expect(erreurCollectif('411', compte('411', true))).toMatch(/sous-comptes/);
+  });
+});
+
+describe('reconnaître un fournisseur déjà connu', () => {
+  it('réduit un téléphone à ses chiffres, sans indicatif', () => {
+    expect(normaliserTelephone('+221 77 123 45 67')).toBe('771234567');
+    expect(normaliserTelephone('00221771234567')).toBe('771234567');
+    expect(normaliserTelephone('77.123.45.67')).toBe('771234567');
+    expect(normaliserTelephone('12 34')).toBeNull();
+    expect(normaliserTelephone(null)).toBeNull();
+  });
+
+  it('compare le NINEA quand les deux en ont un, sinon le téléphone', () => {
+    expect(
+      memeFournisseur(
+        { ninea: '00456782G3', telephone: null },
+        { ninea: '00456782G3', telephone: '77 000 00 00' },
+      ),
+    ).toBe(true);
+    expect(
+      memeFournisseur(
+        { ninea: '00456782G3', telephone: '771234567' },
+        { ninea: '11111111A1', telephone: '+221 77 123 45 67' },
+      ),
+    ).toBe(false);
+    expect(
+      memeFournisseur(
+        { ninea: null, telephone: '+221 77 123 45 67' },
+        { ninea: '00456782G3', telephone: '77 123 45 67' },
+      ),
+    ).toBe(true);
+    expect(
+      memeFournisseur(
+        { ninea: null, telephone: null },
+        { ninea: null, telephone: null },
+      ),
+    ).toBe(false);
   });
 });

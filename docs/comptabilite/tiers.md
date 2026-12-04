@@ -21,9 +21,19 @@ Chaque personne avec qui MTM échange de l'argent a son compte tiers, avec un co
 
 Les écritures passeront sur le compte collectif du type (par exemple 4731 pour tous les propriétaires) ; le code tiers donne le détail personne par personne. Un tiers peut avoir un compte collectif propre (rare : un client du groupe suivi en 4112, par exemple).
 
+## Les prestataires de chantier
+
+Chaque prestataire ajouté à un chantier (maçon, électricien, bureau de contrôle) rejoint une fiche fournisseur, et donc un code FRS :
+
+- s'il est déjà connu, sa fiche est reprise : même NINEA, ou, sans NINEA des deux côtés, même téléphone (« +221 77 555 44 33 » et « 775554433 » sont le même numéro) ;
+- sinon, une fiche est créée à son nom, avec son code FRS ;
+- jamais par le nom seul : deux « Moussa Diop » maçons ne sont pas forcément la même personne.
+
+Le NINEA se saisit dans le formulaire du prestataire ; il est gardé sur la fiche fournisseur. Le code FRS s'affiche dans la liste des prestataires du chantier. Ce qui manquait à une fiche reprise (NINEA, téléphone, e-mail) est complété ; le reste n'est pas modifié.
+
 ## Les fiches déjà présentes
 
-Les comptes naissent avec les nouvelles fiches. Pour les fiches créées avant cette étape, le bouton **Créer les comptes manquants** ouvre leur compte, par ordre d'ancienneté, et remet les noms à jour. Il peut être relancé sans risque : il ne crée que ce qui manque.
+Les comptes naissent avec les nouvelles fiches. Pour les fiches créées avant cette étape, le bouton **Créer les comptes manquants** ouvre leur compte, par ordre d'ancienneté, rattache les prestataires de chantier à leur fiche fournisseur, et remet les noms à jour. Il peut être relancé sans risque : il ne crée que ce qui manque.
 
 ## Rien n'est imposé
 
