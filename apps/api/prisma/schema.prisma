@@ -144,6 +144,9 @@ model User {
   reversementsCrees            ReversementProprietaire[] @relation("ReversementCreePar")
   reversementsAutorises        ReversementProprietaire[] @relation("ReversementAutorisePar")
   reversementsPayes            ReversementProprietaire[] @relation("ReversementPayePar")
+  reversementsLoyersCrees      ReversementLoyer[]        @relation("ReversementLoyerCreePar")
+  reversementsLoyersAutorises  ReversementLoyer[]        @relation("ReversementLoyerAutorisePar")
+  reversementsLoyersPayes      ReversementLoyer[]        @relation("ReversementLoyerPayePar")
   remboursementsCrees          DemandeRemboursement[]    @relation("RemboursementCreePar")
   remboursementsDecides        DemandeRemboursement[]    @relation("RemboursementDecidePar")
   paiementsChantierEnregistres PaiementChantier[]        @relation("PaiementChantierEnregistrePar")
@@ -196,6 +199,7 @@ model Proprietaire {
   immeubles     ImmeubleLocatif[]
   clientUser    User?                     @relation("ProprietaireClientUser")
   reversements  ReversementProprietaire[]
+  reversementsLoyers ReversementLoyer[]
   compteTiers   CompteTiers?
 
   @@index([lastName, firstName])
@@ -1987,6 +1991,8 @@ model MouvementCaution {
   montant       Decimal  @db.Decimal(15, 2)
   date          DateTime @default(now())
   justification String?
+  /// Mode de paiement d'un versement ou d'un remboursement : il désigne la caisse ou la banque en comptabilité.
+  modePaiement  String?
 
   recordedById String?
   recordedBy   User?    @relation("MouvementCautionRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
@@ -2100,6 +2106,9 @@ model SejourLocatif {
    */
   cautionStatut        String    @default("non_versee")
   cautionVerseeLe      DateTime?
+  /// Modes de paiement du versement et de la restitution : ils désignent la caisse ou la banque en comptabilité.
+  cautionVerseeMode    String?
+  cautionRestitueeMode String?
   cautionRetenue       Decimal?  @db.Decimal(15, 2)
   cautionJustification String?
   cautionRestitueeLe   DateTime?
@@ -3120,6 +3129,40 @@ model ReversementProprietaire {
   @@map("reversements_proprietaire")
 }
 
+/// Reversement des loyers à un propriétaire : MTM encaisse les loyers et les séjours de ses biens, retient ses honoraires
+/// de gestion (et leur TVA), puis lui reverse le reste. Même cycle que pour les ventes : demandé, autorisé, payé avec sa
+/// preuve. Le paiement devient une pièce comptable qui solde le compte du propriétaire.
+model ReversementLoyer {
+  id                String       @id @default(uuid())
+  numeroSeq         Int          @unique @default(autoincrement())
+  proprietaireId    String
+  proprietaire      Proprietaire @relation(fields: [proprietaireId], references: [id], onDelete: Restrict)
+  montant           Decimal      @db.Decimal(15, 2)
+  motif             String
+  /// en_attente | autorise | paye | rejete
+  statut            String       @default("en_attente")
+  modePaiement      String?
+  reference         String?
+  datePaiement      DateTime?    @db.Date
+  justificatifKey   String?
+  justificatifType  String?
+  motifRejet        String?
+  createdById       String
+  createdBy         User         @relation("ReversementLoyerCreePar", fields: [createdById], references: [id], onDelete: Restrict)
+  autoriseParId     String?
+  autorisePar       User?        @relation("ReversementLoyerAutorisePar", fields: [autoriseParId], references: [id], onDelete: SetNull)
+  autoriseLe        DateTime?
+  motifAutorisation String?
+  payeParId         String?
+  payePar           User?        @relation("ReversementLoyerPayePar", fields: [payeParId], references: [id], onDelete: SetNull)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([proprietaireId])
+  @@index([statut])
+  @@map("reversements_loyers")
+}
+
 /// Désistement d'un client : retenue sur l'avance, remboursement du solde dans un délai.
 /// La règle appliquée (retenue, délai) est figée dans la demande.
 model DemandeRemboursement {
@@ -3879,6 +3922,7 @@ model CodeTaxe {
   updatedAt    DateTime           @updatedAt
 
   articles ArticleComptable[]
+  regles   RegleComptabilisation[]
 
   @@map("compta_taxes")
 }
@@ -4126,7 +4170,7 @@ model ModeleSaisie {
 /// brouillard. La clé (source, opération, nature) est unique : une opération ne se comptabilise jamais deux fois.
 model EvenementComptable {
   id         String          @id @default(uuid())
-  /// operation_financiere | mouvement_fonds
+  /// operation_financiere | mouvement_fonds | paiement_loyer | paiement_sejour | caution_bail | caution_sejour | reversement_loyer
   source     String
   sourceId   String
   /// validation (opération financière validée) | confirmation (mouvement de fonds confirmé)
@@ -4166,6 +4210,9 @@ model RegleComptabilisation {
   tiers        CompteTiers?       @relation(fields: [tiersId], references: [id], onDelete: SetNull)
   sectionId    String?
   section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  /// La taxe ajoutée au montant (la TVA sur les honoraires de gestion).
+  taxeId       String?
+  taxe         CodeTaxe?          @relation(fields: [taxeId], references: [id], onDelete: SetNull)
   modifieParId String?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt

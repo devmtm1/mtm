@@ -52,4 +52,10 @@ export class ModifierRegleDto {
   @IsString()
   @MaxLength(10)
   sectionCode?: string | null;
+
+  @ApiPropertyOptional({ example: 'TVA18', nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  taxeCode?: string | null;
 }

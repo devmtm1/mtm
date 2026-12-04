@@ -10,8 +10,10 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { LucidePlus } from '@lucide/angular';
+import { MODES_PAIEMENT } from '../locatif-status';
 import type { Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { LocatifApiService } from '../../../core/services/api/locatif-api.service';
@@ -55,6 +57,7 @@ export interface BailDialogResult {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     MatAutocompleteModule,
     LucidePlus,
   ],
@@ -124,6 +127,17 @@ export interface BailDialogResult {
         <input matInput type="date" formControlName="cautionDate" />
         <mat-hint>Laissez vide si elle n’est pas encore versée.</mat-hint>
       </mat-form-field>
+      @if (form.controls.cautionDate.value) {
+        <mat-form-field appearance="outline">
+          <mat-label>Caution payée en</mat-label>
+          <mat-select formControlName="cautionModePaiement">
+            @for (mode of modes; track mode.valeur) {
+              <mat-option [value]="mode.valeur">{{ mode.label }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>La caisse ou la banque, pour la comptabilité</mat-hint>
+        </mat-form-field>
+      }
       <mat-form-field appearance="outline" class="wide">
         <mat-label>État des lieux d'entrée</mat-label>
         <textarea matInput rows="2" formControlName="etatLieuxEntree"></textarea>
@@ -173,6 +187,9 @@ export class BailDialog {
       ? `Annonce du bien : ${this.data.bien.moisCaution} mois de loyer.`
       : '';
 
+  /** Les modes de paiement de la gestion locative : ils désignent la caisse ou la banque en comptabilité. */
+  protected readonly modes = Object.entries(MODES_PAIEMENT).map(([valeur, label]) => ({ valeur, label }));
+
   protected readonly form = this.formBuilder.nonNullable.group(
     {
       locataireId: ['', Validators.required],
@@ -183,6 +200,7 @@ export class BailDialog {
       dateFin: [''],
       cautionMontant: [this.depart.cautionMontant, [Validators.min(0)]],
       cautionDate: [''],
+      cautionModePaiement: ['especes'],
       etatLieuxEntree: [''],
     },
     { validators: datesBailCoherentes },
@@ -246,6 +264,7 @@ export class BailDialog {
       dateFin: texte(valeur.dateFin),
       cautionMontant: nombreOuUndefined(valeur.cautionMontant),
       cautionDate: texte(valeur.cautionDate),
+        cautionModePaiement: valeur.cautionDate ? valeur.cautionModePaiement : undefined,
       etatLieuxEntree: texte(valeur.etatLieuxEntree),
     };
     this.dialogRef.close({ payload, pieces: this.pieces });

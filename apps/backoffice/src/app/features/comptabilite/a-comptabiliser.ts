@@ -18,6 +18,7 @@ import {
 import { forkJoin } from 'rxjs';
 import {
   ComptabiliteApiService,
+  type CodeTaxe,
   type EvenementComptable,
   type JournalComptable,
   type RegleComptabilisation,
@@ -28,7 +29,7 @@ import {
 import type { AvecModifications } from '../../core/guards/modifications-non-enregistrees.guard';
 import { SessionService } from '../../core/services/session.service';
 import { NotificationService } from '../../shared/services/notification.service';
-import { montantEtat } from './etats.regles';
+import { decouperLien, montantEtat } from './etats.regles';
 
 type Onglet = 'proposees' | 'erreurs' | 'ignores' | 'regles';
 
@@ -39,6 +40,7 @@ type FormRegle = FormGroup<{
   compteNumero: FormControl<string>;
   tiersCode: FormControl<string>;
   sectionCode: FormControl<string | null>;
+  taxeCode: FormControl<string | null>;
 }>;
 
 /**
@@ -84,6 +86,7 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
   protected readonly peutValider = this.session.hasPermission('comptabilite:valider');
   protected readonly peutRegler = this.session.hasPermission('comptabilite:administrer');
   protected readonly montant = montantEtat;
+  protected readonly lien = decouperLien;
 
   protected readonly loading = signal(true);
   protected readonly occupe = signal(false);
@@ -92,6 +95,8 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
   protected readonly regles = signal<RegleComptabilisation[]>([]);
   protected readonly journaux = signal<JournalComptable[]>([]);
   protected readonly sections = signal<SectionAnalytique[]>([]);
+  /** Les TVA collectées actives, pour les honoraires de gestion. */
+  protected readonly taxes = signal<CodeTaxe[]>([]);
   protected readonly selection = signal<ReadonlySet<string>>(new Set());
   protected readonly refusees = signal<ResultatLot['refusees']>([]);
   /** L'événement dont on saisit le motif pour l'ignorer. */
@@ -123,11 +128,15 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
       regles: this.api.reglesComptabilisation(),
       journaux: this.api.journaux(),
       sections: this.api.sections(),
+      taxes: this.api.taxes(),
     }).subscribe({
       next: (r) => {
         this.tableau.set(r.tableau);
         this.journaux.set(r.journaux);
         this.sections.set(r.sections);
+        this.taxes.set(
+          r.taxes.filter((t) => t.type === 'tva_collectee' && t.statut === 'actif'),
+        );
         this.poserRegles(r.regles);
         this.loading.set(false);
       },
@@ -269,6 +278,7 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
         compteNumero: f.compteNumero.trim() || null,
         tiersCode: f.tiersCode.trim() || null,
         sectionCode: f.sectionCode,
+        ...(r.avecTaxe ? { taxeCode: f.taxeCode } : {}),
       })
       .subscribe({
         next: (maj) => {
@@ -292,6 +302,7 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
         compteNumero: new FormControl(r.compte?.numero ?? '', { nonNullable: true }),
         tiersCode: new FormControl(r.tiers?.code ?? '', { nonNullable: true }),
         sectionCode: new FormControl<string | null>(r.section?.code ?? null),
+        taxeCode: new FormControl<string | null>(r.taxe?.code ?? null),
       });
       if (!this.peutRegler) f.disable();
       this.formsRegles.set(r.code, f);

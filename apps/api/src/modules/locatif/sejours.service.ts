@@ -44,6 +44,7 @@ import {
   type PeriodeBloquee,
 } from './sejour.helper';
 import { TiersService } from '../comptabilite/tiers.service';
+import { deposerEvenement } from '../comptabilite/evenements.depot';
 
 const nombre = (valeur: unknown): number => Number(valeur ?? 0);
 
@@ -455,20 +456,31 @@ export class SejoursService {
           : 'Ce séjour est déjà entièrement réglé.',
       );
     }
-    await this.prisma.paiementSejour.create({
-      data: {
-        sejourId: id,
-        datePaiement: dto.datePaiement
-          ? new Date(dto.datePaiement)
-          : new Date(),
-        montant: dto.montant,
-        // Un règlement qui solde le séjour est un solde, sinon un acompte.
-        type: dto.type ?? (dto.montant >= reste ? 'solde' : 'acompte'),
-        mode: dto.mode,
-        reference: dto.reference?.trim() || null,
-        note: dto.note?.trim() || null,
-        createdById: user.id,
-      },
+    await this.prisma.$transaction(async (transaction) => {
+      const paiement = await transaction.paiementSejour.create({
+        data: {
+          sejourId: id,
+          datePaiement: dto.datePaiement
+            ? new Date(dto.datePaiement)
+            : new Date(),
+          montant: dto.montant,
+          // Un règlement qui solde le séjour est un solde, sinon un acompte.
+          type: dto.type ?? (dto.montant >= reste ? 'solde' : 'acompte'),
+          mode: dto.mode,
+          reference: dto.reference?.trim() || null,
+          note: dto.note?.trim() || null,
+          createdById: user.id,
+        },
+      });
+      // La comptabilité en garde la trace dans la même transaction : le règlement deviendra une pièce.
+      await deposerEvenement(transaction, {
+        source: 'paiement_sejour',
+        sourceId: paiement.id,
+        type: 'encaissement',
+        date: paiement.datePaiement,
+        libelle: `Séjour ${sejour.referenceInterne} — ${paiement.type}`,
+        montant: paiement.montant,
+      });
     });
     return this.findOne(id, user);
   }
@@ -477,11 +489,22 @@ export class SejoursService {
     await this.charger(id, user);
     const paiement = await this.prisma.paiementSejour.findFirst({
       where: { id: paiementId, sejourId: id },
-      select: { id: true, datePaiement: true },
+      select: { id: true, datePaiement: true, montant: true },
     });
     if (!paiement) throw new NotFoundException('Règlement introuvable');
     await this.periodes?.assertOuverte(paiement.datePaiement);
-    await this.prisma.paiementSejour.delete({ where: { id: paiementId } });
+    await this.prisma.$transaction(async (transaction) => {
+      // La pièce du règlement, s'il en a une, sera contre-passée.
+      await deposerEvenement(transaction, {
+        source: 'paiement_sejour',
+        sourceId: paiementId,
+        type: 'suppression',
+        date: new Date(),
+        libelle: 'Règlement de séjour supprimé',
+        montant: paiement.montant,
+      });
+      await transaction.paiementSejour.delete({ where: { id: paiementId } });
+    });
     return this.findOne(id, user);
   }
 
@@ -505,13 +528,25 @@ export class SejoursService {
         'Indiquez le montant de la caution : ce séjour n’en prévoit pas.',
       );
     }
-    await this.prisma.sejourLocatif.update({
-      where: { id },
-      data: {
-        cautionMontant: montant,
-        cautionStatut: 'versee',
-        cautionVerseeLe: dto.date ? new Date(dto.date) : new Date(),
-      },
+    if (dto.mode) await this.options.assertModePaiement(dto.mode);
+    await this.prisma.$transaction(async (transaction) => {
+      const maj = await transaction.sejourLocatif.update({
+        where: { id },
+        data: {
+          cautionMontant: montant,
+          cautionStatut: 'versee',
+          cautionVerseeLe: dto.date ? new Date(dto.date) : new Date(),
+          cautionVerseeMode: dto.mode?.trim() || null,
+        },
+      });
+      await deposerEvenement(transaction, {
+        source: 'caution_sejour',
+        sourceId: id,
+        type: 'versement',
+        date: maj.cautionVerseeLe ?? new Date(),
+        libelle: `Caution du séjour ${maj.referenceInterne}`,
+        montant,
+      });
     });
     return this.findOne(id, user);
   }
@@ -544,19 +579,32 @@ export class SejoursService {
         'Une retenue sur caution doit être justifiée.',
       );
     }
-    await this.prisma.sejourLocatif.update({
-      where: { id },
-      data: {
-        cautionStatut:
-          retenue === 0
-            ? 'restituee'
-            : retenue >= caution
-              ? 'retenue_totale'
-              : 'partiellement_retenue',
-        cautionRetenue: retenue,
-        cautionJustification: dto.justification?.trim() || null,
-        cautionRestitueeLe: dto.date ? new Date(dto.date) : new Date(),
-      },
+    if (dto.mode) await this.options.assertModePaiement(dto.mode);
+    await this.prisma.$transaction(async (transaction) => {
+      const maj = await transaction.sejourLocatif.update({
+        where: { id },
+        data: {
+          cautionStatut:
+            retenue === 0
+              ? 'restituee'
+              : retenue >= caution
+                ? 'retenue_totale'
+                : 'partiellement_retenue',
+          cautionRetenue: retenue,
+          cautionJustification: dto.justification?.trim() || null,
+          cautionRestitueeLe: dto.date ? new Date(dto.date) : new Date(),
+          cautionRestitueeMode:
+            retenue >= caution ? null : dto.mode?.trim() || null,
+        },
+      });
+      await deposerEvenement(transaction, {
+        source: 'caution_sejour',
+        sourceId: id,
+        type: 'restitution',
+        date: maj.cautionRestitueeLe ?? new Date(),
+        libelle: `Restitution de la caution du séjour ${maj.referenceInterne}`,
+        montant: caution,
+      });
     });
     return this.findOne(id, user);
   }

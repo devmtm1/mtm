@@ -50,3 +50,17 @@ export function moisLisible(mois: string): string {
   const [annee, m] = mois.split('-').map(Number);
   return MOIS.format(new Date(Date.UTC(annee, m - 1, 1)));
 }
+
+/**
+ * Un lien de l'API (« /finances/reversements?onglet=loyers ») coupé en chemin et paramètres, pour `routerLink` et
+ * `queryParams` : un « ? » dans `routerLink` serait encodé et mènerait nulle part.
+ */
+export function decouperLien(lien: string | null): {
+  chemin: string | null;
+  parametres: Record<string, string> | null;
+} {
+  if (!lien) return { chemin: null, parametres: null };
+  const [chemin, requete] = lien.split('?', 2);
+  if (!requete) return { chemin, parametres: null };
+  return { chemin, parametres: Object.fromEntries(new URLSearchParams(requete)) };
+}

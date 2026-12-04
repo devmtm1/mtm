@@ -10,6 +10,11 @@
 export const SOURCES_EVENEMENT = [
   'operation_financiere',
   'mouvement_fonds',
+  'paiement_loyer',
+  'paiement_sejour',
+  'caution_bail',
+  'caution_sejour',
+  'reversement_loyer',
 ] as const;
 export type SourceEvenement = (typeof SOURCES_EVENEMENT)[number];
 
@@ -35,6 +40,8 @@ export interface DefinitionRegle {
   intitule: string;
   /** Ce que la règle doit fournir : un compte de contrepartie (l'opération ne le donne pas). */
   contrepartie: boolean;
+  /** La règle porte une taxe (la TVA sur les honoraires de gestion). */
+  taxe?: boolean;
   aide: string;
 }
 
@@ -99,6 +106,43 @@ export const REGLES: readonly DefinitionRegle[] = [
     intitule: 'Remboursement (mouvement de fonds)',
     contrepartie: true,
     aide: 'Le compte d’arrivée au débit, le compte de la personne qui rembourse au crédit.',
+  },
+  {
+    code: 'encaissement_loyer',
+    intitule: 'Loyer encaissé',
+    contrepartie: false,
+    aide: 'Caisse ou banque au débit ; le locataire est mouvementé puis soldé ; le propriétaire (compte collectif des propriétaires) est crédité du loyer, puis débité des honoraires.',
+  },
+  {
+    code: 'encaissement_sejour',
+    intitule: 'Séjour encaissé',
+    contrepartie: false,
+    aide: 'Caisse ou banque au débit, le propriétaire du bien crédité du règlement, puis débité des honoraires.',
+  },
+  {
+    code: 'honoraires_gestion',
+    intitule: 'Honoraires de gestion',
+    contrepartie: true,
+    taxe: true,
+    aide: 'Retenus sur chaque loyer ou séjour encaissé, au taux de gestion du bien : le propriétaire au débit, ce compte de produit au crédit (hors taxe), et la TVA sur le compte de la taxe choisie.',
+  },
+  {
+    code: 'caution',
+    intitule: 'Caution reçue',
+    contrepartie: true,
+    aide: 'Le compte des dépôts et cautionnements reçus : crédité au versement, débité à la restitution ou à la retenue.',
+  },
+  {
+    code: 'caution_retenue',
+    intitule: 'Retenue sur caution',
+    contrepartie: true,
+    aide: 'Le compte crédité de la somme retenue (dégradations…). Sur un compte collectif sans tiers choisi, c’est le propriétaire du bien.',
+  },
+  {
+    code: 'reversement_loyer',
+    intitule: 'Reversement de loyers',
+    contrepartie: false,
+    aide: 'Le propriétaire au débit, caisse ou banque au crédit : son compte revient à zéro.',
   },
 ];
 
@@ -226,4 +270,116 @@ export function messageErreur(erreur: unknown): string {
     if (typeof m === 'string' && m.trim()) return m.trim().slice(0, 500);
   }
   return 'Erreur inattendue : voir le journal du serveur.';
+}
+
+// ---------------------------------------------------------------- gestion locative (étape 8)
+
+export interface Honoraires {
+  /** Hors taxe, en centimes. */
+  ht: number;
+  tva: number;
+  ttc: number;
+}
+
+/**
+ * Les honoraires de gestion d'un encaissement : `taux` pour cent du montant, hors taxe, plus la TVA de la règle.
+ * Pour 200 000 F à 10 % et une TVA à 18 % : 20 000 F hors taxe, 3 600 F de TVA, 23 600 F retenus.
+ */
+export function honorairesGestion(
+  montant: number,
+  taux: number,
+  tauxTva: number,
+): Honoraires {
+  const ht = Math.round((montant * taux) / 100);
+  const tva = Math.round((ht * tauxTva) / 100);
+  return { ht, tva, ttc: ht + tva };
+}
+
+/** Ce qui revient au propriétaire sur un encaissement, une fois ses honoraires retenus. */
+export function netProprietaire(montant: number, h: Honoraires | null): number {
+  return montant - (h?.ttc ?? 0);
+}
+
+const ligne = (
+  c: CompteLigne,
+  libelle: string,
+  debit: number,
+  credit: number,
+): LigneProposee => ({
+  compteNumero: c.compteNumero,
+  tiersCode: c.tiersCode ?? null,
+  sectionCode: sectionPour(c.compteNumero, c.sectionCode ?? null),
+  libelle,
+  debit,
+  credit,
+});
+
+/**
+ * Un loyer ou un séjour encaissé pour le compte d'un propriétaire : la trésorerie au débit, le propriétaire crédité du
+ * montant (l'argent est à lui), puis débité de ses honoraires, qui vont au produit de MTM et à la TVA. Pour un loyer,
+ * le locataire est mouvementé puis soldé dans la même pièce : son grand livre montre chaque règlement.
+ */
+export function lignesEncaissementLocatif(e: {
+  montant: number;
+  libelle: string;
+  tresorerie: CompteLigne;
+  proprietaire: CompteLigne;
+  locataire?: CompteLigne | null;
+  honoraires?: {
+    montants: Honoraires;
+    produit: CompteLigne;
+    taxe: CompteLigne | null;
+  } | null;
+}): LigneProposee[] {
+  const lignes: LigneProposee[] = [
+    ligne(e.tresorerie, e.libelle, e.montant, 0),
+  ];
+  if (e.locataire) {
+    lignes.push(ligne(e.locataire, e.libelle, 0, e.montant));
+    lignes.push(ligne(e.locataire, e.libelle, e.montant, 0));
+  }
+  lignes.push(ligne(e.proprietaire, e.libelle, 0, e.montant));
+  const h = e.honoraires;
+  if (h && h.montants.ttc > 0) {
+    const libelle = `Honoraires de gestion — ${e.libelle}`.slice(0, 200);
+    lignes.push(ligne(e.proprietaire, libelle, h.montants.ttc, 0));
+    lignes.push(ligne(h.produit, libelle, 0, h.montants.ht));
+    if (h.montants.tva > 0) {
+      if (!h.taxe) throw new Error('La TVA des honoraires n’a pas de compte.');
+      lignes.push(ligne(h.taxe, libelle, 0, h.montants.tva));
+    }
+  }
+  return lignes;
+}
+
+/**
+ * La restitution d'une caution : le compte des cautions débité de tout ce qui était détenu ; la trésorerie créditée de
+ * ce qui est rendu, le compte de la retenue de ce qui est gardé. Une ligne à zéro n'est pas écrite.
+ */
+export function lignesRestitutionCaution(r: {
+  caution: number;
+  retenue: number;
+  libelle: string;
+  compteCaution: CompteLigne;
+  tresorerie: CompteLigne | null;
+  retenueCompte: CompteLigne | null;
+}): LigneProposee[] {
+  const rendu = r.caution - r.retenue;
+  const lignes = [ligne(r.compteCaution, r.libelle, r.caution, 0)];
+  if (rendu > 0) {
+    if (!r.tresorerie) throw new Error('Il manque la caisse ou la banque.');
+    lignes.push(ligne(r.tresorerie, r.libelle, 0, rendu));
+  }
+  if (r.retenue > 0) {
+    if (!r.retenueCompte) throw new Error('Il manque le compte de la retenue.');
+    lignes.push(
+      ligne(
+        r.retenueCompte,
+        `Retenue — ${r.libelle}`.slice(0, 200),
+        0,
+        r.retenue,
+      ),
+    );
+  }
+  return lignes;
 }

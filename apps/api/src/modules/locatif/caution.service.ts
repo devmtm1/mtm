@@ -11,6 +11,7 @@ import {
   type LocatifUser,
 } from './locatif-access.service';
 import { LocatifOptionsService } from './locatif-options.service';
+import { deposerEvenement } from '../comptabilite/evenements.depot';
 import {
   calculerEtatCaution,
   deriveCautionStatut,
@@ -68,6 +69,8 @@ export class CautionService {
   ) {
     await this.access.ensureBailAccessible(bailLocatifId, user);
     await this.options.assertTypeMouvementCaution(dto.type);
+    if (dto.modePaiement)
+      await this.options.assertModePaiement(dto.modePaiement);
     if (dto.type === 'retenue' && !dto.justification?.trim()) {
       throw new BadRequestException(
         'Une retenue sur caution doit être justifiée (section 15)',
@@ -98,15 +101,14 @@ export class CautionService {
 
       this.assertMouvementPossible(dto, bail, etat);
 
-      await transaction.mouvementCaution.create({
-        data: {
-          bailLocatifId,
-          type: dto.type,
-          montant: dto.montant,
-          date: dto.date ? new Date(dto.date) : undefined,
-          justification: dto.justification,
-          recordedById: user.id,
-        },
+      await creerMouvementCaution(transaction, {
+        bailLocatifId,
+        type: dto.type,
+        montant: dto.montant,
+        date: dto.date ? new Date(dto.date) : undefined,
+        justification: dto.justification,
+        modePaiement: dto.modePaiement,
+        recordedById: user.id,
       });
 
       await synchroniserCautionDuBail(transaction, bailLocatifId);
@@ -159,6 +161,40 @@ export class CautionService {
       );
     }
   }
+}
+
+/**
+ * Inscrit un mouvement de caution, et dépose dans la même transaction l'événement comptable qui en fera une pièce.
+ * Une retenue ne touche ni caisse ni banque : elle n'a pas de mode de paiement.
+ */
+export async function creerMouvementCaution(
+  transaction: PrismaTransaction,
+  m: {
+    bailLocatifId: string;
+    type: string;
+    montant: number;
+    date?: Date;
+    justification?: string | null;
+    modePaiement?: string | null;
+    recordedById: string;
+  },
+) {
+  const mouvement = await transaction.mouvementCaution.create({
+    data: {
+      ...m,
+      modePaiement:
+        m.type === 'retenue' ? null : m.modePaiement?.trim() || null,
+    },
+  });
+  await deposerEvenement(transaction, {
+    source: 'caution_bail',
+    sourceId: mouvement.id,
+    type: mouvement.type,
+    date: mouvement.date,
+    libelle: `Caution (${mouvement.type})`,
+    montant: mouvement.montant,
+  });
+  return mouvement;
 }
 
 /**

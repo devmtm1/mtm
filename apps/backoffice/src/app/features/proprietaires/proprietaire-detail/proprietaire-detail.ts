@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
@@ -72,6 +72,7 @@ import { ConfirmService } from '../../../shared/dialogs/confirm-dialog';
 @Component({
   selector: 'app-proprietaire-detail',
   imports: [
+    RouterLink,
     MenuActions,
     FicheEntete,
     FicheEspaceClient,
@@ -169,6 +170,8 @@ export class ProprietaireDetail implements OnInit {
   protected readonly canCreateTerrain = this.session.hasPermission('terrains:creer');
   protected readonly canSeeLocatif = this.session.hasPermission('locatif:consulter');
   protected readonly canCreateBienLocatif = this.session.hasPermission('locatif:creer');
+  /** Ce qui revient au propriétaire sur ses loyers, et ses reversements, se suivent dans Finances. */
+  protected readonly canSeeReversements = this.session.hasPermission('finances:consulter');
   protected readonly canSeeMandats = this.session.hasPermission('mandats:consulter');
   protected readonly canCreateMandat = this.session.hasPermission('mandats:creer');
   protected readonly canCreateClient = this.session.hasPermission('clients:creer');

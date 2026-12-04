@@ -4,7 +4,11 @@ import {
   codeRegleMouvement,
   codeRegleOperation,
   estAnnulation,
+  honorairesGestion,
+  lignesEncaissementLocatif,
   lignesInversees,
+  lignesRestitutionCaution,
+  netProprietaire,
   lignesOperation,
   messageErreur,
   sectionPour,
@@ -118,5 +122,95 @@ describe('Comptabilisation — règles', () => {
       'Compte manquant.',
     );
     expect(messageErreur(42)).toMatch(/inattendue/);
+  });
+
+  describe('gestion locative', () => {
+    const solde = (lignes: { debit: number; credit: number }[]) =>
+      lignes.reduce((t, l) => t + l.debit - l.credit, 0);
+
+    it('retient 10 % d’honoraires hors taxe plus la TVA : le propriétaire garde 176 400 F sur 200 000 F', () => {
+      const h = honorairesGestion(20_000_000, 10, 18);
+      expect(h).toEqual({ ht: 2_000_000, tva: 360_000, ttc: 2_360_000 });
+      expect(netProprietaire(20_000_000, h)).toBe(17_640_000);
+    });
+
+    it('crédite le propriétaire du loyer, le débite des honoraires, et solde le locataire', () => {
+      const lignes = lignesEncaissementLocatif({
+        montant: 20_000_000,
+        libelle: 'Loyer de décembre',
+        tresorerie: { compteNumero: '5711' },
+        locataire: { compteNumero: '411100', tiersCode: 'LOC00001' },
+        proprietaire: { compteNumero: '471100', tiersCode: 'PRO00001' },
+        honoraires: {
+          montants: honorairesGestion(20_000_000, 10, 18),
+          produit: { compteNumero: '7061', sectionCode: 'LOC' },
+          taxe: { compteNumero: '4432', sectionCode: 'LOC' },
+        },
+      });
+      expect(solde(lignes)).toBe(0);
+      const proprietaire = lignes.filter((l) => l.tiersCode === 'PRO00001');
+      expect(-solde(proprietaire)).toBe(17_640_000);
+      expect(solde(lignes.filter((l) => l.tiersCode === 'LOC00001'))).toBe(0);
+      // La section ne va que sur le produit, pas sur la TVA.
+      expect(lignes.find((l) => l.compteNumero === '7061')?.sectionCode).toBe(
+        'LOC',
+      );
+      expect(
+        lignes.find((l) => l.compteNumero === '4432')?.sectionCode,
+      ).toBeNull();
+    });
+
+    it('n’écrit pas d’honoraires à un taux nul, ni de TVA sans taxe', () => {
+      const sans = lignesEncaissementLocatif({
+        montant: 5_000_000,
+        libelle: 'Séjour',
+        tresorerie: { compteNumero: '5711' },
+        proprietaire: { compteNumero: '471100', tiersCode: 'PRO00001' },
+        honoraires: {
+          montants: honorairesGestion(5_000_000, 0, 18),
+          produit: { compteNumero: '7061' },
+          taxe: null,
+        },
+      });
+      expect(sans).toHaveLength(2);
+      const horsTaxe = lignesEncaissementLocatif({
+        montant: 5_000_000,
+        libelle: 'Séjour',
+        tresorerie: { compteNumero: '5711' },
+        proprietaire: { compteNumero: '471100', tiersCode: 'PRO00001' },
+        honoraires: {
+          montants: honorairesGestion(5_000_000, 10, 0),
+          produit: { compteNumero: '7061' },
+          taxe: null,
+        },
+      });
+      expect(horsTaxe).toHaveLength(4);
+      expect(solde(horsTaxe)).toBe(0);
+    });
+
+    it('restitue une caution en partageant entre ce qui est rendu et ce qui est retenu', () => {
+      const lignes = lignesRestitutionCaution({
+        caution: 10_000_000,
+        retenue: 2_500_000,
+        libelle: 'Caution du séjour SJ-2026-0001',
+        compteCaution: { compteNumero: '1651' },
+        tresorerie: { compteNumero: '5711' },
+        retenueCompte: { compteNumero: '471100', tiersCode: 'PRO00001' },
+      });
+      expect(lignes.map((l) => [l.compteNumero, l.debit, l.credit])).toEqual([
+        ['1651', 10_000_000, 0],
+        ['5711', 0, 7_500_000],
+        ['471100', 0, 2_500_000],
+      ]);
+      const toutRetenu = lignesRestitutionCaution({
+        caution: 10_000_000,
+        retenue: 10_000_000,
+        libelle: 'Caution',
+        compteCaution: { compteNumero: '1651' },
+        tresorerie: null,
+        retenueCompte: { compteNumero: '7088' },
+      });
+      expect(toutRetenu).toHaveLength(2);
+    });
   });
 });

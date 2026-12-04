@@ -19,6 +19,8 @@ import { RapprochementService } from './rapprochement.service';
 import { RemboursementsController } from './remboursements.controller';
 import { RemboursementsService } from './remboursements.service';
 import { ReversementsController } from './reversements.controller';
+import { ReversementsLoyersController } from './reversements-loyers.controller';
+import { ReversementsLoyersService } from './reversements-loyers.service';
 import { ReversementsService } from './reversements.service';
 import { TresorerieController } from './tresorerie.controller';
 import { TresorerieService } from './tresorerie.service';
@@ -35,6 +37,7 @@ import { TresorerieService } from './tresorerie.service';
     FinancesController,
     TresorerieController,
     ReversementsController,
+    ReversementsLoyersController,
     RemboursementsController,
     ChantiersFinanceController,
     ControleController,
@@ -50,6 +53,7 @@ import { TresorerieService } from './tresorerie.service';
     PiecesService,
     TresorerieService,
     ReversementsService,
+    ReversementsLoyersService,
     RemboursementsService,
     ChantiersFinanceService,
     ControleService,

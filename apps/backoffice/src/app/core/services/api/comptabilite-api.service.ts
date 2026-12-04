@@ -639,7 +639,14 @@ export type StatutEvenement = 'a_traiter' | 'comptabilise' | 'erreur' | 'ignore'
 
 /** L'opération de l'ERP d'où vient un événement : OP-2026-000123, MF-2026-000004. */
 export interface SourceEvenement {
-  type: 'operation_financiere' | 'mouvement_fonds';
+  type:
+    | 'operation_financiere'
+    | 'mouvement_fonds'
+    | 'paiement_loyer'
+    | 'paiement_sejour'
+    | 'caution_bail'
+    | 'caution_sejour'
+    | 'reversement_loyer';
   libelle: string;
   numero: string | null;
   lien: string | null;
@@ -686,6 +693,9 @@ export interface RegleComptabilisation {
   compte: { numero: string; intitule: string } | null;
   tiers: { code: string; intitule: string } | null;
   section: { code: string; intitule: string } | null;
+  /** La règle porte une taxe (la TVA sur les honoraires de gestion). */
+  avecTaxe: boolean;
+  taxe: { code: string; intitule: string; taux: number } | null;
   incomplete: boolean;
 }
 
@@ -1050,6 +1060,7 @@ export class ComptabiliteApiService {
       compteNumero: string | null;
       tiersCode: string | null;
       sectionCode: string | null;
+      taxeCode?: string | null;
     },
   ): Observable<RegleComptabilisation> {
     return this.http.put<RegleComptabilisation>(`${this.baseUrl}/regles-comptabilisation/${code}`, regle);

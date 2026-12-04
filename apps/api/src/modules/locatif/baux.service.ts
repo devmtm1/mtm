@@ -29,7 +29,10 @@ import {
   synchroniserSituationPaiement,
   type Regularisation,
 } from './locatif-finance.helper';
-import { synchroniserCautionDuBail } from './caution.service';
+import {
+  creerMouvementCaution,
+  synchroniserCautionDuBail,
+} from './caution.service';
 import {
   ChangerLocataireDto,
   CreateBailDto,
@@ -175,15 +178,14 @@ export class BauxService {
     // Caution annoncée comme déjà encaissée : première ligne d'historique,
     // sans quoi le statut resterait « non versée » alors que l'argent est là.
     if (dto.cautionMontant && dto.cautionMontant > 0 && dto.cautionDate) {
-      await transaction.mouvementCaution.create({
-        data: {
-          bailLocatifId: bail.id,
-          type: 'versement',
-          montant: dto.cautionMontant,
-          date: new Date(dto.cautionDate),
-          justification: 'Caution encaissée à la signature du bail',
-          recordedById: user.id,
-        },
+      await creerMouvementCaution(transaction, {
+        bailLocatifId: bail.id,
+        type: 'versement',
+        montant: dto.cautionMontant,
+        date: new Date(dto.cautionDate),
+        justification: 'Caution encaissée à la signature du bail',
+        modePaiement: dto.cautionModePaiement,
+        recordedById: user.id,
       });
       await synchroniserCautionDuBail(transaction, bail.id);
     }
@@ -380,29 +382,26 @@ export class BauxService {
       );
 
       if (retenue > 0) {
-        await transaction.mouvementCaution.create({
-          data: {
-            bailLocatifId,
-            type: 'retenue',
-            montant: retenue,
-            date: dateSortie,
-            justification:
-              dto.cautionJustification ??
-              'Retenue sur caution à la sortie du locataire',
-            recordedById: user.id,
-          },
+        await creerMouvementCaution(transaction, {
+          bailLocatifId,
+          type: 'retenue',
+          montant: retenue,
+          date: dateSortie,
+          justification:
+            dto.cautionJustification ??
+            'Retenue sur caution à la sortie du locataire',
+          recordedById: user.id,
         });
       }
       if (remboursement > 0) {
-        await transaction.mouvementCaution.create({
-          data: {
-            bailLocatifId,
-            type: 'remboursement',
-            montant: remboursement,
-            date: dateSortie,
-            justification: 'Restitution de caution à la sortie',
-            recordedById: user.id,
-          },
+        await creerMouvementCaution(transaction, {
+          bailLocatifId,
+          type: 'remboursement',
+          montant: remboursement,
+          date: dateSortie,
+          justification: 'Restitution de caution à la sortie',
+          modePaiement: dto.cautionModePaiement,
+          recordedById: user.id,
         });
       }
 

@@ -32,6 +32,7 @@ import {
   formaterMontant,
 } from '../notifications/notifications.service';
 import { PeriodesFinancieresService } from '../finances/periodes.service';
+import { deposerEvenement } from '../comptabilite/evenements.depot';
 
 const paiementInclude = {
   recordedBy: { select: { id: true, firstName: true, lastName: true } },
@@ -146,6 +147,7 @@ export class PaiementsLoyerService {
         where: { id: bailLocatifId },
         select: {
           id: true,
+          referenceInterne: true,
           loyerMensuel: true,
           jourEcheance: true,
           dateDebut: true,
@@ -191,6 +193,15 @@ export class PaiementsLoyerService {
         bailLocatifId,
         impayeProlongeJours,
       );
+      // La comptabilité en garde la trace dans la même transaction : l'encaissement deviendra une pièce.
+      await deposerEvenement(transaction, {
+        source: 'paiement_loyer',
+        sourceId: paiementId,
+        type: 'validation',
+        date: paiement.datePaiement,
+        libelle: `Loyer — bail ${bail.referenceInterne}`,
+        montant: paiement.montant,
+      });
       return valide;
     });
     await this.notifierReglementValide(
@@ -256,6 +267,17 @@ export class PaiementsLoyerService {
           bailLocatifId,
           Number(paiement.montant),
         );
+      }
+      // Un encaissement déjà validé, puis rejeté : sa pièce sera contre-passée.
+      if (paiement.statut === 'valide') {
+        await deposerEvenement(transaction, {
+          source: 'paiement_loyer',
+          sourceId: paiementId,
+          type: 'rejet',
+          date: new Date(),
+          libelle: `Rejet de l’encaissement — ${dto.motif}`,
+          montant: paiement.montant,
+        });
       }
       const rejete = await transaction.paiementLoyer.update({
         where: { id: paiementId },

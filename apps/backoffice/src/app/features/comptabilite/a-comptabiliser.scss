@@ -103,6 +103,12 @@ tr.is-refusee td {
   &--court {
     width: 130px;
   }
+
+  &--taxe {
+    display: block;
+    width: 130px;
+    margin-top: 6px;
+  }
 }
 
 .icone-aide {

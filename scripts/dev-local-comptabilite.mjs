@@ -12,6 +12,11 @@
  * Finances validées en décembre et un dépôt de la caisse en banque, avec leurs événements comptables. Au premier passage
  * du moteur (toutes les minutes), deux deviennent des pièces proposées ; la dépense de fournitures (catégorie non
  * rattachée) et le dépôt en banque (banque non rattachée) restent en erreur, pour essayer « À comptabiliser ».
+ * Étape 8 : sous-comptes d'exemple 411100 « Locataires » et 471100 « Mandants — loyers à reverser », choisis comme
+ * collectifs des locataires et des propriétaires ; règles « Honoraires de gestion » (7061, TVA18) et « Caution reçue »
+ * (1651) réglées pour l'essai (à confirmer par l'expert-comptable) ; le loyer de décembre d'un bail en cours encaissé
+ * en espèces et validé, avec son événement. Il devient une pièce qui crédite le propriétaire et retient les honoraires ;
+ * le propriétaire apparaît dans Finances › Reversements › Loyers.
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -34,7 +39,13 @@ const DROITS_ESSAI = [
   'comptabilite:exporter',
   'comptabilite:administrer',
   'comptabilite:rouvrir',
+  // Étape 8 : demander puis payer un reversement de loyers, pour suivre le compte du propriétaire jusqu'au bout.
+  'finances:consulter',
+  'finances:creer',
+  'finances:payer',
 ];
+/** Accorde les reversements demandés par le compte d'essai (on n'accorde pas sa propre demande). */
+const COMPTE_ACCORD = 'mariama.ba@mtm.test';
 
 async function connecter(urlBase) {
   const { default: pgLib } = await import(pathToFileURL(require.resolve('pg', { paths: [process.cwd()] })).href);
@@ -318,6 +329,93 @@ async function peuplerComptabilisation(bd) {
   return n;
 }
 
+/** Étape 8 : les réglages d'essai de la gestion locative, et un loyer de décembre encaissé et validé. */
+async function peuplerGestionLocative(bd) {
+  const auteur = (await bd.query(`SELECT id FROM users WHERE email = $1`, [COMPTE_ESSAI])).rows[0]?.id;
+  if (!auteur) return null;
+  for (const [numero, intitule, parent] of [
+    ['411100', 'Locataires', '4111'],
+    ['471100', 'Mandants — loyers à reverser', '4711'],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_comptes (id, numero, intitule, classe, nature, collectif, lettrable, "reportANouveau", origine, "updatedAt")
+       SELECT gen_random_uuid(), $1, $2, 4, nature, true, true, 'detail', 'saisie', now()
+         FROM compta_comptes WHERE numero = $3
+       ON CONFLICT (numero) DO NOTHING`,
+      [numero, intitule, parent],
+    );
+  }
+  for (const [type, numero] of [
+    ['locataire', '411100'],
+    ['proprietaire', '471100'],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_collectifs_tiers (type, "compteNumero", "modifieParId", "updatedAt") VALUES ($1, $2, $3, now())
+       ON CONFLICT (type) DO UPDATE SET "compteNumero" = EXCLUDED."compteNumero"`,
+      [type, numero, auteur],
+    );
+  }
+  const taxe = (await bd.query(`SELECT id FROM compta_taxes WHERE code = 'TVA18'`)).rows[0]?.id ?? null;
+  for (const [code, compte, taxeId] of [
+    ['honoraires_gestion', '7061', taxe],
+    ['caution', '1651', null],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_regles (id, code, "compteNumero", "taxeId", "modifieParId", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, now())
+       ON CONFLICT (code) DO UPDATE SET "compteNumero" = EXCLUDED."compteNumero", "taxeId" = EXCLUDED."taxeId"`,
+      [code, compte, taxeId, auteur],
+    );
+  }
+
+  // Le loyer de décembre d'un bail en cours, réglé en espèces : l'échéance est soldée, comme le ferait la validation.
+  const echeance = (
+    await bd.query(
+      `SELECT e.id, e."montantPrevu", b.id AS "bailId", b."referenceInterne"
+         FROM echeances_loyer e JOIN baux_locatifs b ON b.id = e."bailLocatifId"
+        WHERE b.statut = 'actif' AND to_char(e.periode, 'YYYY-MM') = '2026-12' AND e.statut <> 'payee' AND e."montantPaye" = 0
+        ORDER BY b."createdAt" LIMIT 1`,
+    )
+  ).rows[0];
+  if (!echeance) return { loyer: null };
+  await bd.query(`UPDATE echeances_loyer SET "montantPaye" = "montantPrevu", statut = 'payee', "updatedAt" = now() WHERE id = $1`, [
+    echeance.id,
+  ]);
+  const paiement = await bd.query(
+    `INSERT INTO paiements_loyer (id, "bailLocatifId", "echeanceId", type, montant, "datePaiement", "modePaiement", reference,
+                                  notes, statut, "recordedById", "validatedById", "validatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'normal', $3, '2026-12-03', 'especes', 'ESSAI-COMPTA', '[Essai compta] Loyer de décembre',
+             'valide', $4, $4, now())
+     RETURNING id`,
+    [echeance.bailId, echeance.id, echeance.montantPrevu, auteur],
+  );
+  await deposer(
+    bd,
+    'paiement_loyer',
+    paiement.rows[0].id,
+    'validation',
+    '2026-12-03',
+    `Loyer — bail ${echeance.referenceInterne}`,
+    echeance.montantPrevu,
+  );
+  // Base jetable : une délégation d'essai (5 M F) pour accorder les reversements demandés par le compte d'essai.
+  const accord = (await bd.query(`SELECT id FROM users WHERE email = $1`, [COMPTE_ACCORD])).rows[0]?.id;
+  if (accord) {
+    await bd.query(
+      `INSERT INTO role_permissions ("roleId", "permissionId")
+       SELECT ur."roleId", p.id FROM user_roles ur, permissions p
+       WHERE ur."userId" = $1 AND p.name = 'finances:consulter' ON CONFLICT DO NOTHING`,
+      [accord],
+    );
+    await bd.query(
+      `INSERT INTO system_settings (id, key, value, "updatedAt") VALUES (gen_random_uuid(), 'finances.delegations', $1, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [JSON.stringify({ [accord]: 5_000_000 })],
+    );
+  }
+  return { loyer: `${echeance.referenceInterne} (${Number(echeance.montantPrevu).toLocaleString('fr-FR')} F)` };
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -374,6 +472,7 @@ export async function peuplerComptabilite({ urlBase }) {
     await peuplerTiers(bd);
     const pieces = await peuplerPieces(bd, awa ?? null);
     const evenements = await peuplerComptabilisation(bd);
+    const locatif = await peuplerGestionLocative(bd);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -385,6 +484,9 @@ export async function peuplerComptabilite({ urlBase }) {
       'à comptabiliser': evenements
         ? `${evenements} opérations de Finances validées en décembre (2 deviendront des pièces, 2 restent en erreur)`
         : 'aucune (pas d’utilisateur ou de caisse)',
+      'gestion locative': locatif?.loyer
+        ? `loyer de décembre encaissé et validé (bail ${locatif.loyer}) ; collectifs 411100 / 471100, honoraires 7061 + TVA18, cautions 1651 ; reversement : demande et paiement par ${COMPTE_ESSAI}, accord par ${COMPTE_ACCORD}`
+        : 'aucun bail en cours avec un loyer de décembre à encaisser',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

@@ -279,6 +279,20 @@ export class CreateReversementDto {
   motif!: string;
 }
 
+/** Reversement des loyers à un propriétaire : dans ce qui lui revient (loyers et séjours encaissés, moins les honoraires). */
+export class CreateReversementLoyerDto {
+  @IsUUID()
+  proprietaireId!: string;
+
+  @Montant()
+  montant!: number;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(300)
+  motif!: string;
+}
+
 export class QueryReversementsDto {
   @IsOptional()
   @IsIn(['en_attente', 'autorise', 'paye', 'rejete'])

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BalanceEtat } from '../../core/services/api/comptabilite-api.service';
-import { lignesAvecClasses, moisLisible, montantEtat, soldeEtat } from './etats.regles';
+import {
+  decouperLien,
+  lignesAvecClasses,
+  moisLisible,
+  montantEtat,
+  soldeEtat,
+} from './etats.regles';
 
 const espaces = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -55,5 +61,19 @@ describe('États comptables — balance par classe', () => {
 
   it('ne sous-totalise pas une balance des tiers', () => {
     expect(lignesAvecClasses({ ...balance, type: 'tiers', classes: [] })).toHaveLength(3);
+  });
+});
+
+describe('decouperLien', () => {
+  it('sépare le chemin et les paramètres d’un lien de l’API', () => {
+    expect(decouperLien('/finances/reversements?onglet=loyers')).toEqual({
+      chemin: '/finances/reversements',
+      parametres: { onglet: 'loyers' },
+    });
+    expect(decouperLien('/locatif/sejours/abc')).toEqual({
+      chemin: '/locatif/sejours/abc',
+      parametres: null,
+    });
+    expect(decouperLien(null)).toEqual({ chemin: null, parametres: null });
   });
 });

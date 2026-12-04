@@ -5,7 +5,8 @@
       <p class="eyebrow">Comptabilité</p>
       <h1 class="page-header__title">À comptabiliser</h1>
       <p class="page-header__subtitle">
-        Chaque opération validée dans Finances devient ici une pièce au brouillard, avec ses
+        Chaque opération validée dans Finances ou dans la gestion locative (loyers, séjours,
+        cautions, reversements) devient ici une pièce au brouillard, avec ses
         comptes. Contrôlez-la, puis validez. Ce qui ne peut pas être comptabilisé attend en erreur,
         avec ce qu’il faut régler : rien ne se perd.
       </p>
@@ -144,7 +145,12 @@
                       </td>
                       <td class="col-court">
                         @if (p.source; as s) {
-                          <a class="code" [routerLink]="s.lien" [title]="s.libelle">{{
+                          <a
+                            class="code"
+                            [routerLink]="lien(s.lien).chemin"
+                            [queryParams]="lien(s.lien).parametres"
+                            [title]="s.libelle"
+                            >{{
                             s.numero ?? s.libelle
                           }}</a>
                         }
@@ -199,7 +205,12 @@
                     <tr>
                       <td class="col-court">{{ e.date | date: 'dd/MM/yyyy' }}</td>
                       <td class="col-court">
-                        <a class="code" [routerLink]="e.source.lien" [title]="e.source.libelle">{{
+                        <a
+                          class="code"
+                          [routerLink]="lien(e.source.lien).chemin"
+                          [queryParams]="lien(e.source.lien).parametres"
+                          [title]="e.source.libelle"
+                          >{{
                           e.source.numero ?? e.source.libelle
                         }}</a>
                       </td>
@@ -296,7 +307,12 @@
                     <tr>
                       <td class="col-court">{{ e.date | date: 'dd/MM/yyyy' }}</td>
                       <td class="col-court">
-                        <a class="code" [routerLink]="e.source.lien">{{
+                        <a
+                          class="code"
+                          [routerLink]="lien(e.source.lien).chemin"
+                          [queryParams]="lien(e.source.lien).parametres"
+                          [title]="e.source.libelle"
+                          >{{
                           e.source.numero ?? e.source.libelle
                         }}</a>
                       </td>
@@ -334,8 +350,9 @@
             se règlent dans
             <a routerLink="/comptabilite/parametres">Paramètres comptables › Rattachements</a>. Ici,
             ce que les opérations ne disent pas : le compte d’une avance, d’une remise de fonds,
-            d’un remboursement. Sans journal choisi, la pièce va dans le journal de la caisse ou de
-            la banque.
+            d’un remboursement, des honoraires de gestion et de leur TVA, des cautions. Les
+            propriétaires et les locataires passent sur le compte collectif de leur type. Sans
+            journal choisi, la pièce va dans le journal de la caisse ou de la banque.
           </p>
           <div class="table-defilante">
             <table class="data-table data-table--douce table-etat table-regles">
@@ -395,6 +412,22 @@
                       </mat-form-field>
                       @if (r.compte) {
                         <span class="message-evenement">{{ r.compte.intitule }}</span>
+                      }
+                      @if (r.avecTaxe) {
+                        <mat-form-field
+                          appearance="outline"
+                          subscriptSizing="dynamic"
+                          class="champ-regle champ-regle--taxe"
+                        >
+                          <mat-select formControlName="taxeCode" aria-label="TVA">
+                            <mat-option [value]="null">Sans TVA</mat-option>
+                            @for (t of taxes(); track t.id) {
+                              <mat-option [value]="t.code"
+                                >{{ t.code }} · {{ t.taux }} %</mat-option
+                              >
+                            }
+                          </mat-select>
+                        </mat-form-field>
                       }
                     </td>
                     <td>
