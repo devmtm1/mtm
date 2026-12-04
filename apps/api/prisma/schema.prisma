@@ -3858,6 +3858,7 @@ model CompteGeneral {
   comptesTresorerie CompteTresorerie[]
   lignes            LigneEcriture[]
   regles            RegleComptabilisation[]
+  lettrages         LettrageComptable[]
 
   @@index([classe])
   @@map("compta_comptes")
@@ -4020,8 +4021,9 @@ model CompteTiers {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
-  lignes LigneEcriture[]
-  regles RegleComptabilisation[]
+  lignes    LigneEcriture[]
+  regles    RegleComptabilisation[]
+  lettrages LettrageComptable[]
 
   @@index([type])
   @@index([intitule])
@@ -4141,11 +4143,47 @@ model LigneEcriture {
   echeance     DateTime?          @db.Date
   createdAt    DateTime           @default(now())
 
+  lettrage     LigneLettree?
+
   @@unique([pieceId, ordre])
   @@index([compteNumero])
   @@index([tiersId])
   @@index([sectionId])
   @@map("compta_lignes")
+}
+
+/// Un lettrage : des lignes validées d'un même compte (et d'un même tiers) rapprochées, une facture et son règlement.
+/// Complet quand la sélection est soldée (débit = crédit), partiel sinon. Il est rangé à part des lignes, qui restent
+/// intouchables une fois validées : délettrer supprime le lettrage, jamais une écriture.
+model LettrageComptable {
+  id           String         @id @default(uuid())
+  compteNumero String
+  compte       CompteGeneral  @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  tiersId      String?
+  tiers        CompteTiers?   @relation(fields: [tiersId], references: [id], onDelete: Restrict)
+  /// 1, 2, 3… par compte et par tiers ; affiché « A », « B »… « AA » (en minuscules s'il est partiel).
+  numero       Int
+  complet      Boolean
+  /// automatique | manuel
+  mode         String
+  createdById  String?
+  createdAt    DateTime       @default(now())
+
+  lignes LigneLettree[]
+
+  @@index([compteNumero, tiersId])
+  @@map("compta_lettrages")
+}
+
+/// Une ligne lettrée : une ligne n'appartient qu'à un lettrage.
+model LigneLettree {
+  ligneId    String            @id
+  ligne      LigneEcriture     @relation(fields: [ligneId], references: [id], onDelete: Cascade)
+  lettrageId String
+  lettrage   LettrageComptable @relation(fields: [lettrageId], references: [id], onDelete: Cascade)
+
+  @@index([lettrageId])
+  @@map("compta_lignes_lettrees")
 }
 
 /// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),
@@ -4213,6 +4251,8 @@ model RegleComptabilisation {
   /// La taxe ajoutée au montant (la TVA sur les honoraires de gestion).
   taxeId       String?
   taxe         CodeTaxe?          @relation(fields: [taxeId], references: [id], onDelete: SetNull)
+  /// L'appel des loyers : les échéances à partir de cette date sont appelées (locataire débité à l'échéance).
+  depuis       DateTime?          @db.Date
   modifieParId String?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt

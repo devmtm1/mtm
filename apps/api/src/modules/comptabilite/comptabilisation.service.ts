@@ -60,6 +60,7 @@ const LIBELLES_SOURCE: Record<string, string> = {
   operation_financiere: 'Opération financière',
   mouvement_fonds: 'Mouvement de fonds',
   paiement_loyer: 'Loyer encaissé',
+  appel_loyer: 'Appel de loyer',
   paiement_sejour: 'Règlement de séjour',
   caution_bail: 'Caution de bail',
   caution_sejour: 'Caution de séjour',
@@ -299,6 +300,8 @@ export class ComptabilisationService {
         aide: d.aide,
         contrepartie: d.contrepartie,
         avecTaxe: !!d.taxe,
+        avecDepuis: !!d.depuis,
+        depuis: r.depuis ? isoJour(r.depuis) : null,
         journal: r.journal,
         compte: r.compte,
         tiers: r.tiers,
@@ -324,12 +327,14 @@ export class ComptabilisationService {
       tiersCode?: string | null;
       sectionCode?: string | null;
       taxeCode?: string | null;
+      depuis?: string | null;
     },
     user: Utilisateur,
   ) {
     const definition = REGLES.find((r) => r.code === code);
     if (!definition) throw new NotFoundException('Cette règle n’existe pas.');
     await this.regles();
+    const depuis = await this.depuisDeRegle(code, definition.depuis, dto);
     const numero = dto.compteNumero ? normaliserNumero(dto.compteNumero) : null;
     const tiersCode = dto.tiersCode?.trim().toUpperCase() || null;
     const sectionCode = dto.sectionCode
@@ -399,6 +404,7 @@ export class ComptabilisationService {
         tiersId: tiers?.id ?? null,
         sectionId: section?.id ?? null,
         taxeId: taxe?.id ?? null,
+        ...(definition.depuis ? { depuis } : {}),
         modifieParId: user.id,
       },
     });
@@ -412,10 +418,74 @@ export class ComptabilisationService {
         tiers: tiers?.code ?? null,
         section: section?.code ?? null,
         taxe: taxe?.code ?? null,
+        ...(definition.depuis
+          ? { depuis: depuis ? isoJour(depuis) : null }
+          : {}),
       },
       'RegleComptabilisation',
     );
     return (await this.regles()).find((r) => r.code === code)!;
+  }
+
+  /**
+   * La date de départ de l'appel des loyers. Elle va avec le compte d'attente ; elle ne change plus une fois des loyers
+   * appelés (les pièces passées en dépendent) ; et elle tombe après le dernier loyer déjà comptabilisé à l'encaissement,
+   * sinon ce loyer serait compté deux fois chez le locataire.
+   */
+  private async depuisDeRegle(
+    code: string,
+    avecDepuis: boolean | undefined,
+    dto: { compteNumero?: string | null; depuis?: string | null },
+  ): Promise<Date | null> {
+    if (!avecDepuis) {
+      if (dto.depuis)
+        throw new BadRequestException(
+          'Cette règle ne porte pas de date de départ.',
+        );
+      return null;
+    }
+    const depuis = dto.depuis ? new Date(`${dto.depuis}T00:00:00.000Z`) : null;
+    if (dto.depuis && Number.isNaN(depuis!.getTime()))
+      throw new BadRequestException('La date s’écrit AAAA-MM-JJ.');
+    if (dto.compteNumero && !depuis)
+      throw new BadRequestException(
+        'Indiquez à partir de quelle échéance les loyers sont appelés.',
+      );
+    if (depuis && !dto.compteNumero)
+      throw new BadRequestException(
+        'Choisissez le compte d’attente des loyers appelés.',
+      );
+    const actuelle = await this.prisma.regleComptabilisation.findUnique({
+      where: { code },
+      select: { compteNumero: true, depuis: true },
+    });
+    const change =
+      (actuelle?.depuis?.getTime() ?? null) !== (depuis?.getTime() ?? null) ||
+      (actuelle?.compteNumero ?? null) !==
+        (dto.compteNumero ? normaliserNumero(dto.compteNumero) : null);
+    if (
+      change &&
+      (await this.prisma.evenementComptable.count({
+        where: { source: 'appel_loyer' },
+      })) > 0
+    )
+      throw new ConflictException(
+        'Des loyers sont déjà appelés : le compte d’attente et la date de départ ne changent plus. Pour corriger, passez une écriture d’opérations diverses.',
+      );
+    if (depuis) {
+      const [dernier] = await this.prisma.$queryRaw<{ jour: Date }[]>`
+        SELECT max(coalesce(ech."dateEcheance", p."datePaiement")) AS jour
+        FROM "compta_evenements" ev
+        JOIN "paiements_loyer" p ON p."id" = ev."sourceId"
+        LEFT JOIN "echeances_loyer" ech ON ech."id" = p."echeanceId"
+        WHERE ev."source" = 'paiement_loyer' AND ev."pieceId" IS NOT NULL
+          AND p."type" <> 'regularisation'`;
+      if (dernier?.jour && dernier.jour >= depuis)
+        throw new BadRequestException(
+          `Un loyer à échéance du ${dernier.jour.toLocaleDateString('fr-FR', { timeZone: 'UTC' })} est déjà comptabilisé à l’encaissement : l’appel des loyers part d’une date postérieure.`,
+        );
+    }
+    return depuis;
   }
 
   // ---------------------------------------------------------------- propositions

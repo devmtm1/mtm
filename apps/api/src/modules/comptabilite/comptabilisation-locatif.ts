@@ -28,6 +28,12 @@ import {
   tresorerieDe,
   type Resultat,
 } from './comptabilisation.outils';
+import {
+  compteAttente,
+  estAppelee,
+  modeAppel,
+  referenceAppel,
+} from './appels-loyer';
 import { depuisDecimal } from './pieces.regles';
 import { TiersService } from './tiers.service';
 
@@ -107,6 +113,7 @@ export class PropositionsLocatif {
     const p = await tx.paiementLoyer.findUnique({
       where: { id: e.sourceId },
       include: {
+        echeance: { select: { periode: true, dateEcheance: true } },
         bailLocatif: {
           select: {
             referenceInterne: true,
@@ -131,15 +138,31 @@ export class PropositionsLocatif {
     const tresorerie = await tresorerieDe(tx, null, p.modePaiement);
     const montant = depuisDecimal(p.montant);
     const libelle = `Loyer ${bail.referenceInterne} — ${nom(bail.locataire)}`;
+    // L'échéance a été appelée (locataire débité, compte d'attente crédité) : l'encaissement solde le compte d'attente
+    // au profit du propriétaire, et porte la référence de l'appel pour que le lettrage les rapproche.
+    const mode = await modeAppel(tx);
+    const appelee = estAppelee(mode, p);
     return {
       journalId: r.journalId ?? (await journalDe(tx, tresorerie, code)),
       date: p.datePaiement,
       libelle: libelleProposee(libelle, null),
-      reference: bail.referenceInterne,
+      reference:
+        appelee && p.echeance
+          ? referenceAppel(bail.referenceInterne, p.echeance.periode)
+          : bail.referenceInterne,
       lignes: lignesEncaissementLocatif({
         montant,
         libelle: libelle.slice(0, 200),
         tresorerie,
+        appel:
+          appelee && mode
+            ? await compteAttente(
+                this.tiers,
+                tx,
+                mode,
+                bail.bienLocatif.proprietaireId,
+              )
+            : null,
         locataire: await this.compteTiers(tx, 'locataire', bail.locataireId),
         proprietaire: await this.compteTiers(
           tx,

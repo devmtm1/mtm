@@ -20,6 +20,10 @@
  * Étape 9 : sous-comptes d'exemple 411200 « Clients » et 401100 « Fournisseurs », choisis comme collectifs ; règles
  * des ventes (commission 7062 + TVA18, terrain de MTM sur 4191), des missions (7063 + TVA18, journal VT ; frais 6318) et
  * des chantiers (6058, paiements des clients sur 4191), toutes à confirmer par l'expert-comptable.
+ * Étape 11 : l'appel des loyers, à partir des échéances du 1er novembre 2026, sur un compte d'attente d'exemple 471800
+ * « Loyers appelés pour les mandants » (collectif, suivi par propriétaire ; à confirmer par l'expert-comptable), au
+ * journal GL. Au premier passage du moteur, les loyers de novembre impayés débitent leurs locataires : ils apparaissent
+ * dans la balance âgée. Le loyer de décembre encaissé d'avance (étape 8) attend son appel du 5 décembre.
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -382,7 +386,11 @@ async function peuplerGestionLocative(bd) {
       `SELECT e.id, e."montantPrevu", b.id AS "bailId", b."referenceInterne"
          FROM echeances_loyer e JOIN baux_locatifs b ON b.id = e."bailLocatifId"
         WHERE b.statut = 'actif' AND to_char(e.periode, 'YYYY-MM') = '2026-12' AND e.statut <> 'payee' AND e."montantPaye" = 0
-        ORDER BY b."createdAt" LIMIT 1`,
+        -- Le bail le plus à jour : ceux qui ont des loyers en retard restent en retard, pour la balance âgée (étape 11).
+        ORDER BY (SELECT count(*) FROM echeances_loyer x
+                   WHERE x."bailLocatifId" = b.id AND x.statut <> 'payee' AND x."dateEcheance" < '2026-12-01'),
+                 b."createdAt"
+        LIMIT 1`,
     )
   ).rows[0];
   if (!echeance) return { loyer: null };
@@ -474,6 +482,31 @@ async function peuplerActivites(bd) {
   return true;
 }
 
+/**
+ * Étape 11 : l'appel des loyers. Le compte d'attente et la date de départ sont des exemples (à confirmer par
+ * l'expert-comptable) ; la date tombe après les mois clôturés, et le service dépose les appels au passage suivant.
+ */
+async function peuplerAppels(bd) {
+  const auteur = (await bd.query(`SELECT id FROM users WHERE email = $1`, [COMPTE_ESSAI])).rows[0]?.id;
+  if (!auteur) return false;
+  await bd.query(
+    `INSERT INTO compta_comptes (id, numero, intitule, classe, nature, collectif, lettrable, "reportANouveau", origine, "updatedAt")
+     SELECT gen_random_uuid(), '471800', 'Loyers appelés pour les mandants (EXEMPLE à confirmer)', 4, nature, true, true,
+            'detail', 'saisie', now()
+       FROM compta_comptes WHERE numero = '4711'
+     ON CONFLICT (numero) DO NOTHING`,
+  );
+  const gl = (await bd.query(`SELECT id FROM compta_journaux WHERE code = 'GL'`)).rows[0]?.id ?? null;
+  await bd.query(
+    `INSERT INTO compta_regles (id, code, "compteNumero", "journalId", depuis, "modifieParId", "updatedAt")
+     VALUES (gen_random_uuid(), 'appel_loyer', '471800', $1, '2026-11-01', $2, now())
+     ON CONFLICT (code) DO UPDATE SET "compteNumero" = EXCLUDED."compteNumero", "journalId" = EXCLUDED."journalId",
+       depuis = EXCLUDED.depuis`,
+    [gl, auteur],
+  );
+  return true;
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -488,7 +521,9 @@ export async function peuplerComptabilite({ urlBase }) {
   try {
     // Les pièces d'abord (TRUNCATE passe outre la protection des écritures validées : base jetable seulement), puis
     // les paramètres : ils pointent vers les exercices et les comptes.
-    await bd.query('TRUNCATE compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie');
+    await bd.query(
+      'TRUNCATE compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
+    );
     for (const table of [
       'compta_collectifs_tiers',
       'compta_compteurs_journaux',
@@ -532,6 +567,7 @@ export async function peuplerComptabilite({ urlBase }) {
     const evenements = await peuplerComptabilisation(bd);
     const locatif = await peuplerGestionLocative(bd);
     const activites = await peuplerActivites(bd);
+    const appels = await peuplerAppels(bd);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -549,6 +585,9 @@ export async function peuplerComptabilite({ urlBase }) {
       'ventes, démarches, chantiers': activites
         ? 'clients 411200, fournisseurs 401100 ; commission 7062 + TVA18, missions 7063 + TVA18 (journal VT), frais 6318, chantiers 6058, avances 4191 (exemples à confirmer)'
         : 'non réglés (pas de compte d’essai)',
+      'appel des loyers': appels
+        ? 'à partir des échéances du 01/11/2026, attente 471800 (exemple à confirmer), journal GL ; lettrage et balance âgée dans Comptabilité'
+        : 'non réglé (pas de compte d’essai)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

@@ -21,6 +21,14 @@
           }
         </div>
       </div>
+      @if (peutExporter) {
+        <div class="page-header__actions">
+          <button mat-stroked-button type="button" [disabled]="releve()" (click)="telechargerReleve()">
+            <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>
+            {{ t.type === 'proprietaire' ? 'Compte rendu de gestion' : 'Relevé de compte' }} (PDF)
+          </button>
+        </div>
+      }
     </header>
 
     @if (t.statut === 'sommeil') {

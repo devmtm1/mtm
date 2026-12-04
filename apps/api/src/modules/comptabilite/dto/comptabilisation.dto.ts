@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -58,4 +59,9 @@ export class ModifierRegleDto {
   @IsString()
   @MaxLength(20)
   taxeCode?: string | null;
+
+  @ApiPropertyOptional({ example: '2027-01-01', nullable: true })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La date s’écrit AAAA-MM-JJ.' })
+  depuis?: string | null;
 }

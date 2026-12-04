@@ -429,6 +429,12 @@
                           </mat-select>
                         </mat-form-field>
                       }
+                      @if (r.avecDepuis) {
+                        <label class="champ-depuis">
+                          <span>Loyers appelés à partir de l’échéance du</span>
+                          <input type="date" formControlName="depuis" aria-label="Date de départ de l’appel" />
+                        </label>
+                      }
                     </td>
                     <td>
                       <mat-form-field

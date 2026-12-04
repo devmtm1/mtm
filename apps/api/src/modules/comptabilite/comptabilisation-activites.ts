@@ -10,6 +10,7 @@ import {
   libelleProposee,
   lignesDepense,
   lignesEncaissementDirect,
+  lignesAppelLoyer,
   lignesEncaissementLocatif,
   lignesFacture,
   lignesReglementAvecFrais,
@@ -37,6 +38,7 @@ import {
   type Resultat,
 } from './comptabilisation.outils';
 import type { ReferenceSource } from './comptabilisation-locatif';
+import { compteAttente, modeAppel, referenceAppel } from './appels-loyer';
 import { depuisDecimal } from './pieces.regles';
 import { TiersService } from './tiers.service';
 
@@ -48,6 +50,7 @@ export const BASE_VERSION: Readonly<Record<string, string>> = {
   paiement_mission: 'encaissement',
   depense_chantier: 'validation',
   paiement_chantier: 'validation',
+  appel_loyer: 'emission',
 };
 
 const MOTIF_ANNULATION: Readonly<Record<string, string>> = {
@@ -57,6 +60,7 @@ const MOTIF_ANNULATION: Readonly<Record<string, string>> = {
   paiement_mission: 'Règlement de mission modifié ou supprimé',
   depense_chantier: 'Dépense de chantier rejetée ou retirée',
   paiement_chantier: 'Paiement de chantier annulé',
+  appel_loyer: 'Échéance de loyer annulée ou modifiée',
 };
 
 const nomProspect = (p: { nom: string; prenom: string | null }) =>
@@ -127,6 +131,8 @@ export class PropositionsActivites {
         return this.paiementMission(tx, e);
       case 'depense_chantier':
         return this.depenseChantier(tx, e);
+      case 'appel_loyer':
+        return this.appelLoyer(tx, e);
       default:
         return this.paiementChantier(tx, e);
     }
@@ -474,7 +480,7 @@ export class PropositionsActivites {
 
   private compteTiers(
     tx: PrismaTransaction,
-    type: 'client' | 'proprietaire' | 'fournisseur',
+    type: 'client' | 'proprietaire' | 'fournisseur' | 'locataire',
     ficheId: string,
   ) {
     return compteTiersDe(this.tiers, tx, type, ficheId);
@@ -504,6 +510,65 @@ export class PropositionsActivites {
       montants: partTaxeComprise(ttc, taxe ? tauxTaxe(r) : 0),
       produit,
       taxe,
+    };
+  }
+
+  // ---------------------------------------------------------------- appel des loyers
+
+  /** L'appel d'un loyer à son échéance : le locataire débité, le compte d'attente des loyers appelés crédité. */
+  private async appelLoyer(
+    tx: PrismaTransaction,
+    e: EvenementComptable,
+  ): Promise<Resultat> {
+    const ech = await tx.echeanceLoyer.findUnique({
+      where: { id: e.sourceId },
+      select: {
+        periode: true,
+        statut: true,
+        montantPrevu: true,
+        bailLocatif: {
+          select: {
+            referenceInterne: true,
+            locataireId: true,
+            locataire: { select: { firstName: true, lastName: true } },
+            bienLocatif: { select: { proprietaireId: true } },
+          },
+        },
+      },
+    });
+    if (!ech) throw new ErreurComptabilisation('L’échéance n’existe plus.');
+    if (ech.statut === 'annulee') return { rien: 'l’échéance est annulée.' };
+    const mode = await modeAppel(tx);
+    if (!mode)
+      return {
+        rien: 'l’appel des loyers n’est plus réglé (règle « Appel de loyer » sans compte ni date).',
+      };
+    if (!mode.journalId)
+      throw new ErreurComptabilisation(
+        `Un appel de loyer ne passe par aucune caisse : choisissez un journal (opérations diverses) dans la règle « ${intituleRegle('appel_loyer')} ».`,
+      );
+    const bail = ech.bailLocatif;
+    const reference = referenceAppel(bail.referenceInterne, ech.periode);
+    const libelle = libelleProposee(
+      `Appel de loyer ${reference} — ${bail.locataire.firstName} ${bail.locataire.lastName}`.trim(),
+      null,
+    );
+    return {
+      journalId: mode.journalId,
+      date: e.date,
+      libelle,
+      reference,
+      lignes: lignesAppelLoyer({
+        montant: depuisDecimal(e.montant),
+        libelle,
+        locataire: await this.compteTiers(tx, 'locataire', bail.locataireId),
+        attente: await compteAttente(
+          this.tiers,
+          tx,
+          mode,
+          bail.bienLocatif.proprietaireId,
+        ),
+      }),
     };
   }
 
@@ -557,7 +622,22 @@ export class PropositionsActivites {
           },
         }),
       ]);
+    const appels = await prisma.echeanceLoyer.findMany({
+      where: { id: { in: ids('appel_loyer') } },
+      select: {
+        id: true,
+        periode: true,
+        bailLocatif: {
+          select: { referenceInterne: true, bienLocatifId: true },
+        },
+      },
+    });
     const m = new Map<string, ReferenceSource>();
+    for (const a of appels)
+      m.set(a.id, {
+        numero: referenceAppel(a.bailLocatif.referenceInterne, a.periode),
+        lien: `/locatif/biens/${a.bailLocatif.bienLocatifId}`,
+      });
     for (const p of paiements)
       m.set(p.id, {
         numero: p.dossierVente.referenceInterne,

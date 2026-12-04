@@ -450,3 +450,94 @@ export function renderJournaux(etat: JournauxEtat, societe: Societe): Buffer {
   );
   return e.build();
 }
+
+// ---------------------------------------------------------------- relevé d'un tiers
+
+/**
+ * Le relevé du compte d'un tiers sur une période : le report, chaque écriture avec le solde qui court, et ce que le
+ * solde final veut dire pour lui. Pour un propriétaire, c'est le compte rendu de gestion : les loyers encaissés pour
+ * son compte, les honoraires retenus, les reversements, et ce qui lui revient encore.
+ */
+export function renderReleveTiers(
+  etat: GrandLivreEtat,
+  tiers: { code: string; intitule: string; type: string },
+  societe: Societe,
+  /** Pour un propriétaire : les loyers appelés pour lui et pas encore encaissés, en francs. */
+  appeles = 0,
+): Buffer {
+  const proprietaire = tiers.type === 'proprietaire';
+  const e = new EditionEtat(
+    proprietaire
+      ? `Compte rendu de gestion — ${tiers.intitule}`
+      : `Relevé de compte — ${tiers.intitule}`,
+    etat.periode,
+    societe,
+    [
+      { titre: 'Date', largeur: 48 },
+      { titre: 'Pièce', largeur: 76 },
+      { titre: 'Libellé', largeur: 205 },
+      {
+        titre: proprietaire ? 'Retenu ou versé' : 'Débit',
+        largeur: 62,
+        droite: true,
+      },
+      {
+        titre: proprietaire ? 'Pour vous' : 'Crédit',
+        largeur: 62,
+        droite: true,
+      },
+      { titre: 'Solde', largeur: 78, droite: true },
+    ],
+  );
+  e.message(`Compte ${tiers.code}`);
+  const comptes = etat.comptes;
+  if (comptes.length === 0) e.message('Aucune écriture sur cette période.');
+  let solde = 0;
+  for (const c of comptes) {
+    if (c.report !== 0)
+      e.ligne([
+        '',
+        '',
+        `Report au ${jour(etat.periode.du)}`,
+        '',
+        '',
+        soldePdf(c.report),
+      ]);
+    for (const l of c.lignes)
+      e.ligne([
+        jour(l.date),
+        l.piece ?? 'brouillard',
+        l.libelle,
+        montantPdf(l.debit),
+        montantPdf(l.credit),
+        soldePdf(l.solde),
+      ]);
+    e.ligne(
+      [
+        '',
+        '',
+        `Total de la période`,
+        montantPdf(c.mouvements.debit, false),
+        montantPdf(c.mouvements.credit, false),
+        soldePdf(c.solde),
+      ],
+      'total',
+    );
+    solde += c.solde;
+  }
+  const montant = montantPdf(Math.abs(solde), false);
+  e.espace();
+  e.message(
+    solde === 0
+      ? `Au ${jour(etat.periode.au)}, le compte est soldé.`
+      : solde < 0
+        ? `Au ${jour(etat.periode.au)}, ${montant} FCFA ${proprietaire ? 'vous reviennent encore' : 'sont dus par MTM'}.`
+        : `Au ${jour(etat.periode.au)}, ${montant} FCFA restent dus à MTM.`,
+    NAVY,
+  );
+  if (appeles > 0)
+    e.message(
+      `Loyers appelés et pas encore encaissés : ${montantPdf(appeles, false)} FCFA. Ils vous seront crédités à leur encaissement.`,
+    );
+  return e.build();
+}

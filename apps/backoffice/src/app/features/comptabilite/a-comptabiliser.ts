@@ -41,6 +41,7 @@ type FormRegle = FormGroup<{
   tiersCode: FormControl<string>;
   sectionCode: FormControl<string | null>;
   taxeCode: FormControl<string | null>;
+  depuis: FormControl<string>;
 }>;
 
 /**
@@ -279,6 +280,7 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
         tiersCode: f.tiersCode.trim() || null,
         sectionCode: f.sectionCode,
         ...(r.avecTaxe ? { taxeCode: f.taxeCode } : {}),
+        ...(r.avecDepuis ? { depuis: f.depuis || null } : {}),
       })
       .subscribe({
         next: (maj) => {
@@ -303,6 +305,7 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
         tiersCode: new FormControl(r.tiers?.code ?? '', { nonNullable: true }),
         sectionCode: new FormControl<string | null>(r.section?.code ?? null),
         taxeCode: new FormControl<string | null>(r.taxe?.code ?? null),
+        depuis: new FormControl(r.depuis ?? '', { nonNullable: true }),
       });
       if (!this.peutRegler) f.disable();
       this.formsRegles.set(r.code, f);

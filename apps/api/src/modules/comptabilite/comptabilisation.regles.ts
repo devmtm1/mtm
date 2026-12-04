@@ -11,6 +11,7 @@ export const SOURCES_EVENEMENT = [
   'operation_financiere',
   'mouvement_fonds',
   'paiement_loyer',
+  'appel_loyer',
   'paiement_sejour',
   'caution_bail',
   'caution_sejour',
@@ -48,6 +49,8 @@ export interface DefinitionRegle {
   contrepartie: boolean;
   /** La règle porte une taxe (la TVA sur les honoraires de gestion). */
   taxe?: boolean;
+  /** La règle porte une date de départ (l'appel des loyers). */
+  depuis?: boolean;
   aide: string;
 }
 
@@ -118,6 +121,13 @@ export const REGLES: readonly DefinitionRegle[] = [
     intitule: 'Loyer encaissé',
     contrepartie: false,
     aide: 'Caisse ou banque au débit ; le locataire est mouvementé puis soldé ; le propriétaire (compte collectif des propriétaires) est crédité du loyer, puis débité des honoraires.',
+  },
+  {
+    code: 'appel_loyer',
+    intitule: 'Appel de loyer',
+    contrepartie: false,
+    depuis: true,
+    aide: 'Facultatif. À chaque échéance, le locataire est débité du loyer et ce compte d’attente (loyers appelés pour les mandants) crédité ; à l’encaissement, le compte d’attente est soldé au profit du propriétaire. Les loyers impayés apparaissent alors dans la balance âgée. Un journal est obligatoire (opérations diverses ou ventes). Vide : les loyers ne sont écrits qu’à l’encaissement.',
   },
   {
     code: 'encaissement_sejour',
@@ -396,13 +406,16 @@ export function lignesEncaissementLocatif(e: {
   } | null;
   /** « Honoraires de gestion » pour un loyer, « Commission » pour une vente. */
   intituleHonoraires?: string;
+  /** Le compte d'attente des loyers appelés, quand l'échéance a été appelée. */
+  appel?: CompteLigne | null;
 }): LigneProposee[] {
   const lignes: LigneProposee[] = [
     ligne(e.tresorerie, e.libelle, e.montant, 0),
   ];
   if (e.locataire) {
     lignes.push(ligne(e.locataire, e.libelle, 0, e.montant));
-    lignes.push(ligne(e.locataire, e.libelle, e.montant, 0));
+    // Loyer appelé : le compte d'attente, crédité à l'échéance, est soldé ; sinon le locataire l'est dans la pièce.
+    lignes.push(ligne(e.appel ?? e.locataire, e.libelle, e.montant, 0));
   }
   lignes.push(ligne(e.proprietaire, e.libelle, 0, e.montant));
   const h = e.honoraires;
@@ -420,6 +433,19 @@ export function lignesEncaissementLocatif(e: {
     }
   }
   return lignes;
+}
+
+/** L'appel d'un loyer à son échéance : le locataire au débit, le compte d'attente des loyers appelés au crédit. */
+export function lignesAppelLoyer(a: {
+  montant: number;
+  libelle: string;
+  locataire: CompteLigne;
+  attente: CompteLigne;
+}): LigneProposee[] {
+  return [
+    ligne(a.locataire, a.libelle, a.montant, 0),
+    ligne(a.attente, a.libelle, 0, a.montant),
+  ];
 }
 
 /**

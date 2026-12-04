@@ -41,6 +41,8 @@ Les règles naissent vides ; aucun numéro de compte n'est inventé. Il faut, av
 
 Tant que ce n'est pas fait, les opérations attendent dans « En erreur » avec ce qu'il faut régler. Une fois le réglage fait, « Retraiter » les propose.
 
+Facultatif : l'**appel des loyers** (étape 11), qui débite le locataire à chaque échéance au lieu d'attendre l'encaissement, pour suivre les retards dans la balance âgée. Voir [lettrage.md](lettrage.md).
+
 ## Essai en local
 
 `npm run dev:local` prépare, à titre d'exemple à confirmer par l'expert-comptable : les collectifs 411100 et 471100, les honoraires sur 7061 avec TVA18, les cautions sur 1651, et un loyer de décembre encaissé et validé.

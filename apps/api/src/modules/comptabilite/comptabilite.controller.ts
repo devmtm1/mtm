@@ -77,6 +77,15 @@ import {
 } from './dto/comptabilisation.dto';
 import { ChargerBalanceDto } from './dto/reprise.dto';
 import { RepriseService } from './reprise.service';
+import { AppelsLoyerService } from './appels-loyer';
+import {
+  BalanceAgeeDto,
+  LettrageAutomatiqueDto,
+  LettrerDto,
+  ListerLettrageDto,
+} from './dto/lettrage.dto';
+import { LettrageService } from './lettrage.service';
+import { FiltreEtatDto } from './dto/etats.dto';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -90,6 +99,8 @@ export class ComptabiliteController {
     private readonly etats: EtatsService,
     private readonly moteur: ComptabilisationService,
     private readonly reprise: RepriseService,
+    private readonly appels: AppelsLoyerService,
+    private readonly lettrage: LettrageService,
   ) {}
 
   @Get('exercices')
@@ -620,7 +631,9 @@ export class ComptabiliteController {
 
   @Post('a-comptabiliser/traiter')
   @RequirePermissions('comptabilite:valider')
-  traiterEvenements() {
+  async traiterEvenements() {
+    // Les loyers échus depuis le dernier passage sont appelés avant le traitement.
+    await this.appels.deposer();
     return this.moteur.traiter();
   }
 
@@ -707,5 +720,81 @@ export class ComptabiliteController {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mois))
       throw new BadRequestException('Le mois s’écrit AAAA-MM.');
     return this.reprise.reprendreMois(mois, user);
+  }
+
+  // ---------------------------------------------------------------- lettrage et suivi des tiers
+
+  /** Les comptes lettrables qui ont des écritures validées. */
+  @Get('lettrage/comptes')
+  @RequirePermissions('comptabilite:consulter')
+  comptesLettrables() {
+    return this.lettrage.comptes();
+  }
+
+  /** Les tiers d'un compte collectif, avec ce qui leur reste à lettrer. */
+  @Get('lettrage/comptes/:numero/tiers')
+  @RequirePermissions('comptabilite:consulter')
+  tiersDuCompte(@Param('numero') numero: string) {
+    return this.lettrage.tiersDuCompte(numero);
+  }
+
+  /** Les lignes validées d'un compte (et d'un tiers), avec leur lettrage. */
+  @Get('lettrage')
+  @RequirePermissions('comptabilite:consulter')
+  lignesALettrer(@Query() q: ListerLettrageDto) {
+    return this.lettrage.lignes({
+      compteNumero: q.compte,
+      tiersCode: q.tiers,
+      nonLettrees: q.nonLettrees ?? false,
+    });
+  }
+
+  /** Lettre une sélection : complète si elle est soldée, partielle sinon. */
+  @Post('lettrage')
+  @RequirePermissions('comptabilite:valider')
+  lettrer(@Body() dto: LettrerDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.lettrage.lettrer(dto.ligneIds, user);
+  }
+
+  /** Lettrage automatique par référence puis par montant, sur un compte (et un tiers) ou sur tous. */
+  @Post('lettrage/automatique')
+  @RequirePermissions('comptabilite:valider')
+  lettrageAutomatique(
+    @Body() dto: LettrageAutomatiqueDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.lettrage.automatique(dto, user);
+  }
+
+  @Delete('lettrage/:id')
+  @RequirePermissions('comptabilite:valider')
+  delettrer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.lettrage.delettrer(id, user);
+  }
+
+  /** La balance âgée des tiers, arrêtée à une date. */
+  @Get('balance-agee')
+  @RequirePermissions('comptabilite:consulter')
+  balanceAgee(@Query() q: BalanceAgeeDto) {
+    return this.lettrage.balanceAgee({
+      au: q.au,
+      type: q.type,
+      compteNumero: q.compte,
+    });
+  }
+
+  /** Le relevé du compte d'un tiers en PDF ; pour un propriétaire, le compte rendu de gestion. */
+  @Get('tiers/:code/releve')
+  @RequirePermissions('comptabilite:exporter')
+  releveTiers(
+    @Param('code') code: string,
+    @Query() filtre: FiltreEtatDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.etats.releveTiers(code, filtre, user), reponse);
   }
 }

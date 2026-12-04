@@ -762,7 +762,77 @@ export interface RegleComptabilisation {
   /** La règle porte une taxe (la TVA sur les honoraires de gestion). */
   avecTaxe: boolean;
   taxe: { code: string; intitule: string; taux: number } | null;
+  /** La règle porte une date de départ (l'appel des loyers). */
+  avecDepuis: boolean;
+  depuis: string | null;
   incomplete: boolean;
+}
+
+// ---------------------------------------------------------------- lettrage et suivi des tiers
+
+export interface CompteLettrable {
+  numero: string;
+  intitule: string;
+  collectif: boolean;
+}
+
+export interface TiersALettrer {
+  code: string;
+  intitule: string;
+  type: TypeTiers;
+  lignesOuvertes: number;
+  /** Débit moins crédit des lignes non lettrées (ou d'un lettrage partiel), en francs. */
+  nonLettre: number;
+}
+
+export interface LettrageLigne {
+  id: string;
+  /** « A », « B »… ; en minuscules pour un lettrage partiel. */
+  code: string;
+  complet: boolean;
+}
+
+export interface LigneALettrer {
+  id: string;
+  date: string;
+  echeance: string | null;
+  pieceId: string;
+  piece: string | null;
+  reference: string | null;
+  libelle: string;
+  debit: number;
+  credit: number;
+  lettrage: LettrageLigne | null;
+}
+
+export interface ListeLettrage {
+  compte: CompteLettrable & { lettrable: boolean };
+  tiers: { code: string; intitule: string } | null;
+  lignes: LigneALettrer[];
+  totaux: { debit: number; credit: number; solde: number; nonLettre: number };
+}
+
+export type TrancheAge = 'a_echoir' | 'j0_30' | 'j31_60' | 'j61_90' | 'plus_90';
+
+export interface RelancesTiers {
+  envoyees: number;
+  aEnvoyer: number;
+  derniere: string | null;
+}
+
+export interface LigneBalanceAgee {
+  tiers: { code: string; intitule: string; type: TypeTiers };
+  compteNumero: string;
+  solde: number;
+  tranches: Record<TrancheAge, number>;
+  relances: RelancesTiers | null;
+}
+
+export interface BalanceAgee {
+  au: string;
+  tranches: { cle: TrancheAge; libelle: string }[];
+  lignes: LigneBalanceAgee[];
+  totaux: Record<TrancheAge | 'solde', number>;
 }
 
 export interface ResultatLot {
@@ -1127,9 +1197,61 @@ export class ComptabiliteApiService {
       tiersCode: string | null;
       sectionCode: string | null;
       taxeCode?: string | null;
+      depuis?: string | null;
     },
   ): Observable<RegleComptabilisation> {
     return this.http.put<RegleComptabilisation>(`${this.baseUrl}/regles-comptabilisation/${code}`, regle);
+  }
+
+  // ---------------------------------------------------------------- lettrage et suivi des tiers
+
+  comptesLettrables(): Observable<CompteLettrable[]> {
+    return this.http.get<CompteLettrable[]>(`${this.baseUrl}/lettrage/comptes`);
+  }
+
+  tiersALettrer(compte: string): Observable<TiersALettrer[]> {
+    return this.http.get<TiersALettrer[]>(
+      `${this.baseUrl}/lettrage/comptes/${encodeURIComponent(compte)}/tiers`,
+    );
+  }
+
+  lignesALettrer(filtre: { compte: string; tiers?: string | null; nonLettrees?: boolean }): Observable<ListeLettrage> {
+    let params = new HttpParams().set('compte', filtre.compte);
+    if (filtre.tiers) params = params.set('tiers', filtre.tiers);
+    if (filtre.nonLettrees) params = params.set('nonLettrees', 'true');
+    return this.http.get<ListeLettrage>(`${this.baseUrl}/lettrage`, { params });
+  }
+
+  lettrer(ligneIds: string[]): Observable<LettrageLigne & { compteNumero: string }> {
+    return this.http.post<LettrageLigne & { compteNumero: string }>(`${this.baseUrl}/lettrage`, { ligneIds });
+  }
+
+  lettrageAutomatique(cible: {
+    compteNumero?: string | null;
+    tiersCode?: string | null;
+  }): Observable<{ lettrages: number; lignes: number }> {
+    return this.http.post<{ lettrages: number; lignes: number }>(`${this.baseUrl}/lettrage/automatique`, {
+      ...(cible.compteNumero ? { compteNumero: cible.compteNumero } : {}),
+      ...(cible.tiersCode ? { tiersCode: cible.tiersCode } : {}),
+    });
+  }
+
+  delettrer(id: string): Observable<{ delettre: boolean; lignes: number }> {
+    return this.http.delete<{ delettre: boolean; lignes: number }>(`${this.baseUrl}/lettrage/${id}`);
+  }
+
+  balanceAgee(filtre: { au?: string | null; type?: TypeTiers | null; compte?: string | null }): Observable<BalanceAgee> {
+    let params = new HttpParams();
+    for (const [cle, valeur] of Object.entries(filtre)) if (valeur) params = params.set(cle, valeur);
+    return this.http.get<BalanceAgee>(`${this.baseUrl}/balance-agee`, { params });
+  }
+
+  /** Le relevé du compte d'un tiers en PDF ; pour un propriétaire, son compte rendu de gestion. */
+  releveTiers(code: string, filtre: FiltreEtat = {}): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/tiers/${encodeURIComponent(code)}/releve`, {
+      params: paramsEtat(filtre),
+      responseType: 'blob',
+    });
   }
 
   // ---------------------------------------------------------------- reprise à la date de bascule

@@ -508,6 +508,19 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/tiers-fiche').then((m) => m.TiersFichePage),
       },
       {
+        path: 'comptabilite/lettrage',
+        title: 'Lettrage',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/lettrage').then((m) => m.LettragePage),
+      },
+      {
+        path: 'comptabilite/balance-agee',
+        title: 'Balance âgée des tiers',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/balance-agee').then((m) => m.BalanceAgeePage),
+      },
+      {
         path: 'comptabilite/reprise',
         title: 'Reprise à la date de bascule',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

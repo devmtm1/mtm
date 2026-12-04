@@ -7,7 +7,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { LucideArrowLeft, LucideExternalLink, LucideMoon, LucideSun } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideExternalLink,
+  LucideFileText,
+  LucideMoon,
+  LucideSun,
+} from '@lucide/angular';
 import { of, switchMap } from 'rxjs';
 import type { AvecModifications } from '../../core/guards/modifications-non-enregistrees.guard';
 import {
@@ -20,6 +26,7 @@ import {
 } from '../../core/services/api/comptabilite-api.service';
 import { SessionService } from '../../core/services/session.service';
 import { NotificationService } from '../../shared/services/notification.service';
+import { downloadBlob } from '../../shared/utils/download';
 import { ChoixCompte } from './choix-compte';
 
 /** Où ouvrir la fiche d'un tiers dans l'ERP. */
@@ -52,6 +59,7 @@ export function lienFiche(fiche: CompteTiersDetail['fiche']): string[] | null {
     ChoixCompte,
     LucideArrowLeft,
     LucideExternalLink,
+    LucideFileText,
     LucideMoon,
     LucideSun,
   ],
@@ -75,6 +83,9 @@ export class TiersFichePage implements OnInit, AvecModifications {
   private readonly fb = inject(FormBuilder);
 
   protected readonly peutModifier = this.session.hasPermission('comptabilite:modifier');
+  protected readonly peutExporter = this.session.hasPermission('comptabilite:exporter');
+  /** Le relevé est en cours de téléchargement. */
+  protected readonly releve = signal(false);
   protected readonly modes = MODES_REGLEMENT;
 
   protected readonly loading = signal(true);
@@ -126,6 +137,23 @@ export class TiersFichePage implements OnInit, AvecModifications {
 
   aDesModifications(): boolean {
     return this.form.dirty || this.formFournisseur.dirty || this.collectifModifie();
+  }
+
+  /** Le relevé du compte du tiers en PDF ; pour un propriétaire, son compte rendu de gestion. */
+  protected telechargerReleve(): void {
+    const t = this.tiers();
+    if (!t) return;
+    this.releve.set(true);
+    this.api.releveTiers(t.code).subscribe({
+      next: (blob) => {
+        this.releve.set(false);
+        downloadBlob(blob, `releve-${t.code}.pdf`);
+      },
+      error: (error: unknown) => {
+        this.releve.set(false);
+        this.notify.error(error, 'Relevé impossible');
+      },
+    });
   }
 
   protected peutEnregistrer(): boolean {

@@ -125,3 +125,21 @@ tr.is-refusee td {
 .table-regles td:first-child {
   min-width: 320px;
 }
+
+.champ-depuis {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: var(--mtm-fs-sm);
+  color: var(--mtm-text-muted);
+
+  input {
+    width: 160px;
+    padding: 6px 8px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+    color: var(--mtm-text);
+    font: inherit;
+  }
+}

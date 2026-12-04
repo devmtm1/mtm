@@ -8,8 +8,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CompanyProfileService } from '../company/company-profile.service';
 import { excelBalance, excelGrandLivre, excelJournaux } from './etats-excel';
-import { renderBalance, renderGrandLivre, renderJournaux } from './etats-pdf';
+import {
+  renderBalance,
+  renderGrandLivre,
+  renderJournaux,
+  renderReleveTiers,
+} from './etats-pdf';
 import { aujourdhui, isoJour, lireJour } from './comptabilite.regles';
+import { modeAppel } from './appels-loyer';
 import { normaliserNumero } from './comptes.regles';
 import {
   LIGNES_MAX_ETAT,
@@ -45,6 +51,8 @@ export interface FiltreComptes extends FiltreEtat {
   classe?: number;
   /** Un tiers seul (grand livre auxiliaire). */
   tiersCode?: string;
+  /** Comptes écartés d'un état par tiers (le compte d'attente des loyers appelés, dans un compte rendu de gestion). */
+  exclureComptes?: string[];
 }
 
 export interface FiltreJournaux extends FiltreEtat {
@@ -146,6 +154,71 @@ export class EtatsService {
     };
   }
 
+  /**
+   * Le relevé du compte d'un tiers en PDF (pour un propriétaire, le compte rendu de gestion) : son grand livre sur la
+   * période, pièces validées seulement. Tracé dans l'historique des actions.
+   */
+  async releveTiers(
+    code: string,
+    filtre: FiltreEtat,
+    user: { id: string },
+  ): Promise<{ nom: string; type: string; contenu: Buffer }> {
+    const tiers = await this.prisma.compteTiers.findUnique({
+      where: { code: code.trim().toUpperCase() },
+      select: { id: true, code: true, intitule: true, type: true },
+    });
+    if (!tiers) throw new NotFoundException('Ce tiers n’existe pas.');
+    // Le compte rendu d'un propriétaire ne compte que ce qui a été encaissé pour lui : les loyers appelés et pas
+    // encore encaissés (compte d'attente) sont rappelés à part.
+    const attente =
+      tiers.type === 'proprietaire'
+        ? ((await modeAppel(this.prisma))?.compteNumero ?? null)
+        : null;
+    const gl = await this.grandLivre({
+      ...filtre,
+      brouillard: false,
+      type: 'tiers',
+      tiersCode: tiers.code,
+      exclureComptes: attente ? [attente] : [],
+    });
+    let appeles = 0;
+    if (attente) {
+      const s = await this.prisma.ligneEcriture.aggregate({
+        where: {
+          compteNumero: attente,
+          tiersId: tiers.id,
+          piece: {
+            statut: 'validee',
+            exerciceId: gl.periode.exercice.id,
+            date: { lte: lireJour(gl.periode.au)! },
+          },
+        },
+        _sum: { debit: true, credit: true },
+      });
+      appeles =
+        (depuisDecimal(s._sum.credit ?? 0) - depuisDecimal(s._sum.debit ?? 0)) /
+        100;
+    }
+    const contenu = renderReleveTiers(
+      gl,
+      tiers,
+      await this.societe.getSociete(),
+      appeles,
+    );
+    await this.audit.record({
+      userId: user.id,
+      action: 'comptabilite.releve_tiers_exporte',
+      entityType: 'CompteTiers',
+      entityId: tiers.id,
+      newValue: { tiers: tiers.code, du: gl.periode.du, au: gl.periode.au },
+    });
+    return {
+      nom: `releve-${tiers.code}-${gl.periode.du}-${gl.periode.au}.pdf`,
+      type: 'application/pdf',
+      contenu,
+    };
+  }
+
   // ---------------------------------------------------------------- période
 
   async periode(f: FiltreEtat): Promise<PeriodeEtat> {
@@ -228,7 +301,9 @@ export class EtatsService {
     const type = f.type ?? 'general';
     const mouvements = await this.mouvements(p, f, type);
     const cles = mouvements.map((m) => m.mouvements.cle);
-    const ecritures = cles.length ? await this.ecritures(p, type, cles) : [];
+    const ecritures = cles.length
+      ? await this.ecritures(p, type, cles, f.exclureComptes ?? [])
+      : [];
     if (ecritures.length > LIGNES_MAX_ETAT) {
       throw new BadRequestException(
         `Plus de ${LIGNES_MAX_ETAT} écritures : précisez les comptes ou raccourcissez la période.`,
@@ -456,6 +531,10 @@ export class EtatsService {
         Prisma.sql`AND t."code" = ${f.tiersCode.trim().toUpperCase()}`,
       );
     }
+    if (f.exclureComptes?.length)
+      filtres.push(
+        Prisma.sql`AND l."compteNumero" <> ALL(${f.exclureComptes}::text[])`,
+      );
     const lignes = await this.prisma.$queryRaw<Ligne[]>`
       SELECT ${cle} AS "cle", ${intitule} AS "intitule",
              COALESCE(SUM(CASE WHEN p."date" < ${du} THEN l."debit" END), 0) AS "avantDebit",
@@ -488,6 +567,7 @@ export class EtatsService {
     p: PeriodeEtat,
     type: 'general' | 'tiers',
     cles: string[],
+    exclure: string[] = [],
   ) {
     const statuts = p.brouillard ? ['validee', 'brouillard'] : ['validee'];
     const cle =
@@ -513,6 +593,7 @@ export class EtatsService {
          AND p."date" >= ${lireJour(p.du)!} AND p."date" <= ${lireJour(p.au)!}
          AND p."statut" = ANY(${statuts}::text[])
          AND ${filtre}
+         AND l."compteNumero" <> ALL(${exclure}::text[])
        ORDER BY 1, p."date", j."code", p."numero" NULLS LAST, p."createdAt", l."ordre"
        LIMIT ${LIGNES_MAX_ETAT + 1}`;
   }

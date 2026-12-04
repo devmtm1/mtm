@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { MAX_TAILLE_IMPORT } from '../terrains/import/lecture-tableur';
+import { AppelsLoyerService } from './appels-loyer';
 import { ComptabilisationService } from './comptabilisation.service';
 import { isoJour } from './comptabilite.regles';
 import { lireFichierImport } from './comptes.service';
@@ -57,6 +58,7 @@ export class RepriseService {
     private readonly pieces: PiecesService,
     private readonly comptabilisation: ComptabilisationService,
     private readonly audit: AuditService,
+    private readonly appels: AppelsLoyerService,
   ) {}
 
   // ---------------------------------------------------------------- état
@@ -477,6 +479,8 @@ export class RepriseService {
     ]);
 
     const c: Candidat[] = [];
+    // Les loyers appelés du mois, si l'appel des loyers est réglé.
+    c.push(...(await this.appels.aDeposer({ debut, fin })).versions);
     for (const o of operations)
       c.push({
         source: 'operation_financiere',
