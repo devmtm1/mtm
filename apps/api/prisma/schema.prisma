@@ -3814,6 +3814,7 @@ model CompteGeneral {
   rattachements    RattachementCategorie[]
   comptesTresorerie CompteTresorerie[]
   lignes            LigneEcriture[]
+  regles            RegleComptabilisation[]
 
   @@index([classe])
   @@map("compta_comptes")
@@ -3842,6 +3843,7 @@ model JournalComptable {
   compteurs CompteurJournal[]
   pieces    PieceComptable[]
   modeles   ModeleSaisie[]
+  regles    RegleComptabilisation[]
 
   @@map("compta_journaux")
 }
@@ -3897,6 +3899,7 @@ model SectionAnalytique {
   rattachements RattachementCategorie[]
   articles      ArticleComptable[]
   lignes        LigneEcriture[]
+  regles        RegleComptabilisation[]
 
   @@map("compta_sections")
 }
@@ -3974,6 +3977,7 @@ model CompteTiers {
   updatedAt             DateTime       @updatedAt
 
   lignes LigneEcriture[]
+  regles RegleComptabilisation[]
 
   @@index([type])
   @@index([intitule])
@@ -4055,7 +4059,7 @@ model PieceComptable {
   contrePasseDe        PieceComptable?   @relation("ContrePassation", fields: [contrePasseDeId], references: [id], onDelete: Restrict)
   contrePassePar       PieceComptable?   @relation("ContrePassation")
   motifContrePassation String?
-  /// saisie (à la main) ; les opérations de l'ERP arriveront avec le moteur de comptabilisation.
+  /// saisie (à la main) | evenement (proposée par le moteur de comptabilisation, depuis une opération de l'ERP).
   origine              String            @default("saisie")
   createdById          String?
   valideeLe            DateTime?
@@ -4063,7 +4067,8 @@ model PieceComptable {
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
-  lignes LigneEcriture[]
+  lignes    LigneEcriture[]
+  evenement EvenementComptable?
 
   @@unique([journalId, exerciceId, numero])
   @@index([statut, date])
@@ -4114,4 +4119,56 @@ model ModeleSaisie {
   updatedAt   DateTime          @updatedAt
 
   @@map("compta_modeles_saisie")
+}
+
+/// Un événement comptable : une opération de l'ERP (opération financière validée, mouvement de fonds confirmé…) l'écrit
+/// dans la même transaction qu'elle-même, donc rien ne se perd. Le moteur de comptabilisation en fait une pièce au
+/// brouillard. La clé (source, opération, nature) est unique : une opération ne se comptabilise jamais deux fois.
+model EvenementComptable {
+  id         String          @id @default(uuid())
+  /// operation_financiere | mouvement_fonds
+  source     String
+  sourceId   String
+  /// validation (opération financière validée) | confirmation (mouvement de fonds confirmé)
+  type       String
+  cle        String          @unique
+  date       DateTime        @db.Date
+  libelle    String
+  montant    Decimal         @db.Decimal(15, 2)
+  /// a_traiter | comptabilise | erreur | ignore
+  statut     String          @default("a_traiter")
+  /// Pourquoi l'événement n'a pas pu devenir une pièce (compte manquant, mois clôturé…), ou pourquoi il est ignoré.
+  erreur     String?
+  tentatives Int             @default(0)
+  pieceId    String?         @unique
+  piece      PieceComptable? @relation(fields: [pieceId], references: [id], onDelete: SetNull)
+  traiteLe   DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([statut, createdAt])
+  @@index([source, sourceId])
+  @@map("compta_evenements")
+}
+
+/// Une règle de comptabilisation, l'équivalent des modèles de saisie de Sage pour les opérations de l'ERP : le journal
+/// (sinon celui du compte de trésorerie), et pour ce que l'opération ne dit pas elle-même, le compte de contrepartie,
+/// son tiers et sa section. Les comptes des catégories et des caisses viennent des rattachements.
+model RegleComptabilisation {
+  id           String             @id @default(uuid())
+  /// depense, recette, depense_avance, transfert, remise_fonds, avance, remboursement…
+  code         String             @unique
+  journalId    String?
+  journal      JournalComptable?  @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  compteNumero String?
+  compte       CompteGeneral?     @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  tiersId      String?
+  tiers        CompteTiers?       @relation(fields: [tiersId], references: [id], onDelete: SetNull)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  modifieParId String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@map("compta_regles")
 }

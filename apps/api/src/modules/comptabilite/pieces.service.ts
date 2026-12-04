@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -313,6 +314,16 @@ export class PiecesService {
     const piece = await this.prisma.$transaction(async (tx) => {
       const actuelle = await this.verrouiller(tx, id);
       this.auBrouillard(actuelle.statut, 'se supprime');
+      // Une pièce proposée par le moteur qu'on supprime : son événement passe en « ignoré », il ne se perd pas et
+      // peut être retraité.
+      await tx.evenementComptable.updateMany({
+        where: { pieceId: id },
+        data: {
+          statut: 'ignore',
+          pieceId: null,
+          erreur: `La pièce proposée a été supprimée le ${new Date().toLocaleDateString('fr-FR')} : retraitez l’événement pour la proposer à nouveau.`,
+        },
+      });
       await tx.pieceComptable.delete({ where: { id } });
       return actuelle;
     });
@@ -341,6 +352,93 @@ export class PiecesService {
       numero: numero.affiche,
     });
     return this.detail(id);
+  }
+
+  /** Valide plusieurs pièces du brouillard, une à une : celles qui échouent disent pourquoi, les autres passent. */
+  async validerLot(ids: string[], user: Utilisateur) {
+    const validees: { id: string; numero: string }[] = [];
+    const refusees: { id: string; message: string }[] = [];
+    for (const id of [...new Set(ids)]) {
+      try {
+        const numero = await this.prisma.$transaction(async (tx) => {
+          const piece = await this.verrouiller(tx, id);
+          this.auBrouillard(piece.statut, 'se valide');
+          return this.validerDans(tx, piece.id, user.id);
+        });
+        validees.push({ id, numero: numero.affiche });
+        await this.tracer(user, 'comptabilite.piece.validated', id, {
+          numero: numero.affiche,
+          lot: true,
+        });
+      } catch (erreur) {
+        if (!(erreur instanceof HttpException)) throw erreur;
+        refusees.push({ id, message: erreur.message });
+      }
+    }
+    return { validees, refusees };
+  }
+
+  /**
+   * Une pièce proposée par le moteur de comptabilisation, au brouillard, dans la transaction du moteur. Les lignes sont
+   * contrôlées comme une saisie : une erreur (compte inconnu, tiers manquant, mois clôturé) remonte avec son message.
+   */
+  async creerProposee(
+    tx: PrismaTransaction,
+    p: {
+      journalId: string;
+      date: Date;
+      libelle: string;
+      reference: string | null;
+      lignes: ReadonlyArray<{
+        compteNumero: string;
+        tiersCode: string | null;
+        sectionCode: string | null;
+        libelle: string;
+        debit: number;
+        credit: number;
+      }>;
+      contrePasseDeId?: string | null;
+      motifContrePassation?: string | null;
+    },
+  ): Promise<string> {
+    const journal = await tx.journalComptable.findUnique({
+      where: { id: p.journalId },
+    });
+    if (!journal) throw new BadRequestException('Ce journal n’existe pas.');
+    if (journal.statut !== 'actif')
+      throw new BadRequestException(
+        `Le journal ${journal.code} est en sommeil.`,
+      );
+    const periode = await this.exercices.periodeOuvertePour(p.date);
+    const lignes = await this.resoudre(
+      tx,
+      p.lignes.map((l) => ({ ...l, echeance: null })),
+    );
+    const erreur =
+      erreurEquilibre(lignes) ??
+      erreurJournalDeLaPiece(
+        journal,
+        lignes.map((l) => l.compteNumero),
+      );
+    if (erreur) throw new BadRequestException(erreur);
+    const t = totaux(lignes);
+    const piece = await tx.pieceComptable.create({
+      data: {
+        journalId: journal.id,
+        exerciceId: periode.exerciceId,
+        periodeId: periode.id,
+        date: p.date,
+        libelle: p.libelle.slice(0, 200),
+        reference: p.reference?.slice(0, 100) ?? null,
+        totalDebit: versDecimal(t.debit),
+        totalCredit: versDecimal(t.credit),
+        origine: 'evenement',
+        contrePasseDeId: p.contrePasseDeId ?? null,
+        motifContrePassation: p.motifContrePassation ?? null,
+        lignes: { create: lignes.map((l) => this.donneesLigne(l)) },
+      },
+    });
+    return piece.id;
   }
 
   /**

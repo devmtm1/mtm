@@ -18,6 +18,7 @@ import {
   QueryOperationsDto,
   UpdateOperationDto,
 } from './dto/finances.dto';
+import { deposerEvenement } from '../comptabilite/evenements.depot';
 import { PeriodesFinancieresService } from './periodes.service';
 import {
   LIBELLES_NIVEAU,
@@ -273,14 +274,26 @@ export class OperationsFinancieresService {
     }
     await this.verifierAvantValidation(operation, user);
     await this.periodes.assertOuverte(operation.date);
-    const validee = await this.prisma.operationFinanciere.update({
-      where: { id },
-      data: {
-        statut: 'validee',
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
-      include: INCLUDE,
+    // L'événement comptable part dans la même transaction : l'opération validée ne peut pas manquer à la comptabilité.
+    const validee = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.operationFinanciere.update({
+        where: { id },
+        data: {
+          statut: 'validee',
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+        include: INCLUDE,
+      });
+      await deposerEvenement(tx, {
+        source: 'operation_financiere',
+        sourceId: id,
+        type: 'validation',
+        date: maj.date,
+        libelle: maj.libelle,
+        montant: maj.montant,
+      });
+      return maj;
     });
     return this.presenter(validee);
   }

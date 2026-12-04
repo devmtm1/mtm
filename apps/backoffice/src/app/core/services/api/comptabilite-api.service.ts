@@ -633,6 +633,67 @@ export interface JournauxEtat {
   totaux: Sens;
 }
 
+// ---------------------------------------------------------------- comptabilisation
+
+export type StatutEvenement = 'a_traiter' | 'comptabilise' | 'erreur' | 'ignore';
+
+/** L'opération de l'ERP d'où vient un événement : OP-2026-000123, MF-2026-000004. */
+export interface SourceEvenement {
+  type: 'operation_financiere' | 'mouvement_fonds';
+  libelle: string;
+  numero: string | null;
+  lien: string | null;
+}
+
+export interface EvenementComptable {
+  id: string;
+  statut: StatutEvenement;
+  date: string;
+  libelle: string;
+  montant: number;
+  /** Ce qu'il faut régler (erreur), ou pourquoi l'événement est écarté (ignoré). */
+  erreur: string | null;
+  tentatives: number;
+  pieceId: string | null;
+  traiteLe: string | null;
+  source: SourceEvenement;
+}
+
+export interface PieceProposee {
+  id: string;
+  date: string;
+  journal: { code: string; intitule: string };
+  libelle: string;
+  reference: string | null;
+  montant: number;
+  contrePassation: boolean;
+  source: SourceEvenement | null;
+}
+
+export interface TableauComptabilisation {
+  compteurs: Record<StatutEvenement, number> & { proposees: number };
+  pieces: PieceProposee[];
+  evenements: EvenementComptable[];
+}
+
+export interface RegleComptabilisation {
+  code: string;
+  intitule: string;
+  aide: string;
+  /** La règle doit fournir un compte de contrepartie. */
+  contrepartie: boolean;
+  journal: { id: string; code: string; intitule: string } | null;
+  compte: { numero: string; intitule: string } | null;
+  tiers: { code: string; intitule: string } | null;
+  section: { code: string; intitule: string } | null;
+  incomplete: boolean;
+}
+
+export interface ResultatLot {
+  validees: { id: string; numero: string }[];
+  refusees: { id: string; message: string }[];
+}
+
 /** Comptabilité générale SYSCOHADA : exercices et périodes, plan comptable, journaux, taxes, analytique, articles. */
 @Injectable({ providedIn: 'root' })
 export class ComptabiliteApiService {
@@ -951,6 +1012,47 @@ export class ComptabiliteApiService {
       params: paramsEtat(filtre).set('format', format),
       responseType: 'blob',
     });
+  }
+
+  // ---------------------------------------------------------------- comptabilisation
+
+  aComptabiliser(): Observable<TableauComptabilisation> {
+    return this.http.get<TableauComptabilisation>(`${this.baseUrl}/a-comptabiliser`);
+  }
+
+  traiterEvenements(): Observable<{ comptabilises: number; erreurs: number }> {
+    return this.http.post<{ comptabilises: number; erreurs: number }>(
+      `${this.baseUrl}/a-comptabiliser/traiter`,
+      {},
+    );
+  }
+
+  retraiterEvenement(id: string): Observable<EvenementComptable> {
+    return this.http.post<EvenementComptable>(`${this.baseUrl}/evenements/${id}/retraiter`, {});
+  }
+
+  ignorerEvenement(id: string, motif: string): Observable<EvenementComptable> {
+    return this.http.post<EvenementComptable>(`${this.baseUrl}/evenements/${id}/ignorer`, { motif });
+  }
+
+  validerLot(ids: string[]): Observable<ResultatLot> {
+    return this.http.post<ResultatLot>(`${this.baseUrl}/pieces/valider-lot`, { ids });
+  }
+
+  reglesComptabilisation(): Observable<RegleComptabilisation[]> {
+    return this.http.get<RegleComptabilisation[]>(`${this.baseUrl}/regles-comptabilisation`);
+  }
+
+  modifierRegle(
+    code: string,
+    regle: {
+      journalId: string | null;
+      compteNumero: string | null;
+      tiersCode: string | null;
+      sectionCode: string | null;
+    },
+  ): Observable<RegleComptabilisation> {
+    return this.http.put<RegleComptabilisation>(`${this.baseUrl}/regles-comptabilisation/${code}`, regle);
   }
 }
 

@@ -8,6 +8,10 @@
  * pour essayer l'écran « À rattacher ».
  * Étape 5 : un fournisseur d'exemple (Senelec) ; sa facture de novembre (HA) et son règlement en caisse (CA1), validés ;
  * une facture de décembre restée au brouillard ; un modèle de saisie « Facture Senelec ».
+ * Étape 7 : les catégories « électricité et internet » (6052) et « transport » (6181) rattachées ; trois opérations de
+ * Finances validées en décembre et un dépôt de la caisse en banque, avec leurs événements comptables. Au premier passage
+ * du moteur (toutes les minutes), deux deviennent des pièces proposées ; la dépense de fournitures (catégorie non
+ * rattachée) et le dépôt en banque (banque non rattachée) restent en erreur, pour essayer « À comptabiliser ».
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -255,12 +259,80 @@ async function peuplerPieces(bd, auteur) {
   return 3;
 }
 
+/**
+ * Étape 7 : des opérations de Finances validées, avec l'événement que la validation dépose. Le moteur de l'API les
+ * transforme à son prochain passage. Les opérations d'essai portent le préfixe « [Essai compta] » : on les retire avant
+ * de les recréer.
+ */
+async function peuplerComptabilisation(bd) {
+  const auteur = (await bd.query(`SELECT id FROM users WHERE email = $1`, [COMPTE_CLOTURE])).rows[0]?.id;
+  const valideur = (await bd.query(`SELECT id FROM users WHERE email = $1`, [COMPTE_ESSAI])).rows[0]?.id;
+  const caisse = (await bd.query(`SELECT id FROM comptes_tresorerie WHERE code = 'CAISSE'`)).rows[0];
+  const banque = (await bd.query(`SELECT id FROM comptes_tresorerie WHERE type = 'banque' ORDER BY code LIMIT 1`)).rows[0];
+  if (!auteur || !valideur || !caisse) return 0;
+
+  for (const [categorie, compte] of [
+    ['electricite_internet', '6052'],
+    ['transport', '6181'],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_rattachements_categories (id, sens, categorie, "compteNumero", "updatedAt")
+       SELECT gen_random_uuid(), 'depense', $1, $2, now() WHERE EXISTS (SELECT 1 FROM compta_comptes WHERE numero = $2)`,
+      [categorie, compte],
+    );
+  }
+
+  await bd.query(`DELETE FROM operations_financieres WHERE libelle LIKE '[Essai compta]%'`);
+  await bd.query(`DELETE FROM mouvements_fonds WHERE motif LIKE '[Essai compta]%'`);
+  const operations = [
+    ['electricite_internet', '[Essai compta] Abonnement internet Orange — décembre', 45000, '2026-12-01'],
+    ['transport', '[Essai compta] Taxi pour la visite du chantier de Diamniadio', 12000, '2026-12-02'],
+    ['fournitures', '[Essai compta] Cartouches d’encre pour l’imprimante', 28500, '2026-12-03'],
+  ];
+  let n = 0;
+  for (const [categorie, libelle, montant, date] of operations) {
+    const op = await bd.query(
+      `INSERT INTO operations_financieres
+         (id, sens, activite, categorie, libelle, montant, date, "modePaiement", statut, "createdById",
+          "validatedById", "validatedAt", "compteId", "updatedAt")
+       VALUES (gen_random_uuid(), 'depense', 'general', $1, $2, $3, $4, 'especes', 'validee', $5, $6, now(), $7, now())
+       RETURNING id`,
+      [categorie, libelle, montant, date, auteur, valideur, caisse.id],
+    );
+    await deposer(bd, 'operation_financiere', op.rows[0].id, 'validation', date, libelle, montant);
+    n++;
+  }
+  if (banque) {
+    const libelle = '[Essai compta] Dépôt de la recette en banque';
+    const m = await bd.query(
+      `INSERT INTO mouvements_fonds
+         (id, type, "compteSourceId", "compteDestinationId", montant, date, motif, statut, "createdById",
+          "confirmeParId", "confirmeLe", "updatedAt")
+       VALUES (gen_random_uuid(), 'transfert', $1, $2, 150000, '2026-12-03', $3, 'confirme', $4, $5, now(), now())
+       RETURNING id`,
+      [caisse.id, banque.id, libelle, auteur, valideur],
+    );
+    await deposer(bd, 'mouvement_fonds', m.rows[0].id, 'confirmation', '2026-12-03', libelle, 150000);
+    n++;
+  }
+  return n;
+}
+
+/** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
+async function deposer(bd, source, sourceId, type, date, libelle, montant) {
+  await bd.query(
+    `INSERT INTO compta_evenements (id, source, "sourceId", type, cle, date, libelle, montant, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, now())`,
+    [source, sourceId, type, `${source}:${type}:${sourceId}`, date, libelle, montant],
+  );
+}
+
 export async function peuplerComptabilite({ urlBase }) {
   const bd = await connecter(urlBase);
   try {
     // Les pièces d'abord (TRUNCATE passe outre la protection des écritures validées : base jetable seulement), puis
     // les paramètres : ils pointent vers les exercices et les comptes.
-    await bd.query('TRUNCATE compta_lignes, compta_pieces, compta_modeles_saisie');
+    await bd.query('TRUNCATE compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie');
     for (const table of [
       'compta_collectifs_tiers',
       'compta_compteurs_journaux',
@@ -301,6 +373,7 @@ export async function peuplerComptabilite({ urlBase }) {
     await peuplerParametres(bd, awa ?? null);
     await peuplerTiers(bd);
     const pieces = await peuplerPieces(bd, awa ?? null);
+    const evenements = await peuplerComptabilisation(bd);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -309,6 +382,9 @@ export async function peuplerComptabilite({ urlBase }) {
       paramètres: 'journaux et sections usuels, TVA18 (exemple), caisse rattachée à 5711 (CA1)',
       'plan tiers': `${tiers} comptes`,
       pièces: pieces ? `${pieces} (2 validées en novembre, 1 au brouillard en décembre), modèle « Facture Senelec »` : 'aucune',
+      'à comptabiliser': evenements
+        ? `${evenements} opérations de Finances validées en décembre (2 deviendront des pièces, 2 restent en erreur)`
+        : 'aucune (pas d’utilisateur ou de caisse)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

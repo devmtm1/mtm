@@ -224,6 +224,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
           { label: 'États financiers', route: '/finances/etats', permission: 'finances:consulter' },
           { label: 'Rentabilité des chantiers', route: '/finances/chantiers', permission: 'finances:consulter' },
           { label: 'Clôtures mensuelles', route: '/finances/clotures', permission: 'finances:consulter' },
+          { label: 'À comptabiliser', route: '/comptabilite/a-comptabiliser', permission: 'comptabilite:consulter' },
           { label: 'Saisie des pièces', route: '/comptabilite/pieces', permission: 'comptabilite:consulter' },
           { label: 'États comptables', route: '/comptabilite/etats', permission: 'comptabilite:consulter' },
           { label: 'Plan comptable', route: '/comptabilite/plan', permission: 'comptabilite:consulter' },

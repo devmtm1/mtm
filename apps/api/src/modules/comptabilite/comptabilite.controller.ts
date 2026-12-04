@@ -69,6 +69,12 @@ import {
   FiltreJournauxDto,
 } from './dto/etats.dto';
 import { EtatsService } from './etats.service';
+import { ComptabilisationService } from './comptabilisation.service';
+import {
+  IgnorerEvenementDto,
+  ModifierRegleDto,
+  ValiderLotDto,
+} from './dto/comptabilisation.dto';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -80,6 +86,7 @@ export class ComptabiliteController {
     private readonly tiers: TiersService,
     private readonly pieces: PiecesService,
     private readonly etats: EtatsService,
+    private readonly moteur: ComptabilisationService,
   ) {}
 
   @Get('exercices')
@@ -448,6 +455,16 @@ export class ComptabiliteController {
     return this.pieces.creer(dto, user);
   }
 
+  /** Plusieurs pièces du brouillard d'un coup (les pièces proposées par le moteur, en général). */
+  @Post('pieces/valider-lot')
+  @RequirePermissions('comptabilite:valider')
+  validerLot(
+    @Body() dto: ValiderLotDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.validerLot(dto.ids, user);
+  }
+
   @Get('pieces/:id')
   @RequirePermissions('comptabilite:consulter')
   piece(@Param('id', ParseUUIDPipe) id: string) {
@@ -587,6 +604,56 @@ export class ComptabiliteController {
       this.etats.exporter('journaux', filtre, format, user),
       reponse,
     );
+  }
+
+  // ---------------------------------------------------------------- comptabilisation
+
+  /** Les pièces proposées par le moteur, et les événements en attente, en erreur ou ignorés. */
+  @Get('a-comptabiliser')
+  @RequirePermissions('comptabilite:consulter')
+  aComptabiliser() {
+    return this.moteur.tableau();
+  }
+
+  @Post('a-comptabiliser/traiter')
+  @RequirePermissions('comptabilite:valider')
+  traiterEvenements() {
+    return this.moteur.traiter();
+  }
+
+  @Post('evenements/:id/retraiter')
+  @RequirePermissions('comptabilite:valider')
+  retraiterEvenement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moteur.retraiter(id, user);
+  }
+
+  @Post('evenements/:id/ignorer')
+  @RequirePermissions('comptabilite:valider')
+  ignorerEvenement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: IgnorerEvenementDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moteur.ignorer(id, dto.motif, user);
+  }
+
+  @Get('regles-comptabilisation')
+  @RequirePermissions('comptabilite:consulter')
+  reglesComptabilisation() {
+    return this.moteur.regles();
+  }
+
+  @Put('regles-comptabilisation/:code')
+  @RequirePermissions('comptabilite:administrer')
+  modifierRegle(
+    @Param('code') code: string,
+    @Body() dto: ModifierRegleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.moteur.modifierRegle(code, dto, user);
   }
 
   private async envoyer(

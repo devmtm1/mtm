@@ -1,0 +1,121 @@
+/* À comptabiliser : pièces proposées, événements en erreur ou écartés, règles de comptabilisation. */
+
+.chiffre-alerte dd {
+  color: var(--mtm-error) !important;
+}
+
+.onglet-classe--alerte {
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-warning);
+}
+
+.col-case {
+  width: 36px;
+  text-align: center;
+
+  input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+}
+
+.col-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.actions-lot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.message-evenement {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+  line-height: 1.45;
+
+  &.is-erreur {
+    color: var(--mtm-error);
+    font-weight: 600;
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    margin-top: 1px;
+  }
+}
+
+.refus {
+  display: block;
+  margin-top: 4px;
+  color: var(--mtm-error);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+}
+
+tr.is-refusee td {
+  background: var(--mtm-error-bg);
+}
+
+.ignorer-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+
+  .motif {
+    flex: 1 1 280px;
+    --mat-form-field-container-height: 40px;
+    --mat-form-field-container-vertical-padding: 8px;
+  }
+}
+
+.table-regles {
+  td {
+    vertical-align: top;
+  }
+
+  tr.is-incomplete td:first-child {
+    box-shadow: inset 3px 0 0 var(--mtm-warning);
+  }
+
+  .status-pill {
+    margin-left: 6px;
+  }
+}
+
+.champ-regle {
+  width: 220px;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+
+  &--court {
+    width: 130px;
+  }
+}
+
+.icone-aide {
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.table-etat td.col-court {
+  white-space: nowrap;
+}
+
+.table-regles td:first-child {
+  min-width: 320px;
+}

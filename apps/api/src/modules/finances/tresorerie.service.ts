@@ -37,6 +37,7 @@ import {
   plafondDelegation,
   soldeTheorique,
 } from './tresorerie.calculs';
+import { deposerEvenement } from '../comptabilite/evenements.depot';
 
 const PERSONNE = {
   select: { id: true, firstName: true, lastName: true },
@@ -372,14 +373,26 @@ export class TresorerieService {
       );
     }
     await this.periodes.assertOuverte(mouvement.date);
-    const confirme = await this.prisma.mouvementFonds.update({
-      where: { id },
-      data: {
-        statut: 'confirme',
-        confirmeParId: user.id,
-        confirmeLe: new Date(),
-      },
-      include: INCLUDE_MOUVEMENT,
+    // L'événement comptable part dans la même transaction que la confirmation.
+    const confirme = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.mouvementFonds.update({
+        where: { id },
+        data: {
+          statut: 'confirme',
+          confirmeParId: user.id,
+          confirmeLe: new Date(),
+        },
+        include: INCLUDE_MOUVEMENT,
+      });
+      await deposerEvenement(tx, {
+        source: 'mouvement_fonds',
+        sourceId: id,
+        type: 'confirmation',
+        date: maj.date,
+        libelle: maj.motif,
+        montant: maj.montant,
+      });
+      return maj;
     });
     return this.presenterMouvement(confirme);
   }
