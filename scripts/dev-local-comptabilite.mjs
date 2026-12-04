@@ -12,11 +12,14 @@
  * Finances validées en décembre et un dépôt de la caisse en banque, avec leurs événements comptables. Au premier passage
  * du moteur (toutes les minutes), deux deviennent des pièces proposées ; la dépense de fournitures (catégorie non
  * rattachée) et le dépôt en banque (banque non rattachée) restent en erreur, pour essayer « À comptabiliser ».
- * Étape 8 : sous-comptes d'exemple 411100 « Locataires » et 471100 « Mandants — loyers à reverser », choisis comme
+ * Étape 8 : sous-comptes d'exemple 411100 « Locataires » et 471100 « Mandants — fonds à reverser », choisis comme
  * collectifs des locataires et des propriétaires ; règles « Honoraires de gestion » (7061, TVA18) et « Caution reçue »
  * (1651) réglées pour l'essai (à confirmer par l'expert-comptable) ; le loyer de décembre d'un bail en cours encaissé
  * en espèces et validé, avec son événement. Il devient une pièce qui crédite le propriétaire et retient les honoraires ;
  * le propriétaire apparaît dans Finances › Reversements › Loyers.
+ * Étape 9 : sous-comptes d'exemple 411200 « Clients » et 401100 « Fournisseurs », choisis comme collectifs ; règles
+ * des ventes (commission 7062 + TVA18, terrain de MTM sur 4191), des missions (7063 + TVA18, journal VT ; frais 6318) et
+ * des chantiers (6058, paiements des clients sur 4191), toutes à confirmer par l'expert-comptable.
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -43,6 +46,11 @@ const DROITS_ESSAI = [
   'finances:consulter',
   'finances:creer',
   'finances:payer',
+  // Étape 9 : enregistrer et valider une dépense de chantier, pour la suivre jusqu'à sa pièce.
+  'construction:consulter',
+  'construction:modifier',
+  'construction:payer',
+  'construction:administrer',
 ];
 /** Accorde les reversements demandés par le compte d'essai (on n'accorde pas sa propre demande). */
 const COMPTE_ACCORD = 'mariama.ba@mtm.test';
@@ -335,7 +343,7 @@ async function peuplerGestionLocative(bd) {
   if (!auteur) return null;
   for (const [numero, intitule, parent] of [
     ['411100', 'Locataires', '4111'],
-    ['471100', 'Mandants — loyers à reverser', '4711'],
+    ['471100', 'Mandants — fonds à reverser', '4711'],
   ]) {
     await bd.query(
       `INSERT INTO compta_comptes (id, numero, intitule, classe, nature, collectif, lettrable, "reportANouveau", origine, "updatedAt")
@@ -416,6 +424,56 @@ async function peuplerGestionLocative(bd) {
   return { loyer: `${echeance.referenceInterne} (${Number(echeance.montantPrevu).toLocaleString('fr-FR')} F)` };
 }
 
+/**
+ * Étape 9 : les réglages d'essai des ventes, des démarches et de la construction. Exemples à confirmer par
+ * l'expert-comptable : dans le plan officiel, 7062 et 7063 sont « Hors Région » et « Aux entités du groupe ».
+ */
+async function peuplerActivites(bd) {
+  const auteur = (await bd.query(`SELECT id FROM users WHERE email = $1`, [COMPTE_ESSAI])).rows[0]?.id;
+  if (!auteur) return false;
+  for (const [numero, intitule, parent] of [
+    ['411200', 'Clients — ventes, démarches et chantiers', '4111'],
+    ['401100', 'Fournisseurs', '4011'],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_comptes (id, numero, intitule, classe, nature, collectif, lettrable, "reportANouveau", origine, "updatedAt")
+       SELECT gen_random_uuid(), $1, $2, 4, nature, true, true, 'detail', 'saisie', now()
+         FROM compta_comptes WHERE numero = $3
+       ON CONFLICT (numero) DO NOTHING`,
+      [numero, intitule, parent],
+    );
+  }
+  for (const [type, numero] of [
+    ['client', '411200'],
+    ['fournisseur', '401100'],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_collectifs_tiers (type, "compteNumero", "modifieParId", "updatedAt") VALUES ($1, $2, $3, now())
+       ON CONFLICT (type) DO UPDATE SET "compteNumero" = EXCLUDED."compteNumero"`,
+      [type, numero, auteur],
+    );
+  }
+  const taxe = (await bd.query(`SELECT id FROM compta_taxes WHERE code = 'TVA18'`)).rows[0]?.id ?? null;
+  const ventes = (await bd.query(`SELECT id FROM compta_journaux WHERE code = 'VT'`)).rows[0]?.id ?? null;
+  for (const [code, compte, taxeId, journalId] of [
+    ['commission_vente', '7062', taxe, null],
+    ['vente_terrain', '4191', null, null],
+    ['facture_mission', '7063', taxe, ventes],
+    ['frais_transfert', '6318', null, null],
+    ['depense_chantier', '6058', null, null],
+    ['paiement_chantier', '4191', null, null],
+  ]) {
+    await bd.query(
+      `INSERT INTO compta_regles (id, code, "compteNumero", "taxeId", "journalId", "modifieParId", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now())
+       ON CONFLICT (code) DO UPDATE SET "compteNumero" = EXCLUDED."compteNumero", "taxeId" = EXCLUDED."taxeId",
+         "journalId" = EXCLUDED."journalId"`,
+      [code, compte, taxeId, journalId, auteur],
+    );
+  }
+  return true;
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -473,6 +531,7 @@ export async function peuplerComptabilite({ urlBase }) {
     const pieces = await peuplerPieces(bd, awa ?? null);
     const evenements = await peuplerComptabilisation(bd);
     const locatif = await peuplerGestionLocative(bd);
+    const activites = await peuplerActivites(bd);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -487,6 +546,9 @@ export async function peuplerComptabilite({ urlBase }) {
       'gestion locative': locatif?.loyer
         ? `loyer de décembre encaissé et validé (bail ${locatif.loyer}) ; collectifs 411100 / 471100, honoraires 7061 + TVA18, cautions 1651 ; reversement : demande et paiement par ${COMPTE_ESSAI}, accord par ${COMPTE_ACCORD}`
         : 'aucun bail en cours avec un loyer de décembre à encaisser',
+      'ventes, démarches, chantiers': activites
+        ? 'clients 411200, fournisseurs 401100 ; commission 7062 + TVA18, missions 7063 + TVA18 (journal VT), frais 6318, chantiers 6058, avances 4191 (exemples à confirmer)'
+        : 'non réglés (pas de compte d’essai)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

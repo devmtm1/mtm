@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { deposerVersion } from '../comptabilite/evenements.depot';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { nombre } from './finances.calculs';
@@ -383,14 +384,29 @@ export class ChantiersFinanceService {
       );
     }
     await this.periodes.assertOuverte(paiement.date);
-    const valide = await this.prisma.paiementChantier.update({
-      where: { id },
-      data: {
-        statut: 'valide',
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
-      include: INCLUDE_PAIEMENT,
+    const valide = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.paiementChantier.update({
+        where: { id },
+        data: {
+          statut: 'valide',
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+        include: INCLUDE_PAIEMENT,
+      });
+      // Le paiement validé deviendra une pièce (trésorerie, client, produit).
+      await deposerVersion(
+        tx,
+        {
+          source: 'paiement_chantier',
+          sourceId: id,
+          date: maj.date,
+          libelle: `Paiement de chantier (${maj.mode})`,
+          montant: maj.montant,
+        },
+        'validation',
+      );
+      return maj;
     });
     return this.presenter(valide);
   }

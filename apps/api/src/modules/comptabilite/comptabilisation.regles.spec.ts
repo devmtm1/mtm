@@ -12,6 +12,18 @@ import {
   lignesOperation,
   messageErreur,
   sectionPour,
+  commissionDuPaiement,
+  derniereVersion,
+  lignesDepense,
+  lignesEncaissementDirect,
+  lignesFacture,
+  lignesReglementAvecFrais,
+  partTaxeComprise,
+  typeVersion,
+  typesNouvelleVersion,
+  versionAnnulee,
+  versionCaduque,
+  versionDe,
 } from './comptabilisation.regles';
 
 describe('Comptabilisation — règles', () => {
@@ -211,6 +223,158 @@ describe('Comptabilisation — règles', () => {
         retenueCompte: { compteNumero: '7088' },
       });
       expect(toutRetenu).toHaveLength(2);
+    });
+  });
+
+  describe('ventes, démarches et construction (étape 9)', () => {
+    const solde = (l: { debit: number; credit: number }[]) =>
+      l.reduce((t, x) => t + x.debit - x.credit, 0);
+
+    it('numérote les versions d’une opération qui se corrige', () => {
+      expect(typeVersion('validation', 1)).toBe('validation');
+      expect(typeVersion('validation', 3)).toBe('validation-3');
+      expect(versionDe('validation', 'validation')).toBe(1);
+      expect(versionDe('validation-2', 'validation')).toBe(2);
+      expect(versionDe('annulation-1', 'validation')).toBeNull();
+      expect(versionAnnulee('annulation-2')).toBe(2);
+      expect(derniereVersion([], 'validation')).toBe(0);
+      expect(typesNouvelleVersion([], 'encaissement')).toEqual([
+        'encaissement',
+      ]);
+      expect(typesNouvelleVersion(['encaissement'], 'encaissement')).toEqual([
+        'annulation-1',
+        'encaissement-2',
+      ]);
+      // Rejetée puis revalidée : la première est déjà annulée.
+      expect(
+        typesNouvelleVersion(['validation', 'annulation-1'], 'validation'),
+      ).toEqual(['validation-2']);
+    });
+
+    it('ne comptabilise pas une version remplacée ou annulée', () => {
+      const types = ['encaissement', 'annulation-1', 'encaissement-2'];
+      expect(versionCaduque(types, 'encaissement', 1)).toBe(true);
+      expect(versionCaduque(types, 'encaissement', 2)).toBe(false);
+      expect(
+        versionCaduque(['validation', 'annulation-1'], 'validation', 1),
+      ).toBe(true);
+    });
+
+    it('sépare un montant taxe comprise en hors taxe et TVA', () => {
+      expect(partTaxeComprise(11_800_000, 18)).toEqual({
+        ht: 10_000_000,
+        tva: 1_800_000,
+        ttc: 11_800_000,
+      });
+      expect(partTaxeComprise(500_000, 0)).toEqual({
+        ht: 500_000,
+        tva: 0,
+        ttc: 500_000,
+      });
+    });
+
+    it('répartit la commission sur les paiements sans perdre un franc', () => {
+      // 10 000 000 F, commission 1 000 000 F, payés en trois fois.
+      const c = { commission: 100_000_000, prixVente: 1_000_000_000 };
+      const parts = [
+        commissionDuPaiement({ ...c, encaisseAvant: 0, montant: 333_333_300 }),
+        commissionDuPaiement({
+          ...c,
+          encaisseAvant: 333_333_300,
+          montant: 333_333_300,
+        }),
+        commissionDuPaiement({
+          ...c,
+          encaisseAvant: 666_666_600,
+          montant: 333_333_400,
+        }),
+      ];
+      expect(parts.reduce((t, x) => t + x, 0)).toBe(100_000_000);
+      parts.forEach((p) => expect(p % 100).toBe(0));
+      expect(
+        commissionDuPaiement({
+          commission: 0,
+          prixVente: 1,
+          encaisseAvant: 0,
+          montant: 1,
+        }),
+      ).toBe(0);
+    });
+
+    it('écrit le paiement d’un client de MTM : client soldé, produit et TVA', () => {
+      const lignes = lignesEncaissementDirect({
+        montant: 11_800_000,
+        libelle: 'Paiement',
+        tresorerie: { compteNumero: '5711' },
+        client: { compteNumero: '411100', tiersCode: 'CLI00001' },
+        produit: {
+          montants: partTaxeComprise(11_800_000, 18),
+          produit: { compteNumero: '7011', sectionCode: 'VEN' },
+          taxe: { compteNumero: '4432' },
+        },
+      });
+      expect(lignes.map((l) => [l.compteNumero, l.debit, l.credit])).toEqual([
+        ['5711', 11_800_000, 0],
+        ['411100', 0, 11_800_000],
+        ['411100', 11_800_000, 0],
+        ['7011', 0, 10_000_000],
+        ['4432', 0, 1_800_000],
+      ]);
+      expect(lignes[3].sectionCode).toBe('VEN');
+      expect(solde(lignes)).toBe(0);
+    });
+
+    it('écrit une facture, et un règlement avec ses frais de transfert', () => {
+      const facture = lignesFacture({
+        libelle: 'Facture',
+        client: { compteNumero: '411100', tiersCode: 'CLI00002' },
+        produit: {
+          montants: partTaxeComprise(5_900_000, 18),
+          produit: { compteNumero: '7063' },
+          taxe: { compteNumero: '4432' },
+        },
+      });
+      expect(facture.map((l) => [l.compteNumero, l.debit, l.credit])).toEqual([
+        ['411100', 5_900_000, 0],
+        ['7063', 0, 5_000_000],
+        ['4432', 0, 900_000],
+      ]);
+      const reglement = lignesReglementAvecFrais({
+        envoye: 5_900_000,
+        frais: 59_000,
+        libelle: 'Règlement',
+        tresorerie: { compteNumero: '5211' },
+        client: { compteNumero: '411100', tiersCode: 'CLI00002' },
+        compteFrais: { compteNumero: '6318' },
+      });
+      expect(reglement.map((l) => [l.compteNumero, l.debit, l.credit])).toEqual(
+        [
+          ['5211', 5_841_000, 0],
+          ['6318', 59_000, 0],
+          ['411100', 0, 5_900_000],
+        ],
+      );
+      expect(solde(reglement)).toBe(0);
+    });
+
+    it('fait passer une dépense de chantier par le fournisseur quand il est connu', () => {
+      const base = {
+        montant: 2_000_000,
+        libelle: 'Ciment',
+        charge: { compteNumero: '6041', sectionCode: 'CON' },
+        tresorerie: { compteNumero: '5711' },
+      };
+      expect(lignesDepense({ ...base, fournisseur: null })).toHaveLength(2);
+      const avec = lignesDepense({
+        ...base,
+        fournisseur: { compteNumero: '401100', tiersCode: 'FRS00001' },
+      });
+      expect(avec.map((l) => [l.compteNumero, l.debit, l.credit])).toEqual([
+        ['6041', 2_000_000, 0],
+        ['401100', 0, 2_000_000],
+        ['401100', 2_000_000, 0],
+        ['5711', 0, 2_000_000],
+      ]);
     });
   });
 });

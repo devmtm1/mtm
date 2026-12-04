@@ -46,4 +46,4 @@ Il faut aussi que chaque catégorie de Finances et chaque caisse ou banque soit 
 
 ## Ce qui n'est pas repris
 
-Les opérations validées **avant** cette étape n'ont pas d'événement. Elles seront reprises, mois par mois, avec la reprise à la date de bascule (étape 10). La gestion locative est branchée à l'étape 8 (voir [gestion-locative.md](gestion-locative.md)) ; les ventes, démarches et chantiers le seront à l'étape 9.
+Les opérations validées **avant** cette étape n'ont pas d'événement. Elles seront reprises, mois par mois, avec la reprise à la date de bascule (étape 10). La gestion locative est branchée à l'étape 8 (voir [gestion-locative.md](gestion-locative.md)) ; les ventes, démarches et chantiers à l'étape 9 (voir [ventes-demarches-construction.md](ventes-demarches-construction.md)).

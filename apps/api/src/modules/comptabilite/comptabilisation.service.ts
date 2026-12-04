@@ -14,6 +14,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import { numeroOperation } from '../finances/tresorerie.calculs';
 import { isoJour } from './comptabilite.regles';
+import { PropositionsActivites } from './comptabilisation-activites';
 import {
   PropositionsLocatif,
   type ReferenceSource,
@@ -63,6 +64,12 @@ const LIBELLES_SOURCE: Record<string, string> = {
   caution_bail: 'Caution de bail',
   caution_sejour: 'Caution de séjour',
   reversement_loyer: 'Reversement de loyers',
+  paiement_vente: 'Paiement d’un acheteur',
+  reversement_vente: 'Reversement de vente',
+  facture_mission: 'Facture de mission',
+  paiement_mission: 'Règlement de mission',
+  depense_chantier: 'Dépense de chantier',
+  paiement_chantier: 'Paiement de chantier',
 };
 
 /**
@@ -81,6 +88,7 @@ export class ComptabilisationService {
     private readonly pieces: PiecesService,
     private readonly audit: AuditService,
     private readonly locatif: PropositionsLocatif,
+    private readonly activites: PropositionsActivites,
   ) {}
 
   // ---------------------------------------------------------------- traitement
@@ -420,6 +428,8 @@ export class ComptabilisationService {
       return this.proposerOperation(tx, e.sourceId);
     if (e.source === 'mouvement_fonds')
       return this.proposerMouvement(tx, e.sourceId);
+    if (PropositionsActivites.gere(e.source))
+      return this.activites.proposer(tx, e);
     return this.locatif.proposer(tx, e);
   }
 
@@ -594,7 +604,7 @@ export class ComptabilisationService {
   ): Promise<Map<string, ReferenceSource>> {
     const ids = (source: string) =>
       evenements.filter((e) => e.source === source).map((e) => e.sourceId);
-    const [ops, mouvements, locatif] = await Promise.all([
+    const [ops, mouvements, locatif, activites] = await Promise.all([
       this.prisma.operationFinanciere.findMany({
         where: { id: { in: ids('operation_financiere') } },
         select: { id: true, createdAt: true, numeroSeq: true },
@@ -604,7 +614,9 @@ export class ComptabilisationService {
         select: { id: true, createdAt: true, numeroSeq: true },
       }),
       PropositionsLocatif.references(this.prisma, evenements),
+      PropositionsActivites.references(this.prisma, evenements),
     ]);
+    for (const [id, ref] of activites) locatif.set(id, ref);
     for (const o of ops)
       locatif.set(o.id, {
         numero: numeroOperation('OP', o.createdAt, o.numeroSeq),

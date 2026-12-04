@@ -100,12 +100,13 @@ try {
   const lotissements = await peuplerLotissements({ urlBase: env.urlBase, nettoyer: true });
   console.log('  ' + Object.entries(lotissements).map(([cle, v]) => `${cle} : ${v}`).join(' · '));
 
+  console.log('Espaces clients de démonstration…');
+  const espaces = await ouvrirEspacesClients({ api, urlApi: env.urlApi });
+
+  // Après les espaces clients : ils créent les baux, dont la comptabilité encaisse un loyer d'essai.
   console.log('Comptabilité de démonstration (exercices et mois)…');
   const compta = await peuplerComptabilite({ urlBase: env.urlBase });
   console.log('  ' + Object.entries(compta).map(([cle, v]) => `${cle} : ${v}`).join(' · '));
-
-  console.log('Espaces clients de démonstration…');
-  const espaces = await ouvrirEspacesClients({ api, urlApi: env.urlApi });
 
   site = spawn('npm', ['run', 'dev', '--', '--port', String(PORT_SITE), '--strictPort', '--host', 'localhost'], {
     cwd: SITE,

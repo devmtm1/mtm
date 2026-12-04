@@ -6,6 +6,7 @@ import { ComptabiliteController } from './comptabilite.controller';
 import { ComptesService } from './comptes.service';
 import { ComptabilisationScheduler } from './comptabilisation.scheduler';
 import { ComptabilisationService } from './comptabilisation.service';
+import { PropositionsActivites } from './comptabilisation-activites';
 import { PropositionsLocatif } from './comptabilisation-locatif';
 import { EtatsService } from './etats.service';
 import { ExercicesService } from './exercices.service';
@@ -26,6 +27,7 @@ import { TiersService } from './tiers.service';
     EtatsService,
     ComptabilisationService,
     PropositionsLocatif,
+    PropositionsActivites,
     ComptabilisationScheduler,
     CloudinaryService,
   ],

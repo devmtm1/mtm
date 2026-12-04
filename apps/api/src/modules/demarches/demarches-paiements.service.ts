@@ -25,6 +25,10 @@ import {
 } from './dto/paiement-mission.dto';
 import { syntheseReglement } from './mission-paiements';
 import { PeriodesFinancieresService } from '../finances/periodes.service';
+import {
+  deposerAnnulation,
+  deposerVersion,
+} from '../comptabilite/evenements.depot';
 
 const paiementInclude = {
   createdBy: { select: { id: true, firstName: true, lastName: true } },
@@ -120,6 +124,7 @@ export class DemarchesPaiementsService {
         include: paiementInclude,
       });
       await this.recalculer(tx, missionId);
+      await deposerVersion(tx, this.evenement(cree), 'encaissement');
       return cree;
     });
 
@@ -162,6 +167,15 @@ export class DemarchesPaiementsService {
         include: paiementInclude,
       });
       await this.recalculer(tx, missionId);
+      // Montant, frais, date ou mode changés : l'écriture du règlement est refaite (l'ancienne contre-passée).
+      if (
+        nombre(mis.montantEnvoye) !== nombre(existant.montantEnvoye) ||
+        nombre(mis.frais) !== nombre(existant.frais) ||
+        mis.mode !== existant.mode ||
+        mis.datePaiement.getTime() !== existant.datePaiement.getTime()
+      ) {
+        await deposerVersion(tx, this.evenement(mis), 'encaissement');
+      }
       return mis;
     });
   }
@@ -171,10 +185,31 @@ export class DemarchesPaiementsService {
     const existant = await this.trouver(missionId, paiementId);
     await this.periodes?.assertOuverte(existant.datePaiement);
     await this.prisma.$transaction(async (tx) => {
+      await deposerAnnulation(
+        tx,
+        { ...this.evenement(existant), date: new Date() },
+        'encaissement',
+      );
       await tx.paiementMission.delete({ where: { id: paiementId } });
       await this.recalculer(tx, missionId);
     });
     return existant;
+  }
+
+  /** L'événement comptable d'un règlement : il deviendra une pièce (trésorerie, frais, client). */
+  private evenement(p: {
+    id: string;
+    datePaiement: Date;
+    montantEnvoye: Prisma.Decimal;
+    mode: string;
+  }) {
+    return {
+      source: 'paiement_mission' as const,
+      sourceId: p.id,
+      date: p.datePaiement,
+      libelle: `Règlement de mission (${p.mode})`,
+      montant: p.montantEnvoye,
+    };
   }
 
   /**

@@ -646,7 +646,13 @@ export interface SourceEvenement {
     | 'paiement_sejour'
     | 'caution_bail'
     | 'caution_sejour'
-    | 'reversement_loyer';
+    | 'reversement_loyer'
+    | 'paiement_vente'
+    | 'reversement_vente'
+    | 'facture_mission'
+    | 'paiement_mission'
+    | 'depense_chantier'
+    | 'paiement_chantier';
   libelle: string;
   numero: string | null;
   lien: string | null;

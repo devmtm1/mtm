@@ -52,4 +52,4 @@ Tant que ce n'est pas fait, les opérations attendent dans « En erreur » avec 
 
 ## Ce qui n'est pas repris
 
-Les loyers, séjours et cautions enregistrés **avant** cette étape n'ont pas d'événement : ils seront repris avec les soldes à la date de bascule (étape 10). Les ventes, démarches et chantiers viendront à l'étape 9.
+Les loyers, séjours et cautions enregistrés **avant** cette étape n'ont pas d'événement : ils seront repris avec les soldes à la date de bascule (étape 10). Les ventes, démarches et chantiers sont branchés à l'étape 9 (voir [ventes-demarches-construction.md](ventes-demarches-construction.md)).

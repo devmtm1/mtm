@@ -9,6 +9,8 @@ import {
   type LigneProposee,
 } from './comptabilisation.regles';
 import { depuisDecimal, numeroPiece } from './pieces.regles';
+import type { TypeTiers } from './tiers.regles';
+import type { TiersService } from './tiers.service';
 
 /**
  * Outils partagés par les propositions du moteur de comptabilisation : la règle d'un code, la caisse ou la banque d'un
@@ -195,9 +197,58 @@ export async function contrePassation(
           200,
         )
       : libelle,
-    reference: p.reference,
+    reference: p.reference ?? piece.reference,
     lignes,
     contrePasseDeId: lier ? piece.id : null,
     motifContrePassation: lier ? p.motif?.trim() || p.motifParDefaut : null,
   };
+}
+
+const PLURIEL_TIERS: Record<TypeTiers, string> = {
+  client: 'clients',
+  locataire: 'locataires',
+  proprietaire: 'propriétaires',
+  fournisseur: 'fournisseurs',
+  salarie: 'salariés',
+};
+
+/**
+ * Le compte tiers d'une fiche de l'ERP (créé au besoin), sur son compte collectif : le sien, sinon celui de son type.
+ */
+export async function compteTiersDe(
+  tiers: TiersService,
+  tx: PrismaTransaction,
+  type: TypeTiers,
+  ficheId: string,
+): Promise<CompteLigne> {
+  const code = await tiers.assurer(type, ficheId, null, tx);
+  const t = await tx.compteTiers.findUniqueOrThrow({
+    where: { code },
+    select: { compteCollectifNumero: true },
+  });
+  const collectif =
+    t.compteCollectifNumero ??
+    (await tx.collectifTiers.findUnique({ where: { type } }))?.compteNumero;
+  if (!collectif) {
+    throw new ErreurComptabilisation(
+      `Aucun compte collectif n’est choisi pour les ${PLURIEL_TIERS[type]} : réglez-le dans Paramètres comptables › À rattacher.`,
+    );
+  }
+  return { compteNumero: collectif, tiersCode: code };
+}
+
+/** Le compte de la taxe d'une règle, s'il y en a une ; une taxe en sommeil est refusée. */
+export function taxeDeRegle(r: Regle): CompteLigne | null {
+  if (!r.taxe) return null;
+  if (r.taxe.statut !== 'actif') {
+    throw new ErreurComptabilisation(
+      `La taxe ${r.taxe.code} de la règle « ${intituleRegle(r.code)} » est en sommeil : choisissez-en une autre.`,
+    );
+  }
+  return { compteNumero: r.taxe.compteNumero };
+}
+
+/** Le taux de la taxe d'une règle, 0 sans taxe. */
+export function tauxTaxe(r: Regle): number {
+  return r.taxe ? Number(r.taxe.taux) : 0;
 }

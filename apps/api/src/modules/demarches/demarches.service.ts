@@ -27,6 +27,7 @@ import {
   UpdateMissionDto,
 } from './dto/mission.dto';
 import { TiersService } from '../comptabilite/tiers.service';
+import { deposerVersion } from '../comptabilite/evenements.depot';
 
 const missionListInclude = {
   prospect: {
@@ -394,6 +395,23 @@ export class DemarchesService {
       },
       include: missionInclude,
     });
+    // Le prix d'une mission déjà facturée change : l'écriture de la facture est refaite (l'ancienne contre-passée).
+    if (dto.montantDevis !== undefined && mission.factureReference) {
+      await this.prisma.$transaction((tx) =>
+        deposerVersion(
+          tx,
+          {
+            source: 'facture_mission',
+            sourceId: id,
+            date: new Date(),
+            libelle: `Facture ${mission.factureReference} : prix modifié`,
+            montant: mission.montantDevis ?? 0,
+          },
+          'emission',
+          { siMontantChange: true },
+        ),
+      );
+    }
     return this.avecLiens(mission);
   }
 

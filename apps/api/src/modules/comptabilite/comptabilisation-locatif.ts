@@ -17,25 +17,19 @@ import {
 } from './comptabilisation.regles';
 import {
   ErreurComptabilisation,
+  compteTiersDe,
   contrePassation,
   contrepartieDeRegle,
   intituleRegle,
   journalDe,
   regle,
   sectionActivite,
+  taxeDeRegle,
   tresorerieDe,
-  type Regle,
   type Resultat,
 } from './comptabilisation.outils';
 import { depuisDecimal } from './pieces.regles';
 import { TiersService } from './tiers.service';
-
-type TypeTiersLocatif = 'proprietaire' | 'locataire';
-
-const PLURIEL: Record<TypeTiersLocatif, string> = {
-  proprietaire: 'propriétaires',
-  locataire: 'locataires',
-};
 
 const nom = (p: { firstName: string; lastName: string }) =>
   `${p.firstName} ${p.lastName}`.trim();
@@ -406,28 +400,12 @@ export class PropositionsLocatif {
 
   // ---------------------------------------------------------------- outils
 
-  /**
-   * Le compte tiers d'une fiche de l'ERP (créé au besoin), sur son compte collectif : le sien, sinon celui de son type.
-   */
-  private async compteTiers(
+  private compteTiers(
     tx: PrismaTransaction,
-    type: TypeTiersLocatif,
+    type: 'proprietaire' | 'locataire',
     ficheId: string,
   ): Promise<CompteLigne> {
-    const code = await this.tiers.assurer(type, ficheId, null, tx);
-    const t = await tx.compteTiers.findUniqueOrThrow({
-      where: { code },
-      select: { compteCollectifNumero: true },
-    });
-    const collectif =
-      t.compteCollectifNumero ??
-      (await tx.collectifTiers.findUnique({ where: { type } }))?.compteNumero;
-    if (!collectif) {
-      throw new ErreurComptabilisation(
-        `Aucun compte collectif n’est choisi pour les ${PLURIEL[type]} : réglez-le dans Paramètres comptables › À rattacher.`,
-      );
-    }
-    return { compteNumero: collectif, tiersCode: code };
+    return compteTiersDe(this.tiers, tx, type, ficheId);
   }
 
   /** Les honoraires d'un encaissement, au taux du bien (sinon le taux par défaut de Finances), avec la TVA de la règle. */
@@ -443,7 +421,7 @@ export class PropositionsLocatif {
     const produit = contrepartieDeRegle(r, code);
     produit.sectionCode =
       produit.sectionCode ?? (await sectionActivite(tx, 'locatif'));
-    const taxe = this.taxe(r);
+    const taxe = taxeDeRegle(r);
     return {
       montants: honorairesGestion(
         montant,
@@ -453,16 +431,6 @@ export class PropositionsLocatif {
       produit,
       taxe,
     };
-  }
-
-  private taxe(r: Regle): CompteLigne | null {
-    if (!r.taxe) return null;
-    if (r.taxe.statut !== 'actif') {
-      throw new ErreurComptabilisation(
-        `La taxe ${r.taxe.code} de la règle « ${intituleRegle(r.code)} » est en sommeil : choisissez-en une autre.`,
-      );
-    }
-    return { compteNumero: r.taxe.compteNumero };
   }
 
   /** Le compte d'une retenue sur caution : celui de la règle ; sur un compte collectif sans tiers, le propriétaire. */

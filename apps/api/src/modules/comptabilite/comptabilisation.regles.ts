@@ -15,6 +15,12 @@ export const SOURCES_EVENEMENT = [
   'caution_bail',
   'caution_sejour',
   'reversement_loyer',
+  'paiement_vente',
+  'reversement_vente',
+  'facture_mission',
+  'paiement_mission',
+  'depense_chantier',
+  'paiement_chantier',
 ] as const;
 export type SourceEvenement = (typeof SOURCES_EVENEMENT)[number];
 
@@ -143,6 +149,64 @@ export const REGLES: readonly DefinitionRegle[] = [
     intitule: 'Reversement de loyers',
     contrepartie: false,
     aide: 'Le propriétaire au débit, caisse ou banque au crédit : son compte revient à zéro.',
+  },
+  {
+    code: 'encaissement_vente_mandat',
+    intitule: 'Paiement d’un terrain confié',
+    contrepartie: false,
+    aide: 'Caisse ou banque au débit ; l’acheteur est mouvementé puis soldé ; le propriétaire du terrain (compte collectif des propriétaires) est crédité du paiement, puis débité de la commission.',
+  },
+  {
+    code: 'commission_vente',
+    intitule: 'Commission sur vente',
+    contrepartie: true,
+    taxe: true,
+    aide: 'La commission du contrat, acquise au fil des paiements : le propriétaire au débit, ce compte de produit au crédit (hors taxe), et la TVA comprise dans la commission sur le compte de la taxe choisie.',
+  },
+  {
+    code: 'vente_terrain',
+    intitule: 'Paiement d’un terrain de MTM',
+    contrepartie: true,
+    taxe: true,
+    aide: 'Terrain détenu par MTM : caisse ou banque au débit ; l’acheteur mouvementé puis soldé ; ce compte au crédit (produit, ou avances reçues jusqu’à la vente), hors taxe si une taxe est choisie.',
+  },
+  {
+    code: 'reversement_vente',
+    intitule: 'Reversement de vente',
+    contrepartie: false,
+    aide: 'Le propriétaire du terrain au débit, caisse ou banque au crédit.',
+  },
+  {
+    code: 'facture_mission',
+    intitule: 'Facture de mission',
+    contrepartie: true,
+    taxe: true,
+    aide: 'À l’émission de la facture d’une démarche : le client au débit du prix convenu, ce compte de produit au crédit (hors taxe), et la TVA comprise dans le prix sur le compte de la taxe choisie.',
+  },
+  {
+    code: 'encaissement_mission',
+    intitule: 'Règlement de mission',
+    contrepartie: false,
+    aide: 'Caisse ou banque au débit du net encaissé, le client crédité de ce qu’il a envoyé ; les frais de transfert vont au compte de la règle « Frais de transfert ».',
+  },
+  {
+    code: 'frais_transfert',
+    intitule: 'Frais de transfert',
+    contrepartie: true,
+    aide: 'Le compte de charge des frais retenus par Wave, Orange Money ou la banque sur un règlement de mission.',
+  },
+  {
+    code: 'depense_chantier',
+    intitule: 'Dépense de chantier',
+    contrepartie: true,
+    aide: 'Le compte de charge des dépenses de chantier (section CON par défaut). Avec un prestataire rattaché à sa fiche fournisseur, le fournisseur est mouvementé puis soldé. Les achats payés par le client ne sont pas comptabilisés.',
+  },
+  {
+    code: 'paiement_chantier',
+    intitule: 'Paiement d’un client de chantier',
+    contrepartie: true,
+    taxe: true,
+    aide: 'Caisse ou banque au débit ; le client mouvementé puis soldé ; ce compte au crédit (produit, ou avances reçues), hors taxe si une taxe est choisie.',
   },
 ];
 
@@ -330,6 +394,8 @@ export function lignesEncaissementLocatif(e: {
     produit: CompteLigne;
     taxe: CompteLigne | null;
   } | null;
+  /** « Honoraires de gestion » pour un loyer, « Commission » pour une vente. */
+  intituleHonoraires?: string;
 }): LigneProposee[] {
   const lignes: LigneProposee[] = [
     ligne(e.tresorerie, e.libelle, e.montant, 0),
@@ -341,7 +407,11 @@ export function lignesEncaissementLocatif(e: {
   lignes.push(ligne(e.proprietaire, e.libelle, 0, e.montant));
   const h = e.honoraires;
   if (h && h.montants.ttc > 0) {
-    const libelle = `Honoraires de gestion — ${e.libelle}`.slice(0, 200);
+    const libelle =
+      `${e.intituleHonoraires ?? 'Honoraires de gestion'} — ${e.libelle}`.slice(
+        0,
+        200,
+      );
     lignes.push(ligne(e.proprietaire, libelle, h.montants.ttc, 0));
     lignes.push(ligne(h.produit, libelle, 0, h.montants.ht));
     if (h.montants.tva > 0) {
@@ -382,4 +452,186 @@ export function lignesRestitutionCaution(r: {
     );
   }
   return lignes;
+}
+
+// ---------------------------------------------------------------- ventes, démarches, construction (étape 9)
+
+/**
+ * Une opération qui peut se corriger ou se revalider (règlement de mission modifié, dépense de chantier rejetée puis
+ * revalidée, prix d'une mission changé) a un événement par version : « validation », « validation-2 »… et
+ * « annulation-1 » pour défaire la première. Chaque version ne se comptabilise qu'une fois, comme tout événement.
+ */
+export function typeVersion(base: string, version: number): string {
+  return version <= 1 ? base : `${base}-${version}`;
+}
+
+/** Le numéro de version d'un type d'événement (« validation-2 » → 2), ou null s'il n'est pas de cette base. */
+export function versionDe(type: string, base: string): number | null {
+  if (type === base) return 1;
+  const m = new RegExp(`^${base}-(\\d+)$`).exec(type);
+  return m ? Number(m[1]) : null;
+}
+
+/** La dernière version déposée, 0 s'il n'y en a pas. */
+export function derniereVersion(
+  types: readonly string[],
+  base: string,
+): number {
+  return Math.max(0, ...types.map((t) => versionDe(t, base) ?? 0));
+}
+
+/** La version annulée par un événement « annulation-k », ou null. */
+export function versionAnnulee(type: string): number | null {
+  const m = /^annulation-(\d+)$/.exec(type);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Ce qu'il faut déposer pour une nouvelle version : l'annulation de la précédente si elle n'est pas déjà annulée, puis
+ * la nouvelle.
+ */
+export function typesNouvelleVersion(
+  types: readonly string[],
+  base: string,
+): string[] {
+  const n = derniereVersion(types, base);
+  const annuler = n > 0 && !types.includes(`annulation-${n}`);
+  return [...(annuler ? [`annulation-${n}`] : []), typeVersion(base, n + 1)];
+}
+
+/** Une version ne se comptabilise pas si elle a été remplacée par une plus récente, ou annulée. */
+export function versionCaduque(
+  types: readonly string[],
+  base: string,
+  version: number,
+): boolean {
+  return (
+    derniereVersion(types, base) > version ||
+    types.includes(`annulation-${version}`)
+  );
+}
+
+/**
+ * Un montant taxe comprise (commission du contrat, prix d'une mission) séparé en hors taxe et TVA. Sans taxe, tout est
+ * hors taxe, arrondi au franc. Pour 118 000 F à 18 % : 100 000 F hors taxe, 18 000 F de TVA.
+ */
+export function partTaxeComprise(ttc: number, tauxTva: number): Honoraires {
+  // Arrondi au franc : le franc CFA n'a pas de centimes.
+  const ht = tauxTva > 0 ? Math.round(ttc / (100 + tauxTva)) * 100 : ttc;
+  return { ht, tva: ttc - ht, ttc };
+}
+
+/**
+ * La part de la commission d'une vente acquise par un paiement (en centimes) : la commission au prorata de ce qui est
+ * encaissé, arrondie au franc sur le cumul, comme la situation des reversements. La somme des parts égale donc la
+ * commission acquise, et le compte du propriétaire égale ce qui lui revient.
+ */
+export function commissionDuPaiement(c: {
+  commission: number;
+  prixVente: number;
+  encaisseAvant: number;
+  montant: number;
+}): number {
+  if (!(c.prixVente > 0) || !(c.commission > 0)) return 0;
+  const commission = Math.min(c.commission, c.prixVente);
+  const acquise = (encaisse: number) =>
+    Math.round(
+      (commission / 100) * Math.min(1, Math.max(0, encaisse) / c.prixVente),
+    ) * 100;
+  return acquise(c.encaisseAvant + c.montant) - acquise(c.encaisseAvant);
+}
+
+export interface Produit {
+  montants: Honoraires;
+  produit: CompteLigne;
+  taxe: CompteLigne | null;
+}
+
+function lignesProduit(p: Produit, libelle: string): LigneProposee[] {
+  const lignes = [ligne(p.produit, libelle, 0, p.montants.ht)];
+  if (p.montants.tva > 0) {
+    if (!p.taxe) throw new Error('La TVA n’a pas de compte.');
+    lignes.push(ligne(p.taxe, libelle, 0, p.montants.tva));
+  }
+  return lignes;
+}
+
+/**
+ * Le paiement d'un client qui achète à MTM (terrain en propre, chantier) : la trésorerie au débit, le client
+ * mouvementé puis soldé, le produit (et sa TVA) au crédit.
+ */
+export function lignesEncaissementDirect(e: {
+  montant: number;
+  libelle: string;
+  tresorerie: CompteLigne;
+  client: CompteLigne;
+  produit: Produit;
+}): LigneProposee[] {
+  return [
+    ligne(e.tresorerie, e.libelle, e.montant, 0),
+    ligne(e.client, e.libelle, 0, e.montant),
+    ligne(e.client, e.libelle, e.montant, 0),
+    ...lignesProduit(e.produit, e.libelle),
+  ];
+}
+
+/** Une facture : le client au débit du prix, le produit et la TVA au crédit. */
+export function lignesFacture(f: {
+  libelle: string;
+  client: CompteLigne;
+  produit: Produit;
+}): LigneProposee[] {
+  return [
+    ligne(f.client, f.libelle, f.produit.montants.ttc, 0),
+    ...lignesProduit(f.produit, f.libelle),
+  ];
+}
+
+/**
+ * Un règlement reçu avec des frais de transfert : la trésorerie au débit du net encaissé, les frais au débit de leur
+ * compte, le client crédité de tout ce qu'il a envoyé.
+ */
+export function lignesReglementAvecFrais(r: {
+  envoye: number;
+  frais: number;
+  libelle: string;
+  tresorerie: CompteLigne;
+  client: CompteLigne;
+  compteFrais: CompteLigne | null;
+}): LigneProposee[] {
+  const lignes = [ligne(r.tresorerie, r.libelle, r.envoye - r.frais, 0)];
+  if (r.frais > 0) {
+    if (!r.compteFrais) throw new Error('Les frais n’ont pas de compte.');
+    lignes.push(
+      ligne(
+        r.compteFrais,
+        `Frais de transfert — ${r.libelle}`.slice(0, 200),
+        r.frais,
+        0,
+      ),
+    );
+  }
+  lignes.push(ligne(r.client, r.libelle, 0, r.envoye));
+  return lignes;
+}
+
+/**
+ * Une dépense payée comptant : la charge au débit, la trésorerie au crédit ; avec un fournisseur connu, il est
+ * mouvementé puis soldé, pour que son grand livre montre chaque achat.
+ */
+export function lignesDepense(d: {
+  montant: number;
+  libelle: string;
+  charge: CompteLigne;
+  tresorerie: CompteLigne;
+  fournisseur: CompteLigne | null;
+}): LigneProposee[] {
+  if (!d.fournisseur)
+    return lignesSimples(d.montant, d.libelle, d.charge, d.tresorerie);
+  return [
+    ligne(d.charge, d.libelle, d.montant, 0),
+    ligne(d.fournisseur, d.libelle, 0, d.montant),
+    ligne(d.fournisseur, d.libelle, d.montant, 0),
+    ligne(d.tresorerie, d.libelle, 0, d.montant),
+  ];
 }

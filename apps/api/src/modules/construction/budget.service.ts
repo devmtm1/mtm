@@ -7,7 +7,12 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import {
+  deposerAnnulation,
+  deposerVersion,
+} from '../comptabilite/evenements.depot';
 import {
   ConstructionAccessService,
   type ConstructionUser,
@@ -409,14 +414,19 @@ export class BudgetChantierService {
     }
     await this.periodes?.assertOuverte(depense.date);
 
-    const validee = await this.prisma.depenseChantier.update({
-      where: { id: depenseId },
-      data: {
-        statut: 'valide',
-        motifRejet: null,
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
+    const validee = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.depenseChantier.update({
+        where: { id: depenseId },
+        data: {
+          statut: 'valide',
+          motifRejet: null,
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+      });
+      // La dépense validée deviendra une pièce (charge du chantier, section CON).
+      await deposerVersion(tx, evenementDepense(maj), 'validation');
+      return maj;
     });
     await this.resynchroniser(projetId);
     return validee;
@@ -441,14 +451,24 @@ export class BudgetChantierService {
       );
     }
 
-    const rejetee = await this.prisma.depenseChantier.update({
-      where: { id: depenseId },
-      data: {
-        statut: 'rejete',
-        motifRejet: dto.motif.trim(),
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
+    const motif = dto.motif.trim();
+    const rejetee = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.depenseChantier.update({
+        where: { id: depenseId },
+        data: {
+          statut: 'rejete',
+          motifRejet: motif,
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+      });
+      // Rejetée après validation : son écriture est contre-passée.
+      await deposerAnnulation(
+        tx,
+        { ...evenementDepense(maj), date: new Date() },
+        'validation',
+      );
+      return maj;
     });
     await this.resynchroniser(projetId);
     return rejetee;
@@ -473,7 +493,17 @@ export class BudgetChantierService {
         'Une dépense validée ne se supprime qu’avec la permission construction:payer',
       );
     }
-    await this.prisma.depenseChantier.delete({ where: { id: depenseId } });
+    await this.prisma.$transaction(async (tx) => {
+      const d = await tx.depenseChantier.findUniqueOrThrow({
+        where: { id: depenseId },
+      });
+      await deposerAnnulation(
+        tx,
+        { ...evenementDepense(d), date: new Date() },
+        'validation',
+      );
+      await tx.depenseChantier.delete({ where: { id: depenseId } });
+    });
     await this.resynchroniser(projetId);
   }
 
@@ -605,4 +635,20 @@ export class BudgetChantierService {
       }),
     );
   }
+}
+
+/** L'événement comptable d'une dépense de chantier. */
+function evenementDepense(d: {
+  id: string;
+  date: Date;
+  libelle: string;
+  montant: Prisma.Decimal;
+}) {
+  return {
+    source: 'depense_chantier' as const,
+    sourceId: d.id,
+    date: d.date,
+    libelle: `Dépense de chantier : ${d.libelle}`,
+    montant: d.montant,
+  };
 }
