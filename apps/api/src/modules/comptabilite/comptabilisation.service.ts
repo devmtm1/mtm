@@ -424,6 +424,38 @@ export class ComptabilisationService {
     tx: PrismaTransaction,
     e: EvenementComptable,
   ): Promise<Resultat> {
+    // Avant la date de bascule, l'opération est déjà dans les soldes d'ouverture repris de Sage : l'écrire à nouveau
+    // la compterait deux fois.
+    const reprise = await tx.pieceComptable.findFirst({
+      where: { origine: 'reprise', contrePassePar: null },
+      orderBy: { createdAt: 'desc' },
+      select: { date: true },
+    });
+    const jourBascule = reprise?.date.toLocaleDateString('fr-FR', {
+      timeZone: 'UTC',
+    });
+    if (reprise && e.date < reprise.date)
+      return {
+        rien: `l’opération est antérieure à la bascule du ${jourBascule} ; elle est comprise dans les soldes d’ouverture.`,
+      };
+    // L'annulation, après la bascule, d'une opération d'avant : il n'y a pas de pièce à contre-passer, mais les soldes
+    // d'ouverture la comptent. L'ignorer laisserait des soldes faux sans que personne ne le voie.
+    if (reprise && /^(rejet|suppression|annulation-\d+)$/.test(e.type)) {
+      const origine = await tx.evenementComptable.findFirst({
+        where: {
+          source: e.source,
+          sourceId: e.sourceId,
+          id: { not: e.id },
+          date: { lt: reprise.date },
+          pieceId: null,
+        },
+        select: { date: true },
+      });
+      if (origine)
+        throw new ErreurComptabilisation(
+          `L’opération annulée, du ${origine.date.toLocaleDateString('fr-FR', { timeZone: 'UTC' })}, est antérieure à la bascule du ${jourBascule} : elle est dans les soldes d’ouverture, sans pièce à contre-passer. Passez l’annulation à la main en opérations diverses, puis ignorez cet événement.`,
+        );
+    }
     if (e.source === 'operation_financiere')
       return this.proposerOperation(tx, e.sourceId);
     if (e.source === 'mouvement_fonds')

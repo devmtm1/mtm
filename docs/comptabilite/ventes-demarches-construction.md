@@ -51,4 +51,4 @@ Les règles naissent vides ; aucun numéro de compte n'est inventé. Il faut, av
 
 ## Ce qui n'est pas repris
 
-Les opérations enregistrées **avant** cette étape n'ont pas d'événement : elles seront reprises avec les soldes à la date de bascule (étape 10). Les commissions des commerciaux (rémunération du personnel) ne sont pas branchées ici : elles relèvent de la paie.
+Les opérations enregistrées **avant** cette étape n'ont pas d'événement : elles seront reprises avec les soldes à la date de bascule (étape 10) : voir [reprise.md](reprise.md). Les commissions des commerciaux (rémunération du personnel) ne sont pas branchées ici : elles relèvent de la paie.

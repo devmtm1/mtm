@@ -75,6 +75,8 @@ import {
   ModifierRegleDto,
   ValiderLotDto,
 } from './dto/comptabilisation.dto';
+import { ChargerBalanceDto } from './dto/reprise.dto';
+import { RepriseService } from './reprise.service';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -87,6 +89,7 @@ export class ComptabiliteController {
     private readonly pieces: PiecesService,
     private readonly etats: EtatsService,
     private readonly moteur: ComptabilisationService,
+    private readonly reprise: RepriseService,
   ) {}
 
   @Get('exercices')
@@ -664,5 +667,45 @@ export class ComptabiliteController {
     reponse.setHeader('Content-Type', f.type);
     reponse.setHeader('Content-Disposition', `attachment; filename="${f.nom}"`);
     return new StreamableFile(f.contenu);
+  }
+
+  // ---------------------------------------------------------------- reprise à la date de bascule
+
+  /** Où en est la reprise : la pièce des soldes d'ouverture, et chaque mois depuis la bascule. */
+  @Get('reprise')
+  @RequirePermissions('comptabilite:consulter')
+  etatReprise() {
+    return this.reprise.etat();
+  }
+
+  /** Charge la balance d'ouverture exportée de Sage ; sans `appliquer`, montre seulement ce qu'elle donnerait. */
+  @Post('reprise/balance')
+  @RequirePermissions('comptabilite:administrer')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_TAILLE_IMPORT } }),
+  )
+  chargerBalance(
+    @Body() dto: ChargerBalanceDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (!file) throw new BadRequestException('Un fichier est obligatoire');
+    return this.reprise.chargerBalance(
+      file,
+      { date: dto.date, appliquer: dto.appliquer ?? false },
+      user,
+    );
+  }
+
+  /** Reprend un mois (« 2026-12 ») : les opérations de l'ERP sans événement en reçoivent un, puis sont comptabilisées. */
+  @Post('reprise/mois/:mois')
+  @RequirePermissions('comptabilite:administrer')
+  reprendreMois(
+    @Param('mois') mois: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mois))
+      throw new BadRequestException('Le mois s’écrit AAAA-MM.');
+    return this.reprise.reprendreMois(mois, user);
   }
 }

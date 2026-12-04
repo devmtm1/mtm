@@ -231,6 +231,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
           { label: 'Plan tiers', route: '/comptabilite/tiers', permission: 'comptabilite:consulter' },
           { label: 'Exercices comptables', route: '/comptabilite/exercices', permission: 'comptabilite:consulter' },
           { label: 'Paramètres comptables', route: '/comptabilite/parametres', permission: 'comptabilite:consulter' },
+          { label: 'Reprise à la bascule', route: '/comptabilite/reprise', permission: 'comptabilite:consulter' },
         ],
       },
     ],

@@ -12,9 +12,10 @@ import { EtatsService } from './etats.service';
 import { ExercicesService } from './exercices.service';
 import { PiecesService } from './pieces.service';
 import { ReferentielsService } from './referentiels.service';
+import { RepriseService } from './reprise.service';
 import { TiersService } from './tiers.service';
 
-/** Comptabilité générale SYSCOHADA révisé. Exercices et périodes, plan comptable, journaux, taxes, sections analytiques, articles, rattachements, plan tiers, saisie des pièces, états (journaux, grand livre, balance), et moteur de comptabilisation des opérations de l'ERP. */
+/** Comptabilité générale SYSCOHADA révisé. Exercices et périodes, plan comptable, journaux, taxes, sections analytiques, articles, rattachements, plan tiers, saisie des pièces, états (journaux, grand livre, balance), moteur de comptabilisation des opérations de l'ERP, et reprise à la date de bascule. */
 @Module({
   imports: [AuditModule, SettingsModule],
   controllers: [ComptabiliteController],
@@ -29,6 +30,7 @@ import { TiersService } from './tiers.service';
     PropositionsLocatif,
     PropositionsActivites,
     ComptabilisationScheduler,
+    RepriseService,
     CloudinaryService,
   ],
   exports: [

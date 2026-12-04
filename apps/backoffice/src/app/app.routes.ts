@@ -508,6 +508,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/tiers-fiche').then((m) => m.TiersFichePage),
       },
       {
+        path: 'comptabilite/reprise',
+        title: 'Reprise à la date de bascule',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/reprise').then((m) => m.ReprisePage),
+      },
+      {
         path: 'comptabilite/parametres',
         title: 'Paramètres de la comptabilité',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

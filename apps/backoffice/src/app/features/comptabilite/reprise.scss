@@ -1,0 +1,49 @@
+.champ-mois {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+  font-size: var(--mtm-fs-sm);
+  color: var(--mtm-text-muted);
+
+  input {
+    padding: 8px 10px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+    color: var(--mtm-text);
+    font: inherit;
+    font-size: var(--mtm-fs-md);
+  }
+}
+
+.data-table .montant {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table-mois {
+  .mois {
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .is-alerte {
+    color: var(--mtm-danger);
+    font-weight: 700;
+  }
+
+  .action {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    white-space: nowrap;
+
+    svg {
+      width: 16px;
+      height: 16px;
+      margin-right: 4px;
+      vertical-align: -3px;
+    }
+  }
+}

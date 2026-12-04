@@ -584,25 +584,33 @@ export class ComptesService {
     };
   }
 
-  private async lireFichier(fichier: {
+  private lireFichier(fichier: {
     buffer: Buffer;
     originalname: string;
   }): Promise<string[][]> {
-    const nom = fichier.originalname.toLowerCase();
-    if (nom.endsWith('.csv') || nom.endsWith('.txt')) {
-      // Sage exporte souvent en ANSI (Windows-1252) : si le texte n'est pas de l'UTF-8 valide, on le relit ainsi.
-      let texte = fichier.buffer.toString('utf-8');
-      if (texte.includes('�'))
-        texte = new TextDecoder('windows-1252').decode(fichier.buffer);
-      const lignes = parserCsv(texte);
-      if (lignes.length > 5000) {
-        throw new BadRequestException(
-          'Le fichier compte plus de 5000 lignes : scindez-le.',
-        );
-      }
-      return lignes;
-    }
-    const tableur = await lireTableur(fichier);
-    return tableur.lignes;
+    return lireFichierImport(fichier);
   }
+}
+
+/** Les lignes d'un fichier exporté de Sage ou d'Excel (.xlsx, .csv, .txt) : le plan comptable, la balance d'ouverture. */
+export async function lireFichierImport(fichier: {
+  buffer: Buffer;
+  originalname: string;
+}): Promise<string[][]> {
+  const nom = fichier.originalname.toLowerCase();
+  if (nom.endsWith('.csv') || nom.endsWith('.txt')) {
+    // Sage exporte souvent en ANSI (Windows-1252) : si le texte n'est pas de l'UTF-8 valide, on le relit ainsi.
+    let texte = fichier.buffer.toString('utf-8');
+    if (texte.includes('�'))
+      texte = new TextDecoder('windows-1252').decode(fichier.buffer);
+    const lignes = parserCsv(texte);
+    if (lignes.length > 5000) {
+      throw new BadRequestException(
+        'Le fichier compte plus de 5000 lignes : scindez-le.',
+      );
+    }
+    return lignes;
+  }
+  const tableur = await lireTableur(fichier);
+  return tableur.lignes;
 }

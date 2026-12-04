@@ -164,6 +164,66 @@ export interface ReglagesCompte {
   statut?: StatutCompte;
 }
 
+/** Une ligne de la balance d'ouverture, en francs. */
+export interface LigneBalanceOuverture {
+  compteNumero: string;
+  tiersCode: string | null;
+  sectionCode: string | null;
+  debit: number;
+  credit: number;
+}
+
+/** Ce que donne la balance d'ouverture lue (aperçu), ou chargée. */
+export interface RapportBalance {
+  applique: boolean;
+  lignesLues: number;
+  longueurFixe: number | null;
+  rejets: { ligne: number; valeur: string; raison: string }[];
+  lignes: LigneBalanceOuverture[];
+  totaux: { debit: number; credit: number; ecart: number };
+  /** Ce qui empêche de charger la balance, ou null. */
+  erreur: string | null;
+  pieceId?: string;
+  remplacee?: boolean;
+}
+
+export type EtatMoisReprise = 'a_reprendre' | 'a_controler' | 'complet';
+
+export interface MoisReprise {
+  mois: string;
+  libelle: string;
+  manquants: number;
+  aTraiter: number;
+  erreurs: number;
+  brouillard: number;
+  etat: EtatMoisReprise;
+}
+
+export interface EtatReprise {
+  journal: { code: string; intitule: string } | null;
+  bascule: string | null;
+  piece: {
+    id: string;
+    statut: 'brouillard' | 'validee';
+    exerciceId: string;
+    journal: string;
+    numero: string | null;
+    lignes: number;
+    totalDebit: number;
+    totalCredit: number;
+    creeeLe: string;
+  } | null;
+  /** Pièces datées d'avant la bascule (hors soldes d'ouverture) : elles s'ajouteraient aux soldes de Sage. */
+  piecesAnterieures: number;
+  mois: MoisReprise[];
+}
+
+export interface ResultatMoisReprise extends MoisReprise {
+  deposes: number;
+  comptabilises: number;
+  echecs: number;
+}
+
 export interface RapportImportPlan {
   appliquer: boolean;
   lignesLues: number;
@@ -1070,6 +1130,24 @@ export class ComptabiliteApiService {
     },
   ): Observable<RegleComptabilisation> {
     return this.http.put<RegleComptabilisation>(`${this.baseUrl}/regles-comptabilisation/${code}`, regle);
+  }
+
+  // ---------------------------------------------------------------- reprise à la date de bascule
+
+  etatReprise(): Observable<EtatReprise> {
+    return this.http.get<EtatReprise>(`${this.baseUrl}/reprise`);
+  }
+
+  chargerBalance(fichier: File, options: { date: string; appliquer: boolean }): Observable<RapportBalance> {
+    const corps = new FormData();
+    corps.append('file', fichier);
+    corps.append('date', options.date);
+    corps.append('appliquer', String(options.appliquer));
+    return this.http.post<RapportBalance>(`${this.baseUrl}/reprise/balance`, corps);
+  }
+
+  reprendreMois(mois: string): Observable<ResultatMoisReprise> {
+    return this.http.post<ResultatMoisReprise>(`${this.baseUrl}/reprise/mois/${mois}`, {});
   }
 }
 

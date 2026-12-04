@@ -399,6 +399,8 @@ export class PiecesService {
       }>;
       contrePasseDeId?: string | null;
       motifContrePassation?: string | null;
+      /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule). */
+      origine?: 'evenement' | 'reprise';
     },
   ): Promise<string> {
     const journal = await tx.journalComptable.findUnique({
@@ -432,7 +434,7 @@ export class PiecesService {
         reference: p.reference?.slice(0, 100) ?? null,
         totalDebit: versDecimal(t.debit),
         totalCredit: versDecimal(t.credit),
-        origine: 'evenement',
+        origine: p.origine ?? 'evenement',
         contrePasseDeId: p.contrePasseDeId ?? null,
         motifContrePassation: p.motifContrePassation ?? null,
         lignes: { create: lignes.map((l) => this.donneesLigne(l)) },
