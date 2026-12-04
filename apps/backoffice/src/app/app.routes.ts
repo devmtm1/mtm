@@ -472,6 +472,13 @@ export const routes: Routes = [
           import('./features/comptabilite/piece-saisie').then((m) => m.PieceSaisiePage),
       },
       {
+        path: 'comptabilite/etats',
+        title: 'États comptables',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/etats-comptables').then((m) => m.EtatsComptablesPage),
+      },
+      {
         path: 'comptabilite/tiers',
         title: 'Plan tiers',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

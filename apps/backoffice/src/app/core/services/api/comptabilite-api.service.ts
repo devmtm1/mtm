@@ -525,6 +525,114 @@ export interface ModeleSaisie {
   lignes: LigneModele[];
 }
 
+// ---------------------------------------------------------------- états
+
+export type EtatComptable = 'journaux' | 'grand-livre' | 'balance';
+export type TypeEtat = 'general' | 'tiers';
+
+export interface Sens {
+  debit: number;
+  credit: number;
+}
+
+export interface PeriodeEtat {
+  exercice: { id: string; code: string; libelle: string; debut: string; fin: string };
+  du: string;
+  au: string;
+  brouillard: boolean;
+}
+
+/** Les filtres d'un état : tout est facultatif, l'API prend l'exercice en cours par défaut. */
+export interface FiltreEtat {
+  exerciceId?: string | null;
+  du?: string | null;
+  au?: string | null;
+  brouillard?: boolean;
+  journalId?: string | null;
+  type?: TypeEtat;
+  compteDe?: string | null;
+  compteA?: string | null;
+  classe?: number | null;
+  tiersCode?: string | null;
+}
+
+export interface TotauxBalance {
+  ouverture: Sens;
+  mouvements: Sens;
+  solde: Sens;
+}
+
+export interface BalanceEtat {
+  periode: PeriodeEtat;
+  type: TypeEtat;
+  lignes: (TotauxBalance & { cle: string; intitule: string })[];
+  classes: (TotauxBalance & { classe: number })[];
+  totaux: TotauxBalance;
+  /** Vide quand la balance est juste. */
+  ecarts: string[];
+  /** Restreinte à quelques comptes : elle n'a pas à s'équilibrer. */
+  filtre: boolean;
+}
+
+export interface LigneGrandLivre {
+  pieceId: string;
+  piece: string | null;
+  journal: string;
+  date: string;
+  libelle: string;
+  contrepartie: string | null;
+  echeance: string | null;
+  brouillard: boolean;
+  debit: number;
+  credit: number;
+  /** Signé : positif débiteur, négatif créditeur. */
+  solde: number;
+}
+
+export interface CompteGrandLivre {
+  cle: string;
+  intitule: string;
+  report: number;
+  lignes: LigneGrandLivre[];
+  mouvements: Sens;
+  solde: number;
+}
+
+export interface GrandLivreEtat {
+  periode: PeriodeEtat;
+  type: TypeEtat;
+  comptes: CompteGrandLivre[];
+  totaux: TotauxBalance;
+  filtre: boolean;
+}
+
+export interface JournauxEtat {
+  periode: PeriodeEtat;
+  journaux: {
+    journal: { id: string; code: string; intitule: string };
+    pieces: {
+      id: string;
+      numero: string | null;
+      brouillard: boolean;
+      date: string;
+      libelle: string;
+      reference: string | null;
+      lignes: {
+        compte: string;
+        intituleCompte: string;
+        tiers: string | null;
+        section: string | null;
+        libelle: string;
+        debit: number;
+        credit: number;
+      }[];
+    }[];
+    totaux: Sens;
+  }[];
+  centralisateur: (Sens & { journal: string; mois: string })[];
+  totaux: Sens;
+}
+
 /** Comptabilité générale SYSCOHADA : exercices et périodes, plan comptable, journaux, taxes, analytique, articles. */
 @Injectable({ providedIn: 'root' })
 export class ComptabiliteApiService {
@@ -822,4 +930,36 @@ export class ComptabiliteApiService {
   supprimerModele(id: string): Observable<{ supprime: boolean }> {
     return this.http.delete<{ supprime: boolean }>(`${this.baseUrl}/modeles-saisie/${id}`);
   }
+  // ---------------------------------------------------------------- états
+
+  balance(filtre: FiltreEtat): Observable<BalanceEtat> {
+    return this.http.get<BalanceEtat>(`${this.baseUrl}/etats/balance`, { params: paramsEtat(filtre) });
+  }
+
+  grandLivre(filtre: FiltreEtat): Observable<GrandLivreEtat> {
+    return this.http.get<GrandLivreEtat>(`${this.baseUrl}/etats/grand-livre`, {
+      params: paramsEtat(filtre),
+    });
+  }
+
+  etatJournaux(filtre: FiltreEtat): Observable<JournauxEtat> {
+    return this.http.get<JournauxEtat>(`${this.baseUrl}/etats/journaux`, { params: paramsEtat(filtre) });
+  }
+
+  exporterEtat(etat: EtatComptable, filtre: FiltreEtat, format: 'pdf' | 'xlsx'): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/etats/${etat}/export`, {
+      params: paramsEtat(filtre).set('format', format),
+      responseType: 'blob',
+    });
+  }
+}
+
+/** Les filtres d'un état en paramètres d'URL : les vides ne partent pas. */
+function paramsEtat(filtre: FiltreEtat): HttpParams {
+  let params = new HttpParams();
+  for (const [cle, valeur] of Object.entries(filtre)) {
+    if (valeur === null || valeur === undefined || valeur === '' || valeur === false) continue;
+    params = params.set(cle, String(valeur));
+  }
+  return params;
 }

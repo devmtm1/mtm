@@ -1,0 +1,452 @@
+import {
+  A4,
+  PdfDocument,
+  textWidth,
+  type PdfFont,
+} from '../../common/pdf/pdf-document';
+import {
+  BORDER,
+  MUTED,
+  NAVY,
+  NAVY_SUBTLE,
+  TEXT,
+  drawEntete,
+  type Page,
+  type Societe,
+} from '../demarches/mission-pdf-kit';
+import type {
+  BalanceEtat,
+  GrandLivreEtat,
+  JournauxEtat,
+  PeriodeEtat,
+} from './etats.service';
+
+/**
+ * Les états comptables en PDF : des tableaux serrés, comme une édition Sage, pour tenir beaucoup de lignes par page.
+ * L'en-tête de la société ouvre la première page ; les suivantes rappellent l'état et la période en haut, et chaque
+ * page porte son numéro en bas.
+ */
+
+const MARGE = 32;
+const LARGEUR = A4.width - MARGE * 2;
+const TAILLE = 7;
+const HAUTEUR_LIGNE = 11;
+const BAS = A4.height - 40;
+
+interface Colonne {
+  titre: string;
+  largeur: number;
+  droite?: boolean;
+}
+
+type Style = 'normal' | 'piece' | 'total' | 'titre';
+
+/** 1234567.5 → « 1 234 567,50 » ; zéro → vide, pour que les colonnes se lisent. */
+export function montantPdf(valeur: number, vide = true): string {
+  if (vide && valeur === 0) return '';
+  const signe = valeur < 0 ? '-' : '';
+  const [entier, decimales] = Math.abs(valeur).toFixed(2).split('.');
+  const groupe = entier.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${signe}${groupe}${decimales === '00' ? '' : `,${decimales}`}`;
+}
+
+/** Un solde signé, porté du côté qui l'emporte : « 12 000 D », « 3 500 C ». */
+export function soldePdf(valeur: number): string {
+  if (valeur === 0) return '0';
+  return `${montantPdf(Math.abs(valeur))} ${valeur > 0 ? 'D' : 'C'}`;
+}
+
+const jour = (iso: string) => iso.split('-').reverse().join('/');
+
+/** Coupe un texte trop long pour sa colonne, avec des points de suspension. */
+function tenir(texte: string, largeur: number, police: PdfFont): string {
+  if (textWidth(texte, police, TAILLE) <= largeur) return texte;
+  let t = texte;
+  while (t.length > 1 && textWidth(`${t}…`, police, TAILLE) > largeur)
+    t = t.slice(0, -1);
+  return `${t}…`;
+}
+
+class EditionEtat {
+  private readonly pdf: PdfDocument;
+  private page: Page;
+  private y: number;
+  private readonly pages: Page[] = [];
+
+  constructor(
+    private readonly titre: string,
+    private readonly periode: PeriodeEtat,
+    societe: Societe,
+    private readonly colonnes: Colonne[],
+  ) {
+    this.pdf = new PdfDocument(`${titre} — ${periode.exercice.code}`);
+    this.page = this.pdf.addPage();
+    this.pages.push(this.page);
+    drawEntete(this.page, societe, { hauteur: 72 });
+    this.y = 96;
+    this.page.text(titre, MARGE, this.y, {
+      font: 'bold',
+      size: 14,
+      color: NAVY,
+    });
+    this.y += 14;
+    this.page.text(this.sousTitre(), MARGE, this.y, { size: 8, color: MUTED });
+    this.y += 14;
+    this.entetes();
+  }
+
+  private sousTitre(): string {
+    const p = this.periode;
+    return [
+      `Exercice ${p.exercice.code}`,
+      `du ${jour(p.du)} au ${jour(p.au)}`,
+      'montants en FCFA',
+      p.brouillard
+        ? 'pièces au brouillard comprises (simulation)'
+        : 'pièces validées',
+    ].join(' · ');
+  }
+
+  private entetes(): void {
+    this.page.rect(MARGE, this.y, LARGEUR, HAUTEUR_LIGNE + 2, NAVY);
+    this.cellules(
+      this.colonnes.map((c) => c.titre),
+      this.y,
+      { police: 'bold', couleur: '#FFFFFF' },
+    );
+    this.y += HAUTEUR_LIGNE + 2;
+  }
+
+  private nouvellePage(): void {
+    this.page = this.pdf.addPage();
+    this.pages.push(this.page);
+    this.y = MARGE;
+    this.page.text(`${this.titre} — ${this.sousTitre()}`, MARGE, this.y, {
+      size: 7,
+      color: MUTED,
+    });
+    this.y += 8;
+    this.entetes();
+  }
+
+  private place(hauteur: number): void {
+    if (this.y + hauteur > BAS) this.nouvellePage();
+  }
+
+  private cellules(
+    valeurs: string[],
+    y: number,
+    o: { police: PdfFont; couleur: string; fusion?: boolean },
+  ): void {
+    if (o.fusion) {
+      // Une ligne de titre (un compte, une pièce) court sur toute la largeur.
+      this.page.text(
+        tenir(valeurs[0], LARGEUR - 6, o.police),
+        MARGE + 3,
+        y + 8,
+        {
+          font: o.police,
+          size: TAILLE,
+          color: o.couleur,
+        },
+      );
+      return;
+    }
+    let x = MARGE;
+    valeurs.forEach((v, i) => {
+      const c = this.colonnes[i];
+      const texte = tenir(v ?? '', c.largeur - 6, o.police);
+      this.page.text(texte, c.droite ? x + c.largeur - 3 : x + 3, y + 8, {
+        font: o.police,
+        size: TAILLE,
+        color: o.couleur,
+        align: c.droite ? 'right' : 'left',
+      });
+      x += c.largeur;
+    });
+  }
+
+  ligne(valeurs: string[], style: Style = 'normal'): void {
+    this.place(HAUTEUR_LIGNE);
+    if (style === 'total')
+      this.page.rect(MARGE, this.y, LARGEUR, HAUTEUR_LIGNE, NAVY_SUBTLE);
+    if (style === 'titre')
+      this.page.rect(MARGE, this.y, LARGEUR, HAUTEUR_LIGNE, '#F7F8FA');
+    this.cellules(valeurs, this.y, {
+      police: style === 'normal' ? 'regular' : 'bold',
+      couleur: style === 'normal' ? TEXT : NAVY,
+      fusion: style === 'titre' || style === 'piece',
+    });
+    this.y += HAUTEUR_LIGNE;
+    if (style === 'total')
+      this.page.line(MARGE, this.y, MARGE + LARGEUR, this.y, BORDER);
+  }
+
+  /** Garde un bloc entier sur la page quand il est court (un compte et ses premières lignes). */
+  garder(lignes: number): void {
+    this.place(Math.min(lignes, 4) * HAUTEUR_LIGNE);
+  }
+
+  espace(): void {
+    this.y += 5;
+  }
+
+  message(texte: string, couleur = MUTED): void {
+    this.place(HAUTEUR_LIGNE + 4);
+    this.y += 4;
+    this.page.text(texte, MARGE, this.y + 8, {
+      size: 8,
+      color: couleur,
+      width: LARGEUR,
+    });
+    this.y += HAUTEUR_LIGNE;
+  }
+
+  /** Une deuxième table, avec ses propres colonnes (le centralisateur après les journaux). */
+  section(titre: string, colonnes: Colonne[]): void {
+    this.place(40);
+    this.y += 10;
+    this.page.text(titre, MARGE, this.y + 8, {
+      font: 'bold',
+      size: 10,
+      color: NAVY,
+    });
+    this.y += 16;
+    this.colonnes.splice(0, this.colonnes.length, ...colonnes);
+    this.entetes();
+  }
+
+  build(): Buffer {
+    const genere = new Date().toLocaleDateString('fr-FR');
+    this.pages.forEach((page, i) => {
+      page.line(MARGE, A4.height - 28, MARGE + LARGEUR, A4.height - 28, BORDER);
+      page.text(
+        `${this.titre} — exercice ${this.periode.exercice.code} — édité le ${genere}`,
+        MARGE,
+        A4.height - 18,
+        {
+          size: 6.5,
+          color: MUTED,
+        },
+      );
+      page.text(
+        `Page ${i + 1} / ${this.pages.length}`,
+        MARGE + LARGEUR,
+        A4.height - 18,
+        {
+          size: 6.5,
+          color: MUTED,
+          align: 'right',
+        },
+      );
+    });
+    return this.pdf.build();
+  }
+}
+
+// ---------------------------------------------------------------- balance
+
+export function renderBalance(etat: BalanceEtat, societe: Societe): Buffer {
+  const general = etat.type === 'general';
+  const titre = general ? 'Balance générale' : 'Balance des tiers';
+  const e = new EditionEtat(titre, etat.periode, societe, [
+    { titre: general ? 'Compte' : 'Tiers', largeur: 48 },
+    { titre: 'Intitulé', largeur: 123 },
+    { titre: 'Ouv. débit', largeur: 60, droite: true },
+    { titre: 'Ouv. crédit', largeur: 60, droite: true },
+    { titre: 'Mouv. débit', largeur: 60, droite: true },
+    { titre: 'Mouv. crédit', largeur: 60, droite: true },
+    { titre: 'Solde débit', largeur: 60, droite: true },
+    { titre: 'Solde crédit', largeur: 60, droite: true },
+  ]);
+  const montants = (t: { ouverture: Sens; mouvements: Sens; solde: Sens }) => [
+    montantPdf(t.ouverture.debit),
+    montantPdf(t.ouverture.credit),
+    montantPdf(t.mouvements.debit),
+    montantPdf(t.mouvements.credit),
+    montantPdf(t.solde.debit),
+    montantPdf(t.solde.credit),
+  ];
+  if (etat.lignes.length === 0) e.message('Aucune écriture sur cette période.');
+  const classes = new Map(etat.classes.map((c) => [c.classe, c]));
+  etat.lignes.forEach((l, i) => {
+    e.ligne([l.cle, l.intitule, ...montants(l)]);
+    const suivante = etat.lignes[i + 1];
+    const classe = Number(l.cle.charAt(0));
+    if (general && (!suivante || Number(suivante.cle.charAt(0)) !== classe)) {
+      const t = classes.get(classe);
+      if (t) e.ligne(['', `Total classe ${classe}`, ...montants(t)], 'total');
+      e.espace();
+    }
+  });
+  e.ligne(['', 'Total général', ...montants(etat.totaux)], 'total');
+  if (etat.ecarts.length) {
+    e.message(
+      etat.filtre
+        ? 'Balance partielle (filtre sur les comptes) : elle n’a pas à s’équilibrer.'
+        : `Attention : la balance ne s’équilibre pas ${etat.ecarts.join(', ')}.`,
+      etat.filtre ? MUTED : '#B52C36',
+    );
+  }
+  return e.build();
+}
+
+interface Sens {
+  debit: number;
+  credit: number;
+}
+
+// ---------------------------------------------------------------- grand livre
+
+export function renderGrandLivre(
+  etat: GrandLivreEtat,
+  societe: Societe,
+): Buffer {
+  const general = etat.type === 'general';
+  const e = new EditionEtat(
+    general ? 'Grand livre général' : 'Grand livre des tiers',
+    etat.periode,
+    societe,
+    [
+      { titre: 'Date', largeur: 42 },
+      { titre: 'Jnl', largeur: 26 },
+      { titre: 'Pièce', largeur: 70 },
+      { titre: 'Libellé', largeur: 149 },
+      { titre: general ? 'Tiers' : 'Compte', largeur: 46 },
+      { titre: 'Débit', largeur: 62, droite: true },
+      { titre: 'Crédit', largeur: 62, droite: true },
+      { titre: 'Solde', largeur: 74, droite: true },
+    ],
+  );
+  if (etat.comptes.length === 0)
+    e.message('Aucune écriture sur cette période.');
+  for (const c of etat.comptes) {
+    e.garder(c.lignes.length + 3);
+    e.ligne([`${c.cle} — ${c.intitule}`], 'titre');
+    if (c.report !== 0)
+      e.ligne([
+        '',
+        '',
+        '',
+        'Report au ' + jour(etat.periode.du),
+        '',
+        '',
+        '',
+        soldePdf(c.report),
+      ]);
+    for (const l of c.lignes) {
+      e.ligne([
+        jour(l.date),
+        l.journal,
+        l.piece ?? 'brouillard',
+        l.libelle,
+        l.contrepartie ?? '',
+        montantPdf(l.debit),
+        montantPdf(l.credit),
+        soldePdf(l.solde),
+      ]);
+    }
+    e.ligne(
+      [
+        '',
+        '',
+        '',
+        `Total ${c.cle}`,
+        '',
+        montantPdf(c.mouvements.debit, false),
+        montantPdf(c.mouvements.credit, false),
+        soldePdf(c.solde),
+      ],
+      'total',
+    );
+    e.espace();
+  }
+  e.ligne(
+    [
+      '',
+      '',
+      '',
+      'Total général',
+      '',
+      montantPdf(etat.totaux.mouvements.debit, false),
+      montantPdf(etat.totaux.mouvements.credit, false),
+      '',
+    ],
+    'total',
+  );
+  return e.build();
+}
+
+// ---------------------------------------------------------------- journaux
+
+export function renderJournaux(etat: JournauxEtat, societe: Societe): Buffer {
+  const e = new EditionEtat('Journaux', etat.periode, societe, [
+    { titre: 'Compte', largeur: 50 },
+    { titre: 'Tiers', largeur: 50 },
+    { titre: 'Section', largeur: 40 },
+    { titre: 'Libellé', largeur: 251 },
+    { titre: 'Débit', largeur: 70, droite: true },
+    { titre: 'Crédit', largeur: 70, droite: true },
+  ]);
+  if (etat.journaux.length === 0) e.message('Aucune pièce sur cette période.');
+  for (const j of etat.journaux) {
+    e.garder(4);
+    e.ligne([`Journal ${j.journal.code} — ${j.journal.intitule}`], 'titre');
+    for (const p of j.pieces) {
+      e.garder(p.lignes.length + 1);
+      e.ligne(
+        [
+          `${jour(p.date)} · ${p.numero ?? 'brouillard'} · ${p.libelle}${p.reference ? ` (réf. ${p.reference})` : ''}`,
+        ],
+        'piece',
+      );
+      for (const l of p.lignes) {
+        e.ligne([
+          l.compte,
+          l.tiers ?? '',
+          l.section ?? '',
+          l.libelle,
+          montantPdf(l.debit),
+          montantPdf(l.credit),
+        ]);
+      }
+    }
+    e.ligne(
+      [
+        '',
+        '',
+        '',
+        `Total ${j.journal.code}`,
+        montantPdf(j.totaux.debit, false),
+        montantPdf(j.totaux.credit, false),
+      ],
+      'total',
+    );
+    e.espace();
+  }
+
+  e.section('Journal centralisateur', [
+    { titre: 'Journal', largeur: 140 },
+    { titre: 'Mois', largeur: 140 },
+    { titre: 'Débit', largeur: 125, droite: true },
+    { titre: 'Crédit', largeur: 126, droite: true },
+  ]);
+  for (const l of etat.centralisateur) {
+    e.ligne([
+      l.journal,
+      l.mois.split('-').reverse().join('/'),
+      montantPdf(l.debit, false),
+      montantPdf(l.credit, false),
+    ]);
+  }
+  e.ligne(
+    [
+      'Total',
+      '',
+      montantPdf(etat.totaux.debit, false),
+      montantPdf(etat.totaux.credit, false),
+    ],
+    'total',
+  );
+  return e.build();
+}

@@ -1,0 +1,450 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideScale></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">États comptables</h1>
+      <p class="page-header__subtitle">
+        Les journaux, le grand livre et la balance, sur la période choisie. Seules les pièces
+        validées comptent, sauf si vous ajoutez le brouillard pour voir où vous en seriez.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 560px"></div>
+  } @else if (exercices().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun exercice comptable pour l’instant :
+        <a routerLink="/comptabilite/exercices">créez-le d’abord</a>.
+      </p>
+    </section>
+  } @else {
+    <div class="onglets" role="tablist" aria-label="État comptable">
+      @for (v of vues; track v.cle) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="vue() === v.cle"
+          [attr.aria-selected]="vue() === v.cle"
+          (click)="choisirVue(v.cle)"
+        >
+          {{ v.libelle }}
+        </button>
+      }
+    </div>
+
+    <form class="page-card filtres-etat" [formGroup]="filtres" (submit)="$event.preventDefault()">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtres-etat__exercice">
+        <mat-label>Exercice</mat-label>
+        <mat-select formControlName="exerciceId">
+          @for (e of exercices(); track e.id) {
+            <mat-option [value]="e.id">{{ e.code }} · {{ e.libelle }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Du</mat-label>
+        <input matInput type="date" formControlName="du" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Au</mat-label>
+        <input matInput type="date" formControlName="au" />
+      </mat-form-field>
+
+      @if (vue() === 'journaux') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtres-etat__large">
+          <mat-label>Journal</mat-label>
+          <mat-select formControlName="journalId">
+            <mat-option [value]="null">Tous les journaux</mat-option>
+            @for (j of journaux(); track j.id) {
+              <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Comptes</mat-label>
+          <mat-select formControlName="type">
+            <mat-option value="general">Généraux</mat-option>
+            <mat-option value="tiers">Tiers</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (type() === 'general') {
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="filtres-etat__court"
+          >
+            <mat-label>Du compte</mat-label>
+            <input matInput formControlName="compteDe" placeholder="401" autocomplete="off" />
+          </mat-form-field>
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="filtres-etat__court"
+          >
+            <mat-label>Au compte</mat-label>
+            <input matInput formControlName="compteA" placeholder="409" autocomplete="off" />
+          </mat-form-field>
+          @if (vue() === 'balance') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Classe</mat-label>
+              <mat-select formControlName="classe">
+                <mat-option [value]="null">Toutes les classes</mat-option>
+                @for (c of classes; track c.numero) {
+                  <mat-option [value]="c.numero">{{ c.numero }} · {{ c.libelle }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+        } @else {
+          <mat-form-field
+            appearance="outline"
+            subscriptSizing="dynamic"
+            class="filtres-etat__court"
+          >
+            <mat-label>Tiers</mat-label>
+            <input
+              matInput
+              formControlName="tiersCode"
+              placeholder="Code du tiers"
+              autocomplete="off"
+            />
+          </mat-form-field>
+        }
+      }
+
+      <label class="case">
+        <input type="checkbox" formControlName="brouillard" />
+        Ajouter le brouillard
+      </label>
+
+      @if (peutExporter) {
+        <div class="filtres-etat__exports">
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="export() !== null || chargement()"
+            (click)="exporter('pdf')"
+          >
+            <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>
+            {{ export() === 'pdf' ? 'Préparation…' : 'PDF' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="export() !== null || chargement()"
+            (click)="exporter('xlsx')"
+          >
+            <svg class="btn-icon" lucideFileSpreadsheet aria-hidden="true"></svg>
+            {{ export() === 'xlsx' ? 'Préparation…' : 'Excel' }}
+          </button>
+        </div>
+      }
+    </form>
+
+    @if (erreur(); as message) {
+      <p class="alerte-etat" role="alert">
+        <svg lucideTriangleAlert aria-hidden="true"></svg>{{ message }}
+      </p>
+    }
+
+    <section class="page-section etat" [class.is-chargement]="chargement()">
+      @if (periode(); as p) {
+        <p class="etat__periode">
+          Exercice {{ p.exercice.code }} · du {{ p.du | date: 'dd/MM/yyyy' }} au
+          {{ p.au | date: 'dd/MM/yyyy' }} · montants en FCFA ·
+          @if (p.brouillard) {
+            <span class="status-pill status-pill--warning">Brouillard compris</span>
+          } @else {
+            pièces validées
+          }
+        </p>
+      }
+
+      @switch (vue()) {
+        @case ('balance') {
+          @if (balance(); as b) {
+            @if (b.lignes.length === 0) {
+              <p class="etat-vide">Aucune écriture sur cette période.</p>
+            } @else {
+              <div class="table-defilante">
+                <table class="data-table data-table--douce table-etat">
+                  <thead>
+                    <tr>
+                      <th scope="col" rowspan="2">
+                        {{ b.type === 'general' ? 'Compte' : 'Tiers' }}
+                      </th>
+                      <th scope="col" rowspan="2">Intitulé</th>
+                      <th scope="colgroup" colspan="2" class="col-groupe">Ouverture</th>
+                      <th scope="colgroup" colspan="2" class="col-groupe">Mouvements</th>
+                      <th scope="colgroup" colspan="2" class="col-groupe">Solde</th>
+                    </tr>
+                    <tr>
+                      <th scope="col" class="col-montant">Débit</th>
+                      <th scope="col" class="col-montant">Crédit</th>
+                      <th scope="col" class="col-montant">Débit</th>
+                      <th scope="col" class="col-montant">Crédit</th>
+                      <th scope="col" class="col-montant">Débiteur</th>
+                      <th scope="col" class="col-montant">Créditeur</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of lignesBalance(); track $index) {
+                      @if (l.genre === 'compte') {
+                        <tr>
+                          <td class="col-court">
+                            <button
+                              type="button"
+                              class="lien-compte code"
+                              [title]="'Grand livre de ' + l.cle"
+                              (click)="ouvrirGrandLivre(l.cle)"
+                            >
+                              {{ l.cle }}
+                            </button>
+                          </td>
+                          <td>{{ l.intitule }}</td>
+                          <td class="col-montant">{{ montant(l.ouverture.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.ouverture.credit) }}</td>
+                          <td class="col-montant">{{ montant(l.mouvements.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.mouvements.credit) }}</td>
+                          <td class="col-montant">{{ montant(l.solde.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.solde.credit) }}</td>
+                        </tr>
+                      } @else {
+                        <tr class="ligne-total">
+                          <td colspan="2">Total classe {{ l.classe }}</td>
+                          <td class="col-montant">{{ montant(l.ouverture.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.ouverture.credit) }}</td>
+                          <td class="col-montant">{{ montant(l.mouvements.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.mouvements.credit) }}</td>
+                          <td class="col-montant">{{ montant(l.solde.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.solde.credit) }}</td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr class="ligne-total ligne-total--general">
+                      <td colspan="2">Total général</td>
+                      <td class="col-montant">{{ montant(b.totaux.ouverture.debit, false) }}</td>
+                      <td class="col-montant">{{ montant(b.totaux.ouverture.credit, false) }}</td>
+                      <td class="col-montant">{{ montant(b.totaux.mouvements.debit, false) }}</td>
+                      <td class="col-montant">{{ montant(b.totaux.mouvements.credit, false) }}</td>
+                      <td class="col-montant">{{ montant(b.totaux.solde.debit, false) }}</td>
+                      <td class="col-montant">{{ montant(b.totaux.solde.credit, false) }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              @if (b.ecarts.length === 0) {
+                <p class="controle-etat is-juste">
+                  La balance est équilibrée, colonne par colonne.
+                </p>
+              } @else if (b.filtre) {
+                <p class="controle-etat">
+                  Balance partielle (filtrée sur quelques comptes) : elle n’a pas à s’équilibrer.
+                </p>
+              } @else {
+                <p class="controle-etat is-ecart" role="alert">
+                  La balance ne s’équilibre pas {{ b.ecarts.join(', ') }}.
+                </p>
+              }
+            }
+          }
+        }
+
+        @case ('grand-livre') {
+          @if (grandLivre(); as g) {
+            @if (g.filtre || filtres.controls.classe.value) {
+              <p class="aide">
+                Filtré sur
+                @if (g.type === 'tiers') {
+                  {{ filtres.controls.tiersCode.value || 'tous les tiers' }}
+                } @else {
+                  les comptes {{ filtres.controls.compteDe.value || '…' }} à
+                  {{ filtres.controls.compteA.value || '…' }}
+                }
+                ·
+                <button type="button" class="lien-compte" (click)="effacerComptes()">
+                  Tout afficher
+                </button>
+              </p>
+            }
+            @if (g.comptes.length === 0) {
+              <p class="etat-vide">Aucune écriture sur cette période.</p>
+            } @else {
+              <div class="table-defilante">
+                <table class="data-table data-table--douce table-etat">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="col-court">Date</th>
+                      <th scope="col" class="col-court">Pièce</th>
+                      <th scope="col">Libellé</th>
+                      <th scope="col" class="col-court">
+                        {{ g.type === 'general' ? 'Tiers' : 'Compte' }}
+                      </th>
+                      <th scope="col" class="col-court">Échéance</th>
+                      <th scope="col" class="col-montant">Débit</th>
+                      <th scope="col" class="col-montant">Crédit</th>
+                      <th scope="col" class="col-montant">Solde</th>
+                    </tr>
+                  </thead>
+                  @for (c of g.comptes; track c.cle) {
+                    <tbody>
+                      <tr class="ligne-titre">
+                        <th scope="rowgroup" colspan="8">
+                          <span class="code">{{ c.cle }}</span> {{ c.intitule }}
+                        </th>
+                      </tr>
+                      @if (c.report !== 0) {
+                        <tr class="ligne-report">
+                          <td colspan="5">Report au {{ g.periode.du | date: 'dd/MM/yyyy' }}</td>
+                          <td class="col-montant"></td>
+                          <td class="col-montant"></td>
+                          <td class="col-montant">{{ solde(c.report) }}</td>
+                        </tr>
+                      }
+                      @for (l of c.lignes; track $index) {
+                        <tr>
+                          <td class="col-court">{{ l.date | date: 'dd/MM/yyyy' }}</td>
+                          <td class="col-court">
+                            <a class="code" [routerLink]="['/comptabilite/pieces', l.pieceId]">
+                              {{ l.piece ?? l.journal + ' · brouillard' }}
+                            </a>
+                          </td>
+                          <td>{{ l.libelle }}</td>
+                          <td class="col-court">{{ l.contrepartie ?? '' }}</td>
+                          <td class="col-court">
+                            {{ l.echeance ? (l.echeance | date: 'dd/MM/yyyy') : '' }}
+                          </td>
+                          <td class="col-montant">{{ montant(l.debit) }}</td>
+                          <td class="col-montant">{{ montant(l.credit) }}</td>
+                          <td class="col-montant">{{ solde(l.solde) }}</td>
+                        </tr>
+                      }
+                      <tr class="ligne-total">
+                        <td colspan="5">Total {{ c.cle }}</td>
+                        <td class="col-montant">{{ montant(c.mouvements.debit, false) }}</td>
+                        <td class="col-montant">{{ montant(c.mouvements.credit, false) }}</td>
+                        <td class="col-montant">{{ solde(c.solde) }}</td>
+                      </tr>
+                    </tbody>
+                  }
+                  <tfoot>
+                    <tr class="ligne-total ligne-total--general">
+                      <td colspan="5">Total général</td>
+                      <td class="col-montant">{{ montant(g.totaux.mouvements.debit, false) }}</td>
+                      <td class="col-montant">{{ montant(g.totaux.mouvements.credit, false) }}</td>
+                      <td class="col-montant"></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+          }
+        }
+
+        @case ('journaux') {
+          @if (etatJournaux(); as j) {
+            @if (j.journaux.length === 0) {
+              <p class="etat-vide">Aucune pièce sur cette période.</p>
+            } @else {
+              @for (bloc of j.journaux; track bloc.journal.id) {
+                <h2 class="etat__titre">
+                  <span class="code">{{ bloc.journal.code }}</span> {{ bloc.journal.intitule }}
+                </h2>
+                <div class="table-defilante">
+                  <table class="data-table data-table--douce table-etat">
+                    <thead>
+                      <tr>
+                        <th scope="col" class="col-court">Compte</th>
+                        <th scope="col" class="col-court">Tiers</th>
+                        <th scope="col" class="col-court">Section</th>
+                        <th scope="col">Libellé</th>
+                        <th scope="col" class="col-montant">Débit</th>
+                        <th scope="col" class="col-montant">Crédit</th>
+                      </tr>
+                    </thead>
+                    @for (p of bloc.pieces; track p.id) {
+                      <tbody>
+                        <tr class="ligne-titre">
+                          <th scope="rowgroup" colspan="6">
+                            {{ p.date | date: 'dd/MM/yyyy' }} ·
+                            <a class="code" [routerLink]="['/comptabilite/pieces', p.id]">{{
+                              p.numero ?? 'brouillard'
+                            }}</a>
+                            · {{ p.libelle }}
+                            @if (p.reference) {
+                              <span class="sous-texte-inline">réf. {{ p.reference }}</span>
+                            }
+                            @if (p.brouillard) {
+                              <span class="status-pill status-pill--warning">Brouillard</span>
+                            }
+                          </th>
+                        </tr>
+                        @for (l of p.lignes; track $index) {
+                          <tr>
+                            <td class="col-court code" [title]="l.intituleCompte">
+                              {{ l.compte }}
+                            </td>
+                            <td class="col-court">{{ l.tiers ?? '' }}</td>
+                            <td class="col-court">{{ l.section ?? '' }}</td>
+                            <td>{{ l.libelle }}</td>
+                            <td class="col-montant">{{ montant(l.debit) }}</td>
+                            <td class="col-montant">{{ montant(l.credit) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    }
+                    <tfoot>
+                      <tr class="ligne-total">
+                        <td colspan="4">Total {{ bloc.journal.code }}</td>
+                        <td class="col-montant">{{ montant(bloc.totaux.debit, false) }}</td>
+                        <td class="col-montant">{{ montant(bloc.totaux.credit, false) }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              }
+
+              <h2 class="etat__titre">Journal centralisateur</h2>
+              <div class="table-defilante">
+                <table class="data-table data-table--douce table-etat table-centralisateur">
+                  <thead>
+                    <tr>
+                      <th scope="col">Journal</th>
+                      <th scope="col">Mois</th>
+                      <th scope="col" class="col-montant">Débit</th>
+                      <th scope="col" class="col-montant">Crédit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of j.centralisateur; track l.journal + l.mois) {
+                      <tr>
+                        <td class="code">{{ l.journal }}</td>
+                        <td>{{ mois(l.mois) }}</td>
+                        <td class="col-montant">{{ montant(l.debit, false) }}</td>
+                        <td class="col-montant">{{ montant(l.credit, false) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr class="ligne-total ligne-total--general">
+                      <td colspan="2">Total</td>
+                      <td class="col-montant">{{ montant(j.totaux.debit, false) }}</td>
+                      <td class="col-montant">{{ montant(j.totaux.credit, false) }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+          }
+        }
+      }
+    </section>
+  }
+</div>

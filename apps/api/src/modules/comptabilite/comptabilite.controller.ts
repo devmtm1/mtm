@@ -10,11 +10,14 @@ import {
   Post,
   Put,
   Query,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
@@ -59,6 +62,13 @@ import {
   ListerPiecesDto,
 } from './dto/pieces.dto';
 import { PiecesService } from './pieces.service';
+import {
+  ExportComptesDto,
+  ExportJournauxDto,
+  FiltreComptesDto,
+  FiltreJournauxDto,
+} from './dto/etats.dto';
+import { EtatsService } from './etats.service';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -69,6 +79,7 @@ export class ComptabiliteController {
     private readonly referentiels: ReferentielsService,
     private readonly tiers: TiersService,
     private readonly pieces: PiecesService,
+    private readonly etats: EtatsService,
   ) {}
 
   @Get('exercices')
@@ -517,5 +528,74 @@ export class ComptabiliteController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.pieces.supprimerModele(id, user);
+  }
+
+  // ---------------------------------------------------------------- états
+
+  @Get('etats/balance')
+  @RequirePermissions('comptabilite:consulter')
+  balance(@Query() filtre: FiltreComptesDto) {
+    return this.etats.balance(filtre);
+  }
+
+  @Get('etats/grand-livre')
+  @RequirePermissions('comptabilite:consulter')
+  grandLivre(@Query() filtre: FiltreComptesDto) {
+    return this.etats.grandLivre(filtre);
+  }
+
+  @Get('etats/journaux')
+  @RequirePermissions('comptabilite:consulter')
+  etatJournaux(@Query() filtre: FiltreJournauxDto) {
+    return this.etats.journaux(filtre);
+  }
+
+  @Get('etats/balance/export')
+  @RequirePermissions('comptabilite:exporter')
+  exporterBalance(
+    @Query() { format, ...filtre }: ExportComptesDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(
+      this.etats.exporter('balance', filtre, format, user),
+      reponse,
+    );
+  }
+
+  @Get('etats/grand-livre/export')
+  @RequirePermissions('comptabilite:exporter')
+  exporterGrandLivre(
+    @Query() { format, ...filtre }: ExportComptesDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(
+      this.etats.exporter('grand-livre', filtre, format, user),
+      reponse,
+    );
+  }
+
+  @Get('etats/journaux/export')
+  @RequirePermissions('comptabilite:exporter')
+  exporterJournaux(
+    @Query() { format, ...filtre }: ExportJournauxDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(
+      this.etats.exporter('journaux', filtre, format, user),
+      reponse,
+    );
+  }
+
+  private async envoyer(
+    fichier: Promise<{ nom: string; type: string; contenu: Buffer }>,
+    reponse: Response,
+  ) {
+    const f = await fichier;
+    reponse.setHeader('Content-Type', f.type);
+    reponse.setHeader('Content-Disposition', `attachment; filename="${f.nom}"`);
+    return new StreamableFile(f.contenu);
   }
 }

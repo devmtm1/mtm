@@ -1,0 +1,258 @@
+import ExcelJS from 'exceljs';
+import type {
+  BalanceEtat,
+  GrandLivreEtat,
+  JournauxEtat,
+  PeriodeEtat,
+} from './etats.service';
+
+/**
+ * Les états comptables en Excel : une feuille par état, les montants en nombres (pour que le cabinet puisse refaire ses
+ * calculs), les totaux en gras. La première ligne rappelle l'exercice et la période.
+ */
+
+const FORMAT_MONTANT = '#,##0.00;-#,##0.00;""';
+const BLEU = 'FF1A4974';
+const BLEU_PALE = 'FFEAF1F7';
+
+const jour = (iso: string) => {
+  const [a, m, j] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, j));
+};
+
+function feuille(
+  classeur: ExcelJS.Workbook,
+  nom: string,
+  titre: string,
+  periode: PeriodeEtat,
+  colonnes: Array<{
+    header: string;
+    key: string;
+    width: number;
+    montant?: boolean;
+    date?: boolean;
+  }>,
+): ExcelJS.Worksheet {
+  const f = classeur.addWorksheet(nom, {
+    views: [{ state: 'frozen', ySplit: 3 }],
+  });
+  f.columns = colonnes.map((c) => ({ key: c.key, width: c.width }));
+  f.getRow(1).values = [titre];
+  f.getRow(1).font = { bold: true, size: 13, color: { argb: BLEU } };
+  f.getRow(2).values = [
+    `Exercice ${periode.exercice.code} — du ${periode.du.split('-').reverse().join('/')} au ${periode.au
+      .split('-')
+      .reverse()
+      .join(
+        '/',
+      )} — montants en FCFA — ${periode.brouillard ? 'pièces au brouillard comprises (simulation)' : 'pièces validées'}`,
+  ];
+  f.getRow(2).font = { italic: true, color: { argb: 'FF6B7280' } };
+  const entete = f.getRow(3);
+  entete.values = colonnes.map((c) => c.header);
+  entete.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  entete.eachCell((cell) => {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLEU } };
+  });
+  colonnes.forEach((c, i) => {
+    const col = f.getColumn(i + 1);
+    if (c.montant) col.numFmt = FORMAT_MONTANT;
+    if (c.date) col.numFmt = 'dd/mm/yyyy';
+  });
+  return f;
+}
+
+function total(ligne: ExcelJS.Row): void {
+  ligne.font = { bold: true, color: { argb: BLEU } };
+  ligne.eachCell({ includeEmpty: true }, (cell) => {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: BLEU_PALE },
+    };
+  });
+}
+
+const fichier = async (classeur: ExcelJS.Workbook) =>
+  Buffer.from(await classeur.xlsx.writeBuffer());
+
+export async function excelBalance(etat: BalanceEtat): Promise<Buffer> {
+  const classeur = new ExcelJS.Workbook();
+  const general = etat.type === 'general';
+  const f = feuille(
+    classeur,
+    'Balance',
+    general ? 'Balance générale' : 'Balance des tiers',
+    etat.periode,
+    [
+      { header: general ? 'Compte' : 'Tiers', key: 'cle', width: 12 },
+      { header: 'Intitulé', key: 'intitule', width: 40 },
+      { header: 'Ouverture débit', key: 'od', width: 16, montant: true },
+      { header: 'Ouverture crédit', key: 'oc', width: 16, montant: true },
+      { header: 'Mouvements débit', key: 'md', width: 16, montant: true },
+      { header: 'Mouvements crédit', key: 'mc', width: 16, montant: true },
+      { header: 'Solde débiteur', key: 'sd', width: 16, montant: true },
+      { header: 'Solde créditeur', key: 'sc', width: 16, montant: true },
+    ],
+  );
+  const valeurs = (t: BalanceEtat['totaux']) => ({
+    od: t.ouverture.debit,
+    oc: t.ouverture.credit,
+    md: t.mouvements.debit,
+    mc: t.mouvements.credit,
+    sd: t.solde.debit,
+    sc: t.solde.credit,
+  });
+  const classes = new Map(etat.classes.map((c) => [c.classe, c]));
+  etat.lignes.forEach((l, i) => {
+    f.addRow({ cle: l.cle, intitule: l.intitule, ...valeurs(l) });
+    const classe = Number(l.cle.charAt(0));
+    const suivante = etat.lignes[i + 1];
+    if (general && (!suivante || Number(suivante.cle.charAt(0)) !== classe)) {
+      const t = classes.get(classe);
+      if (t)
+        total(
+          f.addRow({
+            cle: `Classe ${classe}`,
+            intitule: 'Total',
+            ...valeurs(t),
+          }),
+        );
+    }
+  });
+  total(
+    f.addRow({
+      cle: 'Total',
+      intitule: 'Total général',
+      ...valeurs(etat.totaux),
+    }),
+  );
+  if (etat.ecarts.length && !etat.filtre) {
+    f.addRow([
+      `Attention : la balance ne s’équilibre pas ${etat.ecarts.join(', ')}.`,
+    ]).font = {
+      bold: true,
+      color: { argb: 'FFB52C36' },
+    };
+  }
+  return fichier(classeur);
+}
+
+export async function excelGrandLivre(etat: GrandLivreEtat): Promise<Buffer> {
+  const classeur = new ExcelJS.Workbook();
+  const general = etat.type === 'general';
+  const f = feuille(
+    classeur,
+    'Grand livre',
+    general ? 'Grand livre général' : 'Grand livre des tiers',
+    etat.periode,
+    [
+      { header: general ? 'Compte' : 'Tiers', key: 'cle', width: 12 },
+      { header: 'Date', key: 'date', width: 12, date: true },
+      { header: 'Journal', key: 'journal', width: 9 },
+      { header: 'Pièce', key: 'piece', width: 16 },
+      { header: 'Libellé', key: 'libelle', width: 40 },
+      { header: general ? 'Tiers' : 'Compte', key: 'contrepartie', width: 12 },
+      { header: 'Échéance', key: 'echeance', width: 12, date: true },
+      { header: 'Débit', key: 'debit', width: 16, montant: true },
+      { header: 'Crédit', key: 'credit', width: 16, montant: true },
+      { header: 'Solde', key: 'solde', width: 16, montant: true },
+    ],
+  );
+  // Le solde est signé : positif débiteur, négatif créditeur.
+  f.getColumn('solde').numFmt = '#,##0.00" D";#,##0.00" C";0';
+  for (const c of etat.comptes) {
+    f.addRow({ cle: c.cle, libelle: c.intitule }).font = { bold: true };
+    if (c.report !== 0)
+      f.addRow({ cle: c.cle, libelle: 'Report', solde: c.report });
+    for (const l of c.lignes) {
+      f.addRow({
+        cle: c.cle,
+        date: jour(l.date),
+        journal: l.journal,
+        piece: l.piece ?? 'brouillard',
+        libelle: l.libelle,
+        contrepartie: l.contrepartie ?? '',
+        echeance: l.echeance ? jour(l.echeance) : null,
+        debit: l.debit,
+        credit: l.credit,
+        solde: l.solde,
+      });
+    }
+    total(
+      f.addRow({
+        cle: c.cle,
+        libelle: `Total ${c.cle}`,
+        debit: c.mouvements.debit,
+        credit: c.mouvements.credit,
+        solde: c.solde,
+      }),
+    );
+  }
+  total(
+    f.addRow({
+      cle: 'Total',
+      libelle: 'Total général',
+      debit: etat.totaux.mouvements.debit,
+      credit: etat.totaux.mouvements.credit,
+    }),
+  );
+  return fichier(classeur);
+}
+
+export async function excelJournaux(etat: JournauxEtat): Promise<Buffer> {
+  const classeur = new ExcelJS.Workbook();
+  const f = feuille(classeur, 'Journaux', 'Journaux', etat.periode, [
+    { header: 'Journal', key: 'journal', width: 9 },
+    { header: 'Date', key: 'date', width: 12, date: true },
+    { header: 'Pièce', key: 'piece', width: 16 },
+    { header: 'Référence', key: 'reference', width: 14 },
+    { header: 'Compte', key: 'compte', width: 10 },
+    { header: 'Tiers', key: 'tiers', width: 11 },
+    { header: 'Section', key: 'section', width: 10 },
+    { header: 'Libellé', key: 'libelle', width: 40 },
+    { header: 'Débit', key: 'debit', width: 16, montant: true },
+    { header: 'Crédit', key: 'credit', width: 16, montant: true },
+  ]);
+  for (const j of etat.journaux) {
+    for (const p of j.pieces) {
+      for (const l of p.lignes) {
+        f.addRow({
+          journal: j.journal.code,
+          date: jour(p.date),
+          piece: p.numero ?? 'brouillard',
+          reference: p.reference ?? '',
+          compte: l.compte,
+          tiers: l.tiers ?? '',
+          section: l.section ?? '',
+          libelle: l.libelle,
+          debit: l.debit,
+          credit: l.credit,
+        });
+      }
+    }
+    total(
+      f.addRow({
+        journal: j.journal.code,
+        libelle: `Total ${j.journal.intitule}`,
+        ...j.totaux,
+      }),
+    );
+  }
+
+  const c = feuille(
+    classeur,
+    'Centralisateur',
+    'Journal centralisateur',
+    etat.periode,
+    [
+      { header: 'Journal', key: 'journal', width: 12 },
+      { header: 'Mois', key: 'mois', width: 12 },
+      { header: 'Débit', key: 'debit', width: 18, montant: true },
+      { header: 'Crédit', key: 'credit', width: 18, montant: true },
+    ],
+  );
+  for (const l of etat.centralisateur) c.addRow(l);
+  total(c.addRow({ journal: 'Total', ...etat.totaux }));
+  return fichier(classeur);
+}
