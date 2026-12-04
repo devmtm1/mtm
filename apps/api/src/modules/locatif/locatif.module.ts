@@ -33,10 +33,16 @@ import { LocatairePortalService } from './locataire-portal.service';
 import { SejoursService } from './sejours.service';
 import { EtatsDesLieuxService } from './etats-des-lieux.service';
 import { ResiliationsService } from './resiliations.service';
+import { ComptabiliteModule } from '../comptabilite/comptabilite.module';
 
 /** Gestion locative (J2.1, section 15 du cahier des charges). */
 @Module({
-  imports: [AuditModule, SettingsModule, ClientAccountsModule],
+  imports: [
+    AuditModule,
+    SettingsModule,
+    ClientAccountsModule,
+    ComptabiliteModule,
+  ],
   controllers: [
     BiensController,
     ImmeublesController,

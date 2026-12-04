@@ -118,11 +118,42 @@ async function peuplerParametres(bd, auteur) {
   }
 }
 
+/**
+ * Les fiches de démonstration créées par l'API ont déjà leur compte tiers ; celles écrites directement en base n'en ont
+ * pas : on complète les propriétaires et les locataires, à la suite des codes déjà pris, comme « Créer les comptes
+ * manquants ». Les clients et salariés restants se créent depuis l'écran, pour l'essayer.
+ */
+async function peuplerTiers(bd) {
+  const lots = [
+    ['proprietaire', 'PRO', 'proprietaires', '"proprietaireId"'],
+    ['locataire', 'LOC', 'locataires', '"locataireId"'],
+  ];
+  for (const [type, prefixe, table, colonne] of lots) {
+    const dernier = Number(
+      (await bd.query('SELECT dernier FROM compta_compteurs_tiers WHERE type = $1', [type])).rows[0]?.dernier ?? 0,
+    );
+    const res = await bd.query(
+      `INSERT INTO compta_tiers (id, code, type, intitule, ${colonne}, "updatedAt")
+       SELECT gen_random_uuid(), $1 || lpad(($3 + row_number() OVER (ORDER BY f."createdAt", f.id))::text, 5, '0'), $2,
+              trim(coalesce(f."firstName", '') || ' ' || coalesce(f."lastName", '')), f.id, now()
+         FROM ${table} f
+        WHERE NOT EXISTS (SELECT 1 FROM compta_tiers t WHERE t.${colonne} = f.id)`,
+      [prefixe, type, dernier],
+    );
+    await bd.query(
+      `INSERT INTO compta_compteurs_tiers (type, dernier, "updatedAt") VALUES ($1, $2, now())
+       ON CONFLICT (type) DO UPDATE SET dernier = EXCLUDED.dernier, "updatedAt" = now()`,
+      [type, dernier + res.rowCount],
+    );
+  }
+}
+
 export async function peuplerComptabilite({ urlBase }) {
   const bd = await connecter(urlBase);
   try {
     // Les paramètres d'abord : ils pointent vers les exercices et les comptes.
     for (const table of [
+      'compta_collectifs_tiers',
       'compta_compteurs_journaux',
       'compta_articles',
       'compta_rattachements_categories',
@@ -159,11 +190,14 @@ export async function peuplerComptabilite({ urlBase }) {
       );
     }
     await peuplerParametres(bd, awa ?? null);
+    await peuplerTiers(bd);
+    const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
       exercices: '2025 (12 mois clôturés), 2026 (10 mois clôturés)',
       'plan comptable': `${comptes} comptes`,
       paramètres: 'journaux et sections usuels, TVA18 (exemple), caisse rattachée à 5711 (CA1)',
+      'plan tiers': `${tiers} comptes`,
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

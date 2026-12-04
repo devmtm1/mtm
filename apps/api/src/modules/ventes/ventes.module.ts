@@ -15,9 +15,16 @@ import { VentesAccessService } from './ventes-access.service';
 import { VentesDocumentsService } from './ventes-documents.service';
 import { ClientPortalService } from './client-portal.service';
 import { VentesReportingService } from './ventes-reporting.service';
+import { ComptabiliteModule } from '../comptabilite/comptabilite.module';
 
 @Module({
-  imports: [AuditModule, SettingsModule, ContactModule, ClientAccountsModule],
+  imports: [
+    AuditModule,
+    SettingsModule,
+    ContactModule,
+    ClientAccountsModule,
+    ComptabiliteModule,
+  ],
   // ObjectifsController en premier : ses routes fixes (/ventes/objectifs)
   // doivent être enregistrées avant /ventes/:id.
   controllers: [ObjectifsController, VentesController],

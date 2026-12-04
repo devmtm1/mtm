@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CloudinaryService } from '../../common/storage/cloudinary.service';
@@ -22,6 +23,7 @@ import {
 import { ClientAccountsService } from '../client-accounts/client-accounts.service';
 import { CreateProprietaireDto } from './dto/create-proprietaire.dto';
 import { UpdateProprietaireDto } from './dto/update-proprietaire.dto';
+import { TiersService } from '../comptabilite/tiers.service';
 
 type Demandeur = { roles?: string[] };
 
@@ -31,6 +33,7 @@ export class ProprietairesService {
     private readonly prisma: PrismaService,
     private readonly comptesClient: ClientAccountsService,
     private readonly cloudinary: CloudinaryService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   async findAll(user?: Demandeur) {
@@ -135,6 +138,8 @@ export class ProprietairesService {
             matricule: await this.prochainMatricule(),
           },
         });
+        // Son compte tiers (PRO…) naît avec lui ; un échec ne bloque pas la création.
+        await this.tiers?.assurerSansBloquer('proprietaire', cree.id);
         return exposerPiece(cree, this.cloudinary);
       } catch (erreur) {
         if (essai >= 4 || !estConflitDeReference(erreur, 'matricule'))

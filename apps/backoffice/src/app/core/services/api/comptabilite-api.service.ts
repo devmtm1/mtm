@@ -285,9 +285,18 @@ export interface RattachementCategorie {
   proposition: CompteLie | null;
 }
 
+export interface RattachementCollectif {
+  type: TypeTiers;
+  libelle: string;
+  compte: CompteLie | null;
+  etat: EtatRattachement;
+  proposition: CompteLie | null;
+}
+
 export interface Rattachements {
   tresorerie: RattachementTresorerie[];
   categories: RattachementCategorie[];
+  collectifs: RattachementCollectif[];
   /** Ce qui reste à rattacher (ou à revoir : compte endormi depuis). */
   aRattacher: number;
 }
@@ -322,6 +331,98 @@ export interface ArticleSaisi {
   compteNumero?: string;
   taxeId?: string | null;
   sectionId?: string | null;
+  statut?: StatutReferentiel;
+}
+
+// ------------------------------------------------------------------ plan tiers
+
+export type TypeTiers = 'client' | 'locataire' | 'proprietaire' | 'fournisseur' | 'salarie';
+export type ModeReglement =
+  | 'especes'
+  | 'virement'
+  | 'cheque'
+  | 'wave'
+  | 'orange_money'
+  | 'prelevement';
+
+export const TYPES_TIERS: { valeur: TypeTiers; libelle: string; pluriel: string; prefixe: string }[] = [
+  { valeur: 'client', libelle: 'Client', pluriel: 'Clients', prefixe: 'CLI' },
+  { valeur: 'locataire', libelle: 'Locataire', pluriel: 'Locataires', prefixe: 'LOC' },
+  { valeur: 'proprietaire', libelle: 'Propriétaire', pluriel: 'Propriétaires', prefixe: 'PRO' },
+  { valeur: 'fournisseur', libelle: 'Fournisseur', pluriel: 'Fournisseurs', prefixe: 'FRS' },
+  { valeur: 'salarie', libelle: 'Salarié', pluriel: 'Salariés', prefixe: 'SAL' },
+];
+
+export const MODES_REGLEMENT: { valeur: ModeReglement; libelle: string }[] = [
+  { valeur: 'especes', libelle: 'Espèces' },
+  { valeur: 'virement', libelle: 'Virement' },
+  { valeur: 'cheque', libelle: 'Chèque' },
+  { valeur: 'wave', libelle: 'Wave' },
+  { valeur: 'orange_money', libelle: 'Orange Money' },
+  { valeur: 'prelevement', libelle: 'Prélèvement' },
+];
+
+export interface CompteTiers {
+  id: string;
+  code: string;
+  type: TypeTiers;
+  libelleType: string;
+  intitule: string;
+  /** Le compte où passeront ses écritures : le sien, sinon celui de son type (null si rien n'est réglé). */
+  collectif: CompteLie | null;
+  collectifPropre: boolean;
+  delaiReglementJours: number | null;
+  modeReglement: ModeReglement | null;
+  libelleModeReglement: string | null;
+  /** La fiche dans l'ERP (disparue : null). */
+  fiche: { type: TypeTiers; id: string; reference: string | null } | null;
+  statut: StatutReferentiel;
+}
+
+export interface Fournisseur {
+  id: string;
+  nom: string;
+  ninea: string | null;
+  rccm: string | null;
+  telephone: string | null;
+  email: string | null;
+  adresse: string | null;
+  notes: string | null;
+  statut: StatutReferentiel;
+}
+
+export interface CompteTiersDetail extends CompteTiers {
+  /** Le compte collectif de son type, même s'il a le sien. */
+  collectifDuType: CompteLie | null;
+  fournisseur: Fournisseur | null;
+  creeLe: string;
+  modifieLe: string;
+}
+
+export interface PageTiers {
+  total: number;
+  page: number;
+  taille: number;
+  parType: Record<TypeTiers, number>;
+  elements: CompteTiers[];
+}
+
+export interface FournisseurSaisi {
+  nom?: string;
+  ninea?: string | null;
+  rccm?: string | null;
+  telephone?: string | null;
+  email?: string | null;
+  adresse?: string | null;
+  notes?: string | null;
+  delaiReglementJours?: number | null;
+  modeReglement?: ModeReglement | null;
+}
+
+export interface ReglagesTiers {
+  compteCollectifNumero?: string | null;
+  delaiReglementJours?: number | null;
+  modeReglement?: ModeReglement | null;
   statut?: StatutReferentiel;
 }
 
@@ -496,5 +597,62 @@ export class ComptabiliteApiService {
     sectionId?: string | null;
   }): Observable<Rattachements> {
     return this.http.post<Rattachements>(`${this.baseUrl}/rattachements/categories`, rattachement);
+  }
+
+  rattacherCollectif(type: TypeTiers, compteNumero: string): Observable<Rattachements> {
+    return this.http.post<Rattachements>(`${this.baseUrl}/rattachements/collectifs/${type}`, {
+      compteNumero,
+    });
+  }
+
+  // ---------------------------------------------------------------- plan tiers
+
+  tiers(filtre: {
+    type?: TypeTiers | null;
+    q?: string;
+    sommeil?: boolean;
+    page?: number;
+    taille?: number;
+  }): Observable<PageTiers> {
+    let params = new HttpParams();
+    if (filtre.type) params = params.set('type', filtre.type);
+    if (filtre.q) params = params.set('q', filtre.q);
+    if (filtre.sommeil) params = params.set('sommeil', 'true');
+    if (filtre.page) params = params.set('page', filtre.page);
+    if (filtre.taille) params = params.set('taille', filtre.taille);
+    return this.http.get<PageTiers>(`${this.baseUrl}/tiers`, { params });
+  }
+
+  compteTiers(code: string): Observable<CompteTiersDetail> {
+    return this.http.get<CompteTiersDetail>(`${this.baseUrl}/tiers/${encodeURIComponent(code)}`);
+  }
+
+  modifierTiers(code: string, reglages: ReglagesTiers): Observable<CompteTiersDetail> {
+    return this.http.patch<CompteTiersDetail>(
+      `${this.baseUrl}/tiers/${encodeURIComponent(code)}`,
+      reglages,
+    );
+  }
+
+  synchroniserTiers(): Observable<{
+    crees: Record<TypeTiers, number>;
+    total: number;
+    renommes: number;
+  }> {
+    return this.http.post<{ crees: Record<TypeTiers, number>; total: number; renommes: number }>(
+      `${this.baseUrl}/tiers/synchroniser`,
+      {},
+    );
+  }
+
+  creerFournisseur(fournisseur: FournisseurSaisi & { nom: string }): Observable<CompteTiersDetail> {
+    return this.http.post<CompteTiersDetail>(`${this.baseUrl}/tiers/fournisseurs`, fournisseur);
+  }
+
+  modifierFournisseur(code: string, fournisseur: FournisseurSaisi): Observable<CompteTiersDetail> {
+    return this.http.patch<CompteTiersDetail>(
+      `${this.baseUrl}/tiers/${encodeURIComponent(code)}/fournisseur`,
+      fournisseur,
+    );
   }
 }

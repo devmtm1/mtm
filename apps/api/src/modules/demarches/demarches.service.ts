@@ -26,6 +26,7 @@ import {
   TransitionMissionDto,
   UpdateMissionDto,
 } from './dto/mission.dto';
+import { TiersService } from '../comptabilite/tiers.service';
 
 const missionListInclude = {
   prospect: {
@@ -87,6 +88,7 @@ export class DemarchesService {
     private readonly cloudinary: CloudinaryService,
     private readonly references: MissionReferencesService,
     @Optional() private readonly alertes?: NotificationsService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   /**
@@ -256,6 +258,8 @@ export class DemarchesService {
       },
       include: missionInclude,
     });
+    // Le demandeur devient un client : son compte tiers (CLI…) est créé s'il n'en a pas.
+    await this.tiers?.assurerSansBloquer('client', mission.prospectId, user.id);
     await orienterParcours(this.prisma, dto.prospectId, 'verification');
     void this.alertes?.alerter(
       'demarches:valider',

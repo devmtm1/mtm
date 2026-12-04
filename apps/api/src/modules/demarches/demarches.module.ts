@@ -11,10 +11,11 @@ import { DemarchesDocumentsService } from './demarches-documents.service';
 import { DemarchesClientService } from './demarches-client.service';
 import { DemarchesPaiementsService } from './demarches-paiements.service';
 import { MissionReferencesService } from './mission-references.service';
+import { ComptabiliteModule } from '../comptabilite/comptabilite.module';
 
 /** Démarches administratives et vérification foncière (J2.2, section 14 CDC). */
 @Module({
-  imports: [AuditModule, SettingsModule],
+  imports: [AuditModule, SettingsModule, ComptabiliteModule],
   controllers: [DemarchesController],
   providers: [
     DemarchesAccessService,

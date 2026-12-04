@@ -43,6 +43,7 @@ import {
   verifierDemandeSejour,
   type PeriodeBloquee,
 } from './sejour.helper';
+import { TiersService } from '../comptabilite/tiers.service';
 
 const nombre = (valeur: unknown): number => Number(valeur ?? 0);
 
@@ -104,6 +105,7 @@ export class SejoursService {
     private readonly etats: EtatsDesLieuxService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly periodes?: PeriodesFinancieresService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   // --- Lecture ---
@@ -816,7 +818,7 @@ export class SejoursService {
       select: { id: true },
     });
     if (existant) return existant;
-    return this.prisma.locataire.create({
+    const cree = await this.prisma.locataire.create({
       data: {
         firstName: dto.prenom.trim(),
         lastName: dto.nom.trim(),
@@ -826,6 +828,9 @@ export class SejoursService {
       },
       select: { id: true },
     });
+    // Un voyageur est un locataire : son compte tiers (LOC…) naît avec sa fiche.
+    await this.tiers?.assurerSansBloquer('locataire', cree.id);
+    return cree;
   }
 
   private async nextReference(transaction: PrismaTransaction): Promise<string> {

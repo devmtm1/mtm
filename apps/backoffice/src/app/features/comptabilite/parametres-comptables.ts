@@ -25,6 +25,7 @@ import {
   LucideSun,
   LucideTag,
   LucideTags,
+  LucideUsers,
   LucideWallet,
 } from '@lucide/angular';
 import { forkJoin, type Observable } from 'rxjs';
@@ -40,6 +41,7 @@ import {
   type EtatRattachement,
   type JournalComptable,
   type RattachementCategorie,
+  type RattachementCollectif,
   type RattachementTresorerie,
   type Rattachements,
   type SectionAnalytique,
@@ -114,6 +116,7 @@ interface Formulaire {
     LucideSun,
     LucideTag,
     LucideTags,
+    LucideUsers,
     LucideWallet,
   ],
   templateUrl: './parametres-comptables.html',
@@ -159,6 +162,10 @@ export class ParametresComptablesPage implements OnInit {
   });
   protected readonly categoriesAffichees = computed(() => {
     const lignes = this.rattachements()?.categories ?? [];
+    return this.seulementARattacher() ? lignes.filter((l) => l.etat !== 'ok') : lignes;
+  });
+  protected readonly collectifsAffiches = computed(() => {
+    const lignes = this.rattachements()?.collectifs ?? [];
     return this.seulementARattacher() ? lignes.filter((l) => l.etat !== 'ok') : lignes;
   });
   protected readonly aRattacher = computed(() => this.rattachements()?.aRattacher ?? 0);
@@ -303,6 +310,15 @@ export class ParametresComptablesPage implements OnInit {
       );
       // Un journal a pu être créé : la liste des journaux suit.
       this.api.journaux().subscribe((j) => this.journaux.set(j));
+    });
+  }
+
+  protected rattacherCollectif(ligne: RattachementCollectif, numero: string | null): void {
+    if (!numero) return;
+    this.executer(this.api.rattacherCollectif(ligne.type, numero), (r) => {
+      this.rattachements.set(r);
+      this.ligneEnCours.set(null);
+      this.notify.success(`${ligne.libelle} : compte collectif ${numero}`);
     });
   }
 

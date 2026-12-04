@@ -78,6 +78,7 @@ model User {
   prospectsCommercial      Prospect[]             @relation("ProspectCommercial")
   clientProspectId         String?                @unique
   clientProspect           Prospect?              @relation("ProspectClientUser", fields: [clientProspectId], references: [id], onDelete: SetNull)
+  compteTiers              CompteTiers?           @relation("CompteTiersSalarie")
   dossiersVenteResponsable DossierVente[]         @relation("DossierVenteCommercial")
   protocolesCrees          ProtocoleDossier[]     @relation("ProtocoleCreator")
   protocolesFichiers       ProtocoleFichier[]     @relation("ProtocoleFichierCreator")
@@ -195,6 +196,7 @@ model Proprietaire {
   immeubles     ImmeubleLocatif[]
   clientUser    User?                     @relation("ProprietaireClientUser")
   reversements  ReversementProprietaire[]
+  compteTiers   CompteTiers?
 
   @@index([lastName, firstName])
   @@map("proprietaires")
@@ -737,6 +739,7 @@ model ReservationRequest {
 
 model Prospect {
   id                            String    @id @default(uuid())
+  compteTiers                   CompteTiers?
   /**
    * Référence lisible attribuée à la création : P-2026-0007.
    */
@@ -1673,9 +1676,10 @@ model Locataire {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  baux       BailLocatif[]
-  sejours    SejourLocatif[]
-  clientUser User?           @relation("LocataireClientUser")
+  baux        BailLocatif[]
+  sejours     SejourLocatif[]
+  clientUser  User?           @relation("LocataireClientUser")
+  compteTiers CompteTiers?
 
   @@index([lastName, firstName])
   @@map("locataires")
@@ -3796,6 +3800,8 @@ model CompteGeneral {
   updatedAt             DateTime @updatedAt
 
   journaux         JournalComptable[]
+  tiers            CompteTiers[]
+  collectifsTiers  CollectifTiers[]
   taxes            CodeTaxe[]
   articles         ArticleComptable[]
   rattachements    RattachementCategorie[]
@@ -3922,4 +3928,84 @@ model ArticleComptable {
   updatedAt    DateTime           @updatedAt
 
   @@map("compta_articles")
+}
+
+/// Le compte d'un tiers (client, locataire, propriétaire, fournisseur, salarié) : un code stable, CLI00001, LOC00012…,
+/// attribué une fois pour toutes, et le lien vers sa fiche dans l'ERP. Ses écritures passent sur le compte collectif
+/// de son type (411, 4731, 401…), sauf s'il en a un en propre.
+model CompteTiers {
+  id                    String         @id @default(uuid())
+  code                  String         @unique
+  /// client | locataire | proprietaire | fournisseur | salarie
+  type                  String
+  /// Le nom à la création, tenu à jour par la synchronisation : sert à la recherche, et reste si la fiche disparaît.
+  intitule              String
+  /// Compte collectif propre à ce tiers ; sinon, celui de son type.
+  compteCollectifNumero String?
+  compteCollectif       CompteGeneral? @relation(fields: [compteCollectifNumero], references: [numero], onDelete: Restrict)
+  proprietaireId        String?        @unique
+  proprietaire          Proprietaire?  @relation(fields: [proprietaireId], references: [id], onDelete: SetNull)
+  locataireId           String?        @unique
+  locataire             Locataire?     @relation(fields: [locataireId], references: [id], onDelete: SetNull)
+  prospectId            String?        @unique
+  prospect              Prospect?      @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  userId                String?        @unique
+  user                  User?          @relation("CompteTiersSalarie", fields: [userId], references: [id], onDelete: SetNull)
+  fournisseurId         String?        @unique
+  fournisseur           Fournisseur?   @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+  /// Conditions de règlement : délai en jours et mode habituel.
+  delaiReglementJours   Int?
+  modeReglement         String?
+  /// actif | sommeil
+  statut                String         @default("actif")
+  createdById           String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([type])
+  @@index([intitule])
+  @@map("compta_tiers")
+}
+
+/// Le dernier numéro attribué pour un type de tiers : les codes ne se réutilisent jamais.
+model CompteurTiers {
+  type      String   @id
+  dernier   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("compta_compteurs_tiers")
+}
+
+/// Le compte collectif d'un type de tiers : 4111 pour les clients, 4731 pour les propriétaires…
+model CollectifTiers {
+  type         String        @id
+  compteNumero String
+  compte       CompteGeneral @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  modifieParId String?
+  updatedAt    DateTime      @updatedAt
+
+  @@map("compta_collectifs_tiers")
+}
+
+/// Un fournisseur de MTM : jusqu'ici, un simple nom tapé dans les dépenses.
+model Fournisseur {
+  id          String       @id @default(uuid())
+  nom         String
+  /// Numéro d'identification nationale des entreprises et associations (Sénégal).
+  ninea       String?
+  rccm        String?
+  telephone   String?
+  email       String?
+  adresse     String?
+  notes       String?
+  /// actif | sommeil
+  statut      String       @default("actif")
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  compteTiers CompteTiers?
+
+  @@index([nom])
+  @@map("fournisseurs")
 }

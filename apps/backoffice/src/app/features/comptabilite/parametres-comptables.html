@@ -6,8 +6,8 @@
       <h1 class="page-header__title">Paramètres de la comptabilité</h1>
       <p class="page-header__subtitle">
         Ce qui permettra à l’ERP d’écrire la comptabilité tout seul : chaque caisse, banque ou
-        portefeuille et chaque catégorie de dépense ou de recette a son compte ; les journaux, les
-        taxes et les activités (analytique) sont prêts.
+        portefeuille, chaque catégorie de dépense ou de recette et chaque type de tiers a son
+        compte ; les journaux, les taxes et les activités (analytique) sont prêts.
       </p>
     </div>
     @if (!loading()) {
@@ -350,6 +350,123 @@
                                 @if (l.compte) {
                                   <svg class="btn-icon" lucidePencil aria-hidden="true"></svg
                                   >Changer
+                                } @else {
+                                  <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Choisir
+                                }
+                              </button>
+                            </div>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideUsers aria-hidden="true"></svg>
+            <h2>Comptes collectifs des tiers</h2>
+            <span class="liste-comptes__nombre">{{ collectifsAffiches().length }}</span>
+          </header>
+          <p class="aide liste-aide">
+            Les écritures d’un client, d’un locataire ou d’un propriétaire passent sur le compte
+            collectif de son type (le détail reste par tiers, dans le plan tiers). Un tiers peut en
+            avoir un en propre, réglé sur sa fiche.
+          </p>
+          @if (collectifsAffiches().length === 0) {
+            <p class="etat-vide">Rien à rattacher ici.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col">Type de tiers</th>
+                    <th scope="col">Compte collectif</th>
+                    <th scope="col" class="col-court">État</th>
+                    <th scope="col" class="col-action" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of collectifsAffiches(); track l.type) {
+                    <tr>
+                      <td>
+                        <strong>{{ l.libelle }}</strong>
+                      </td>
+                      @if (ligneEnCours() === 'k:' + l.type) {
+                        <td colspan="2">
+                          <div class="edition-ligne">
+                            <app-choix-compte
+                              label="Compte de classe 4"
+                              [classes]="[4]"
+                              [initial]="compteInitial()"
+                              [(numero)]="compteChoisi"
+                            />
+                          </div>
+                        </td>
+                        <td class="col-action">
+                          <div class="actions-ligne actions-ligne--serre">
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              type="button"
+                              [disabled]="!compteChoisi() || occupe()"
+                              (click)="rattacherCollectif(l, compteChoisi())"
+                            >
+                              Rattacher
+                            </button>
+                            <button mat-button type="button" (click)="annulerLigne()">
+                              Annuler
+                            </button>
+                          </div>
+                        </td>
+                      } @else {
+                        <td>
+                          @if (l.compte; as c) {
+                            <span class="compte-lie"
+                              ><strong>{{ c.numero }}</strong> {{ c.intitule }}</span
+                            >
+                          } @else if (l.proposition; as p) {
+                            <span class="proposition"
+                              >Proposé : <strong>{{ p.numero }}</strong> {{ p.intitule }}</span
+                            >
+                          } @else {
+                            <span class="sous-texte">Aucun</span>
+                          }
+                        </td>
+                        <td class="col-court">
+                          <span
+                            class="status-pill"
+                            [class.status-pill--success]="l.etat === 'ok'"
+                            [class.status-pill--warning]="l.etat !== 'ok'"
+                            >{{ libellesEtat[l.etat] }}</span
+                          >
+                        </td>
+                        <td class="col-action">
+                          @if (peutParametrer) {
+                            <div class="actions-ligne actions-ligne--serre">
+                              @if (l.proposition; as p) {
+                                <button
+                                  mat-flat-button
+                                  color="primary"
+                                  type="button"
+                                  [disabled]="occupe()"
+                                  (click)="rattacherCollectif(l, p.numero)"
+                                >
+                                  <svg class="btn-icon" lucideCheck aria-hidden="true"></svg>Accepter
+                                  {{ p.numero }}
+                                </button>
+                              }
+                              <button
+                                mat-stroked-button
+                                type="button"
+                                (click)="modifierLigne('k:' + l.type, l.compte)"
+                              >
+                                @if (l.compte) {
+                                  <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>Changer
                                 } @else {
                                   <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Choisir
                                 }

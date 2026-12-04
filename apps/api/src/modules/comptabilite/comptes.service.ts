@@ -516,33 +516,44 @@ export class ComptesService {
 
   /** Où le compte sert dans les paramètres de la comptabilité (« au journal BQ1 »), ou null. */
   private async usageDansLesParametres(numero: string): Promise<string | null> {
-    const [journal, taxe, article, tresorerie, categorie] = await Promise.all([
-      this.prisma.journalComptable.findFirst({
-        where: { compteNumero: numero },
-        select: { code: true },
-      }),
-      this.prisma.codeTaxe.findFirst({
-        where: { compteNumero: numero },
-        select: { code: true },
-      }),
-      this.prisma.articleComptable.findFirst({
-        where: { compteNumero: numero },
-        select: { code: true },
-      }),
-      this.prisma.compteTresorerie.findFirst({
-        where: { compteGeneralNumero: numero },
-        select: { nom: true },
-      }),
-      this.prisma.rattachementCategorie.findFirst({
-        where: { compteNumero: numero },
-        select: { categorie: true },
-      }),
-    ]);
+    const [journal, taxe, article, tresorerie, categorie, collectif, tiers] =
+      await Promise.all([
+        this.prisma.journalComptable.findFirst({
+          where: { compteNumero: numero },
+          select: { code: true },
+        }),
+        this.prisma.codeTaxe.findFirst({
+          where: { compteNumero: numero },
+          select: { code: true },
+        }),
+        this.prisma.articleComptable.findFirst({
+          where: { compteNumero: numero },
+          select: { code: true },
+        }),
+        this.prisma.compteTresorerie.findFirst({
+          where: { compteGeneralNumero: numero },
+          select: { nom: true },
+        }),
+        this.prisma.rattachementCategorie.findFirst({
+          where: { compteNumero: numero },
+          select: { categorie: true },
+        }),
+        this.prisma.collectifTiers.findFirst({
+          where: { compteNumero: numero },
+          select: { type: true },
+        }),
+        this.prisma.compteTiers.findFirst({
+          where: { compteCollectifNumero: numero },
+          select: { code: true },
+        }),
+      ]);
     if (journal) return `au journal ${journal.code}`;
     if (taxe) return `au code taxe ${taxe.code}`;
     if (article) return `à l’article ${article.code}`;
     if (tresorerie) return `au compte de trésorerie « ${tresorerie.nom} »`;
     if (categorie) return `à la catégorie « ${categorie.categorie} »`;
+    if (collectif) return `de compte collectif aux tiers (${collectif.type})`;
+    if (tiers) return `de compte collectif au tiers ${tiers.code}`;
     return null;
   }
 

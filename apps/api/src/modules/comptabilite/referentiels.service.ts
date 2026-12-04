@@ -5,7 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../database/prisma.service';
+import {
+  PrismaService,
+  type PrismaTransaction,
+} from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import {
   CATEGORIES_DEPENSES_DEFAUT,
@@ -35,6 +38,13 @@ import {
   type TypeTaxe,
 } from './referentiels.regles';
 import { normaliserNumero } from './comptes.regles';
+import {
+  LIBELLES_TYPE_TIERS,
+  PROPOSITIONS_COLLECTIFS,
+  TYPES_TIERS,
+  erreurCollectif,
+  type TypeTiers,
+} from './tiers.regles';
 import type {
   CreerArticleDto,
   CreerJournalDto,
@@ -48,7 +58,7 @@ import type {
 } from './dto/referentiels.dto';
 
 type Utilisateur = { id: string };
-type Client = Prisma.TransactionClient | PrismaService;
+type Client = PrismaTransaction;
 
 const COMPTE = { select: { numero: true, intitule: true, statut: true } };
 const INCLUDE_JOURNAL = {
@@ -532,24 +542,30 @@ export class ReferentielsService {
    * pourront pas être comptabilisées toutes seules.
    */
   async rattachements() {
-    const [tresorerie, categoriesListees, rattachements, comptesProposes] =
-      await Promise.all([
-        this.prisma.compteTresorerie.findMany({
-          include: {
-            compteGeneral: COMPTE,
-            journal: { select: { id: true, code: true, statut: true } },
-          },
-          orderBy: { code: 'asc' },
-        }),
-        this.categoriesDeFinances(),
-        this.prisma.rattachementCategorie.findMany({
-          include: {
-            compte: COMPTE,
-            section: { select: { id: true, code: true, intitule: true } },
-          },
-        }),
-        this.comptesProposes(),
-      ]);
+    const [
+      tresorerie,
+      categoriesListees,
+      rattachements,
+      comptesProposes,
+      collectifs,
+    ] = await Promise.all([
+      this.prisma.compteTresorerie.findMany({
+        include: {
+          compteGeneral: COMPTE,
+          journal: { select: { id: true, code: true, statut: true } },
+        },
+        orderBy: { code: 'asc' },
+      }),
+      this.categoriesDeFinances(),
+      this.prisma.rattachementCategorie.findMany({
+        include: {
+          compte: COMPTE,
+          section: { select: { id: true, code: true, intitule: true } },
+        },
+      }),
+      this.comptesProposes(),
+      this.prisma.collectifTiers.findMany({ include: { compte: COMPTE } }),
+    ]);
 
     const pris = new Set(
       tresorerie.map((t) => t.compteGeneralNumero).filter(Boolean),
@@ -594,12 +610,27 @@ export class ReferentielsService {
       };
     });
 
+    const parType = new Map(collectifs.map((c) => [c.type, c.compte]));
+    const lignesCollectifs = TYPES_TIERS.map((type) => {
+      const compte = parType.get(type) ?? null;
+      const propose = comptesProposes.get(PROPOSITIONS_COLLECTIFS[type]);
+      return {
+        type,
+        libelle: LIBELLES_TYPE_TIERS[type],
+        compte,
+        etat: etatDe(compte),
+        proposition: !compte && propose ? propose : null,
+      };
+    });
+
     const aRattacher =
       lignesTresorerie.filter((l) => l.actif && l.etat !== 'ok').length +
-      lignesCategories.filter((l) => l.etat !== 'ok').length;
+      lignesCategories.filter((l) => l.etat !== 'ok').length +
+      lignesCollectifs.filter((l) => l.etat !== 'ok').length;
     return {
       tresorerie: lignesTresorerie,
       categories: lignesCategories,
+      collectifs: lignesCollectifs,
       aRattacher,
     };
   }
@@ -672,6 +703,30 @@ export class ReferentielsService {
         journal: journal.code,
         journalCree: !tresorerie.journal,
       },
+    );
+    return this.rattachements();
+  }
+
+  /** Règle le compte collectif d'un type de tiers (4111 pour les clients, 4731 pour les propriétaires…). */
+  async rattacherCollectif(type: TypeTiers, numero: string, user: Utilisateur) {
+    const compteNumero = normaliserNumero(numero);
+    this.verifier(
+      erreurCollectif(compteNumero, await this.compteVise(compteNumero)),
+    );
+    const avant = await this.prisma.collectifTiers.findUnique({
+      where: { type },
+    });
+    await this.prisma.collectifTiers.upsert({
+      where: { type },
+      create: { type, compteNumero, modifieParId: user.id },
+      update: { compteNumero, modifieParId: user.id },
+    });
+    await this.tracer(
+      user,
+      'comptabilite.collectif.rattache',
+      'CollectifTiers',
+      type,
+      { avant: avant?.compteNumero ?? null, compte: compteNumero },
     );
     return this.rattachements();
   }
@@ -751,6 +806,7 @@ export class ReferentielsService {
       ...Object.values(PROPOSITIONS_TRESORERIE),
       ...Object.values(PROPOSITIONS_CATEGORIES.depense),
       ...Object.values(PROPOSITIONS_CATEGORIES.recette),
+      ...Object.values(PROPOSITIONS_COLLECTIFS),
     ];
     const [comptes, sousComptes] = await Promise.all([
       this.prisma.compteGeneral.findMany({

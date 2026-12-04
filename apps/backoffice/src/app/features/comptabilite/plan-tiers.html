@@ -1,0 +1,199 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideUsers></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Plan tiers</h1>
+      <p class="page-header__subtitle">
+        Un compte par client, locataire, propriétaire, fournisseur et salarié, avec un code qui ne
+        change jamais. Le compte naît avec la fiche dans l’ERP : c’est là que se suivra ce que
+        chacun doit à MTM, et ce que MTM lui doit.
+      </p>
+    </div>
+    @if (!loading()) {
+      <dl class="tete-plan__chiffres">
+        <div>
+          <dt>Tiers</dt>
+          <dd>{{ total() | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+        <div>
+          <dt>Propriétaires</dt>
+          <dd>{{ compteDuType('proprietaire') | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+        <div>
+          <dt>Locataires</dt>
+          <dd>{{ compteDuType('locataire') | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+      </dl>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 560px"></div>
+  } @else {
+    <div class="barre-plan">
+      <div class="barre-plan__filtres">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="barre-plan__recherche"
+        >
+          <svg matPrefix class="list-filters__icon" lucideSearch aria-hidden="true"></svg>
+          <input
+            matInput
+            [formControl]="recherche"
+            placeholder="Chercher : LOC00012, Ndiaye…"
+            aria-label="Chercher un tiers"
+            autocomplete="off"
+          />
+          @if (recherche.value) {
+            <button
+              matSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Effacer la recherche"
+              (click)="effacerRecherche()"
+            >
+              <svg lucideX aria-hidden="true"></svg>
+            </button>
+          }
+        </mat-form-field>
+        <label class="case">
+          <input type="checkbox" [checked]="sommeil()" (change)="basculerSommeil()" />
+          Comptes en sommeil
+        </label>
+      </div>
+      <div class="barre-plan__actions barre-plan__actions--empilees">
+        @if (peutSynchroniser) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="synchronisation()"
+            (click)="synchroniser()"
+            title="Crée le compte des fiches qui n’en ont pas encore, et remet les noms à jour"
+          >
+            <svg class="btn-icon" lucideRefreshCw aria-hidden="true"></svg>Créer les comptes
+            manquants
+          </button>
+        }
+        @if (peutCreer) {
+          <a mat-flat-button color="primary" routerLink="/comptabilite/tiers/nouveau-fournisseur">
+            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouveau fournisseur
+          </a>
+        }
+      </div>
+    </div>
+
+    <div class="onglets" role="tablist" aria-label="Types de tiers">
+      <button
+        type="button"
+        role="tab"
+        [class.is-actif]="type() === null"
+        [attr.aria-selected]="type() === null"
+        (click)="choisirType(null)"
+      >
+        Tous <span class="onglet-classe">{{ total() }}</span>
+      </button>
+      @for (t of types; track t.valeur) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="type() === t.valeur"
+          [attr.aria-selected]="type() === t.valeur"
+          (click)="choisirType(t.valeur)"
+        >
+          {{ t.pluriel }} <span class="onglet-classe">{{ compteDuType(t.valeur) }}</span>
+        </button>
+      }
+    </div>
+
+    <section class="page-section liste-comptes" [class.is-chargement]="chargement()">
+      <header class="liste-comptes__tete">
+        <svg lucideList aria-hidden="true"></svg>
+        <h2>{{ titre() }}</h2>
+        <span class="liste-comptes__nombre"
+          >{{ resultat()?.total ?? 0 }} compte{{ (resultat()?.total ?? 0) > 1 ? 's' : '' }}</span
+        >
+      </header>
+
+      @if ((resultat()?.elements ?? []).length === 0) {
+        <p class="etat-vide">
+          @if (total() === 0 && !recherche.value) {
+            Aucun compte tiers pour l’instant. « Créer les comptes manquants » ouvre le compte de
+            chaque propriétaire, locataire, client et salarié déjà présent dans l’ERP.
+          } @else {
+            Aucun tiers ne correspond.
+          }
+        </p>
+      } @else {
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-comptes table-parametres">
+            <thead>
+              <tr>
+                <th scope="col" class="col-court">Code</th>
+                <th scope="col">Nom</th>
+                <th scope="col" class="col-court">Type</th>
+                <th scope="col">Compte collectif</th>
+                <th scope="col" class="col-court">Règlement</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of resultat()!.elements; track t.id) {
+                <tr [class.is-sommeil]="t.statut === 'sommeil'">
+                  <td class="col-court">
+                    <a class="code" [routerLink]="['/comptabilite/tiers', t.code]">{{ t.code }}</a>
+                  </td>
+                  <td>
+                    <a [routerLink]="['/comptabilite/tiers', t.code]">{{ t.intitule }}</a>
+                    @if (t.fiche?.reference; as ref) {
+                      <span class="sous-texte">{{ ref }}</span>
+                    } @else if (!t.fiche) {
+                      <span class="sous-texte">Fiche supprimée de l’ERP</span>
+                    }
+                    @if (t.statut === 'sommeil') {
+                      <span class="status-pill pastille-sommeil">En sommeil</span>
+                    }
+                  </td>
+                  <td class="col-court">{{ t.libelleType }}</td>
+                  <td>
+                    @if (t.collectif; as c) {
+                      <span class="compte-lie"
+                        ><strong>{{ c.numero }}</strong> {{ c.intitule }}</span
+                      >
+                      @if (t.collectifPropre) {
+                        <span class="sous-texte">Propre à ce tiers</span>
+                      }
+                    } @else {
+                      <span class="status-pill status-pill--warning">À régler</span>
+                    }
+                  </td>
+                  <td class="col-court">
+                    @if (conditions(t); as c) {
+                      {{ c }}
+                    } @else {
+                      <span class="sous-texte">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <footer class="liste-comptes__pied">
+        <app-pagination
+          [page]="page()"
+          [pageSize]="taillePage()"
+          [total]="resultat()?.total ?? 0"
+          [tailles]="tailles"
+          nom="tiers"
+          nomPluriel="tiers"
+          (pageChange)="allerPage($event)"
+          (pageSizeChange)="changerTaille($event)"
+        />
+      </footer>
+    </section>
+  }
+</div>

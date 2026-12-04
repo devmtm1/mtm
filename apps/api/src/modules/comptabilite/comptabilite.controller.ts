@@ -40,6 +40,15 @@ import {
   RattacherTresorerieDto,
 } from './dto/referentiels.dto';
 import { ReferentielsService } from './referentiels.service';
+import {
+  CreerFournisseurDto,
+  ListerTiersDto,
+  ModifierFournisseurDto,
+  ModifierTiersDto,
+  RattacherCollectifDto,
+} from './dto/tiers.dto';
+import { TYPES_TIERS, type TypeTiers } from './tiers.regles';
+import { TiersService } from './tiers.service';
 import { MAX_TAILLE_IMPORT } from '../terrains/import/lecture-tableur';
 
 @ApiTags('comptabilite')
@@ -49,6 +58,7 @@ export class ComptabiliteController {
     private readonly exercices: ExercicesService,
     private readonly comptes: ComptesService,
     private readonly referentiels: ReferentielsService,
+    private readonly tiers: TiersService,
   ) {}
 
   @Get('exercices')
@@ -331,5 +341,72 @@ export class ComptabiliteController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.referentiels.rattacherCategorie(dto, user);
+  }
+
+  /** Le compte collectif d'un type de tiers. */
+  @Post('rattachements/collectifs/:type')
+  @RequirePermissions('comptabilite:administrer')
+  rattacherCollectif(
+    @Param('type') type: string,
+    @Body() dto: RattacherCollectifDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (!TYPES_TIERS.includes(type as TypeTiers))
+      throw new BadRequestException('Type de tiers inconnu.');
+    return this.referentiels.rattacherCollectif(
+      type as TypeTiers,
+      dto.compteNumero,
+      user,
+    );
+  }
+
+  // ------------------------------------------------------------ plan tiers
+
+  @Get('tiers')
+  @RequirePermissions('comptabilite:consulter')
+  listerTiers(@Query() filtre: ListerTiersDto) {
+    return this.tiers.lister(filtre);
+  }
+
+  /** Crée les comptes des fiches qui n'en ont pas encore, et remet les noms à jour (avant « :code »). */
+  @Post('tiers/synchroniser')
+  @RequirePermissions('comptabilite:administrer')
+  synchroniserTiers(@CurrentUser() user: AuthenticatedUser) {
+    return this.tiers.synchroniser(user);
+  }
+
+  @Post('tiers/fournisseurs')
+  @RequirePermissions('comptabilite:creer')
+  creerFournisseur(
+    @Body() dto: CreerFournisseurDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.tiers.creerFournisseur(dto, user);
+  }
+
+  @Get('tiers/:code')
+  @RequirePermissions('comptabilite:consulter')
+  tiersDetail(@Param('code') code: string) {
+    return this.tiers.detail(code);
+  }
+
+  @Patch('tiers/:code')
+  @RequirePermissions('comptabilite:modifier')
+  modifierTiers(
+    @Param('code') code: string,
+    @Body() dto: ModifierTiersDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.tiers.modifier(code, dto, user);
+  }
+
+  @Patch('tiers/:code/fournisseur')
+  @RequirePermissions('comptabilite:modifier')
+  modifierFournisseur(
+    @Param('code') code: string,
+    @Body() dto: ModifierFournisseurDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.tiers.modifierFournisseur(code, dto, user);
   }
 }

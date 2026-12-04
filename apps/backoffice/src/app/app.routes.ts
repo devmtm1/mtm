@@ -450,6 +450,27 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/exercices').then((m) => m.ExercicesComptablesPage),
       },
       {
+        path: 'comptabilite/tiers',
+        title: 'Plan tiers',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/plan-tiers').then((m) => m.PlanTiersPage),
+      },
+      {
+        path: 'comptabilite/tiers/nouveau-fournisseur',
+        title: 'Nouveau fournisseur',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/fournisseur-nouveau').then((m) => m.FournisseurNouveauPage),
+      },
+      {
+        path: 'comptabilite/tiers/:code',
+        title: 'Compte tiers',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/tiers-fiche').then((m) => m.TiersFichePage),
+      },
+      {
         path: 'comptabilite/parametres',
         title: 'Paramètres de la comptabilité',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

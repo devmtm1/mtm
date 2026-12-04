@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -14,6 +15,7 @@ import {
 } from '../../common/storage/piece-identite';
 import { ClientAccountsService } from '../client-accounts/client-accounts.service';
 import { CreateLocataireDto, UpdateLocataireDto } from './dto/locataire.dto';
+import { TiersService } from '../comptabilite/tiers.service';
 
 /** Locataires (J2.1) : fiche simple, comme les propriétaires. */
 @Injectable()
@@ -22,6 +24,7 @@ export class LocatairesService {
     private readonly prisma: PrismaService,
     private readonly comptesClient: ClientAccountsService,
     private readonly cloudinary: CloudinaryService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   async findAll(search?: string) {
@@ -112,6 +115,8 @@ export class LocatairesService {
     const cree = await this.prisma.locataire.create({
       data: preparerEtatCivil(dto),
     });
+    // Son compte tiers (LOC…) naît avec lui ; un échec ne bloque pas la création.
+    await this.tiers?.assurerSansBloquer('locataire', cree.id);
     return exposerPiece(cree, this.cloudinary);
   }
 

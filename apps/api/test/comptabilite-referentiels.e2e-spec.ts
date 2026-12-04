@@ -304,7 +304,9 @@ describeE2e('Comptabilité — journaux, taxes, analytique (e2e)', () => {
     });
     const aRattacher = avant.body.aRattacher as number;
     expect(aRattacher).toBe(
-      avant.body.tresorerie.length + avant.body.categories.length,
+      avant.body.tresorerie.length +
+        avant.body.categories.length +
+        avant.body.collectifs.length,
     );
 
     const classe4 = await post(
