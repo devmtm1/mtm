@@ -4117,6 +4117,7 @@ model PieceComptable {
 
   lignes    LigneEcriture[]
   evenement EvenementComptable?
+  liquidationTva LiquidationTva?
 
   @@unique([journalId, exerciceId, numero])
   @@index([statut, date])
@@ -4227,6 +4228,29 @@ model EtatRapprochementBancaire {
 
   @@unique([compteTresorerieId, au])
   @@map("compta_etats_rapprochement")
+}
+
+/// La liquidation de la TVA d'un mois : la pièce validée qui solde la TVA collectée (443) et déductible (445) du mois
+/// sur la TVA due ou le crédit de TVA à reporter (444). Une par mois ; elle ne se refait qu'après contre-passation de
+/// sa pièce, et la ligne pointe alors sur la nouvelle (l'audit garde la trace de l'ancienne).
+model LiquidationTva {
+  id              String         @id @default(uuid())
+  /// Le premier jour du mois liquidé.
+  mois            DateTime       @unique @db.Date
+  pieceId         String         @unique
+  piece           PieceComptable @relation(fields: [pieceId], references: [id], onDelete: Restrict)
+  tvaCollectee    Decimal        @db.Decimal(15, 2)
+  tvaDeductible   Decimal        @db.Decimal(15, 2)
+  creditAnterieur Decimal        @db.Decimal(15, 2)
+  tvaDue          Decimal        @db.Decimal(15, 2)
+  creditAReporter Decimal        @db.Decimal(15, 2)
+  /// Le détail par compte de taxe, tel qu'il a été liquidé.
+  detail          Json
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@map("compta_liquidations_tva")
 }
 
 /// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),

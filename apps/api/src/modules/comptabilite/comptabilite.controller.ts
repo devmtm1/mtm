@@ -92,6 +92,8 @@ import {
   PointerDto,
 } from './dto/rapprochement.dto';
 import { RapprochementComptableService } from './rapprochement.service';
+import { LiquiderTvaDto, MoisTvaDto } from './dto/tva.dto';
+import { TvaService } from './tva.service';
 import { FiltreEtatDto } from './dto/etats.dto';
 
 @ApiTags('comptabilite')
@@ -109,6 +111,7 @@ export class ComptabiliteController {
     private readonly appels: AppelsLoyerService,
     private readonly lettrage: LettrageService,
     private readonly rapprochement: RapprochementComptableService,
+    private readonly tva: TvaService,
   ) {}
 
   @Get('exercices')
@@ -880,5 +883,44 @@ export class ComptabiliteController {
     @Res({ passthrough: true }) reponse: Response,
   ) {
     return this.envoyer(this.rapprochement.pdf(id, user), reponse);
+  }
+
+  // ---------------------------------------------------------------- TVA et retenues
+
+  /** La TVA collectée et déductible du mois, les retenues à la source, et la liquidation faite ou à faire. */
+  @Get('tva')
+  @RequirePermissions('comptabilite:consulter')
+  etatTva(@Query() q: MoisTvaDto) {
+    return this.tva.etat(q.mois);
+  }
+
+  /** Liquide la TVA du mois : une pièce validée qui solde la TVA du mois sur la TVA due ou le crédit à reporter. */
+  @Post('tva/liquidation')
+  @RequirePermissions('comptabilite:valider')
+  liquiderTva(
+    @Body() dto: LiquiderTvaDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.tva.liquider(dto, user);
+  }
+
+  @Get('tva/pdf')
+  @RequirePermissions('comptabilite:exporter')
+  pdfTva(
+    @Query() q: MoisTvaDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.tva.pdf(q.mois, user), reponse);
+  }
+
+  @Get('tva/excel')
+  @RequirePermissions('comptabilite:exporter')
+  excelTva(
+    @Query() q: MoisTvaDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.tva.excel(q.mois, user), reponse);
   }
 }

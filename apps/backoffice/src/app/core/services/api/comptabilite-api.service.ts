@@ -842,6 +842,114 @@ export interface EtatRapprochement {
   historique: EtatRapprochementConserve[];
 }
 
+// ---------------------------------------------------------------- TVA et retenues à la source
+
+export interface TiersTaxe {
+  code: string;
+  intitule: string;
+}
+
+export interface CompteTva {
+  numero: string;
+  intitule: string;
+  famille: 'collectee' | 'deductible';
+  tva: number;
+  base: number;
+  pieces: number;
+  codes: { code: string; taux: number; actif: boolean }[];
+}
+
+export interface LigneTva {
+  pieceId: string;
+  piece: string;
+  date: string;
+  libelle: string;
+  reference: string | null;
+  tiers: TiersTaxe | null;
+  compteNumero: string;
+  famille: 'collectee' | 'deductible';
+  base: number;
+  tva: number;
+}
+
+export interface NatureRetenue {
+  compteNumero: string;
+  intitule: string;
+  retenu: number;
+  verse: number;
+  beneficiaires: { tiers: TiersTaxe | null; retenu: number; verse: number; lignes: number }[];
+}
+
+export interface LiquidationTva {
+  id: string;
+  pieceId: string;
+  piece: string;
+  date: string;
+  tvaCollectee: number;
+  tvaDeductible: number;
+  creditAnterieur: number;
+  tvaDue: number;
+  creditAReporter: number;
+  liquideeLe: string;
+  /** Sa pièce a été contre-passée : le mois peut être liquidé de nouveau. */
+  annulee: boolean;
+  contrePassation: { id: string; piece: string } | null;
+  /** Faux quand des pièces ont été passées depuis : les montants du mois ne sont plus ceux liquidés. */
+  aJour: boolean;
+}
+
+export interface EtatTva {
+  mois: string;
+  libelleMois: string;
+  du: string;
+  au: string;
+  comptes: CompteTva[];
+  detail: LigneTva[];
+  synthese: {
+    tvaCollectee: number;
+    tvaDeductible: number;
+    creditAnterieur: number;
+    tvaDue: number;
+    creditAReporter: number;
+  };
+  declaration: {
+    baseCollectee: number;
+    tvaCollectee: number;
+    baseDeductible: number;
+    deductibleImmobilisations: number;
+    deductibleAutres: number;
+    creditAnterieur: number;
+    tvaDue: number;
+    creditAReporter: number;
+  };
+  retenues: {
+    totalRetenu: number;
+    totalVerse: number;
+    natures: NatureRetenue[];
+    detail: {
+      piece: string;
+      date: string;
+      libelle: string;
+      compteNumero: string;
+      tiers: TiersTaxe | null;
+      retenu: number;
+      verse: number;
+    }[];
+  };
+  /** Pièces au brouillard du mois qui touchent la TVA ou les retenues : elles ne comptent pas. */
+  brouillard: number;
+  precedentLiquide: boolean;
+  liquidation: LiquidationTva | null;
+  parametres: {
+    journaux: { id: string; code: string; intitule: string }[];
+    journalId: string | null;
+    compteDue: string | null;
+    compteCredit: string | null;
+    /** Les comptes proposés, avec leur intitulé. */
+    comptes: CompteLie[];
+  };
+}
+
 // ---------------------------------------------------------------- lettrage et suivi des tiers
 
 export interface CompteLettrable {
@@ -1327,6 +1435,31 @@ export class ComptabiliteApiService {
 
   pdfEtatRapprochement(id: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/rapprochement/etats/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  // ---------------------------------------------------------------- TVA et retenues à la source
+
+  etatTva(mois: string): Observable<EtatTva> {
+    return this.http.get<EtatTva>(`${this.baseUrl}/tva`, { params: { mois } });
+  }
+
+  liquiderTva(dto: {
+    mois: string;
+    journalId: string;
+    compteDue: string;
+    compteCredit: string;
+    date?: string;
+  }): Observable<{ pieceId: string; numero: string; tvaDue: number; creditAReporter: number }> {
+    return this.http.post<{
+      pieceId: string;
+      numero: string;
+      tvaDue: number;
+      creditAReporter: number;
+    }>(`${this.baseUrl}/tva/liquidation`, dto);
+  }
+
+  exportTva(mois: string, format: 'pdf' | 'excel'): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/tva/${format}`, { params: { mois }, responseType: 'blob' });
   }
 
   // ---------------------------------------------------------------- lettrage et suivi des tiers

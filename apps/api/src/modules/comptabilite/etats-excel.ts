@@ -5,6 +5,7 @@ import type {
   JournauxEtat,
   PeriodeEtat,
 } from './etats.service';
+import type { EtatTva } from './tva.service';
 
 /**
  * Les états comptables en Excel : une feuille par état, les montants en nombres (pour que le cabinet puisse refaire ses
@@ -254,5 +255,101 @@ export async function excelJournaux(etat: JournauxEtat): Promise<Buffer> {
   );
   for (const l of etat.centralisateur) c.addRow(l);
   total(c.addRow({ journal: 'Total', ...etat.totaux }));
+  return fichier(classeur);
+}
+
+/**
+ * La TVA et les retenues d'un mois : une feuille « Déclaration » (ce qui se reporte), une feuille de détail de la TVA
+ * par pièce, une feuille des retenues par nature et par bénéficiaire.
+ */
+export async function excelTva(
+  etat: EtatTva,
+  periode: PeriodeEtat,
+): Promise<Buffer> {
+  const classeur = new ExcelJS.Workbook();
+  const titre = `TVA et retenues à la source — ${etat.libelleMois}`;
+  const d = etat.declaration;
+
+  const decl = feuille(classeur, 'Déclaration', titre, periode, [
+    { header: 'Ligne', key: 'libelle', width: 48 },
+    { header: 'Montant', key: 'montant', width: 18, montant: true },
+  ]);
+  for (const [libelle, montant] of [
+    ['Opérations taxables (hors taxe)', d.baseCollectee],
+    ['TVA collectée', d.tvaCollectee],
+    ['TVA déductible sur immobilisations', d.deductibleImmobilisations],
+    ['TVA déductible sur autres biens et services', d.deductibleAutres],
+    ['Crédit de TVA du mois précédent', d.creditAnterieur],
+  ] as const)
+    decl.addRow({ libelle, montant });
+  total(
+    decl.addRow(
+      d.creditAReporter > 0
+        ? { libelle: 'Crédit de TVA à reporter', montant: d.creditAReporter }
+        : { libelle: 'TVA due', montant: d.tvaDue },
+    ),
+  );
+
+  const tva = feuille(classeur, 'TVA', titre, periode, [
+    { header: 'Compte', key: 'compte', width: 10 },
+    { header: 'Nature', key: 'famille', width: 14 },
+    { header: 'Date', key: 'date', width: 12, date: true },
+    { header: 'Pièce', key: 'piece', width: 18 },
+    { header: 'Libellé', key: 'libelle', width: 40 },
+    { header: 'Tiers', key: 'tiers', width: 28 },
+    { header: 'Base HT', key: 'base', width: 16, montant: true },
+    { header: 'TVA', key: 'tva', width: 16, montant: true },
+  ]);
+  for (const c of etat.comptes) {
+    for (const l of etat.detail.filter((x) => x.compteNumero === c.numero))
+      tva.addRow({
+        compte: c.numero,
+        famille: c.famille === 'collectee' ? 'Collectée' : 'Déductible',
+        date: jour(l.date),
+        piece: l.piece,
+        libelle: l.libelle,
+        tiers: l.tiers ? `${l.tiers.code} — ${l.tiers.intitule}` : '',
+        base: l.base,
+        tva: l.tva,
+      });
+    total(
+      tva.addRow({
+        compte: c.numero,
+        libelle: `Total ${c.numero} — ${c.intitule}`,
+        base: c.base,
+        tva: c.tva,
+      }),
+    );
+  }
+
+  const ret = feuille(classeur, 'Retenues', titre, periode, [
+    { header: 'Compte', key: 'compte', width: 10 },
+    { header: 'Nature', key: 'nature', width: 36 },
+    { header: 'Bénéficiaire', key: 'beneficiaire', width: 36 },
+    { header: 'Lignes', key: 'lignes', width: 8 },
+    { header: 'Retenu', key: 'retenu', width: 16, montant: true },
+    { header: 'Versé à l’État', key: 'verse', width: 16, montant: true },
+  ]);
+  for (const n of etat.retenues.natures) {
+    for (const b of n.beneficiaires)
+      ret.addRow({
+        compte: n.compteNumero,
+        nature: n.intitule,
+        beneficiaire: b.tiers
+          ? `${b.tiers.code} — ${b.tiers.intitule}`
+          : 'Sans bénéficiaire',
+        lignes: b.lignes,
+        retenu: b.retenu,
+        verse: b.verse,
+      });
+    total(
+      ret.addRow({
+        compte: n.compteNumero,
+        nature: 'Total',
+        retenu: n.retenu,
+        verse: n.verse,
+      }),
+    );
+  }
   return fichier(classeur);
 }

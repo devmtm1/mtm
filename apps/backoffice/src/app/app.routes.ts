@@ -529,6 +529,13 @@ export const routes: Routes = [
           import('./features/comptabilite/rapprochement-bancaire').then((m) => m.RapprochementBancairePage),
       },
       {
+        path: 'comptabilite/tva',
+        title: 'TVA et retenues',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/tva').then((m) => m.TvaPage),
+      },
+      {
         path: 'comptabilite/reprise',
         title: 'Reprise à la date de bascule',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

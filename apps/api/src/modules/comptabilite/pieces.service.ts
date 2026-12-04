@@ -399,8 +399,9 @@ export class PiecesService {
       }>;
       contrePasseDeId?: string | null;
       motifContrePassation?: string | null;
-      /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule) | rapprochement (une ligne du relevé). */
-      origine?: 'evenement' | 'reprise' | 'rapprochement';
+      /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule) | rapprochement (une ligne du relevé) |
+       *  liquidation_tva (la TVA d'un mois soldée). */
+      origine?: 'evenement' | 'reprise' | 'rapprochement' | 'liquidation_tva';
     },
   ): Promise<string> {
     const journal = await tx.journalComptable.findUnique({

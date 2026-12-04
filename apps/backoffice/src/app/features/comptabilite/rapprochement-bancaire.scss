@@ -219,3 +219,9 @@ td.is-ecart {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.col-montant {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

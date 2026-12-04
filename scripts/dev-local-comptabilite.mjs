@@ -565,6 +565,73 @@ async function peuplerRapprochement(bd, auteur) {
   return 'banque d’essai 5211 (journal BQE) : 3 écritures de novembre, relevé de 5 lignes ; solde du relevé au 30/11 : 1 343 250 F';
 }
 
+/**
+ * Étape 13 : quelques pièces de novembre 2026 avec de la TVA et une retenue à la source, toutes fictives (taux et
+ * comptes à confirmer par l'expert-comptable), pour sortir l'état de TVA du mois et le comparer à la balance.
+ */
+async function peuplerTva(bd, auteur) {
+  if (!auteur) return null;
+  const requis = ['4432', '4451', '4454', '4478', '2441', '6055', '6242', '7062', '7063', '5711', '4011'];
+  const presents = (await bd.query('SELECT numero FROM compta_comptes WHERE numero = ANY($1)', [requis])).rowCount;
+  if (presents < requis.length) return null;
+  const dernier = Number(
+    (await bd.query(`SELECT dernier FROM compta_compteurs_tiers WHERE type = 'fournisseur'`)).rows[0]?.dernier ?? 0,
+  );
+  const code = `FRS${String(dernier + 1).padStart(5, '0')}`;
+  const fournisseur = (
+    await bd.query(
+      `INSERT INTO fournisseurs (id, nom, "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), 'Prestataire d''essai (fictif)', $1, now()) RETURNING id`,
+      [auteur],
+    )
+  ).rows[0];
+  await bd.query(
+    `INSERT INTO compta_tiers (id, code, type, intitule, "fournisseurId", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'fournisseur', 'Prestataire d''essai (fictif)', $2, now())`,
+    [code, fournisseur.id],
+  );
+  await bd.query(
+    `INSERT INTO compta_compteurs_tiers (type, dernier, "updatedAt") VALUES ('fournisseur', $1, now())
+     ON CONFLICT (type) DO UPDATE SET dernier = EXCLUDED.dernier, "updatedAt" = now()`,
+    [dernier + 1],
+  );
+  const pieces = [
+    ['VT', '2026-11-06', 'Mission de bornage (fictif)', true, [
+      { compte: '5711', debit: 236000 },
+      { compte: '7063', section: 'DEM', credit: 200000 },
+      { compte: '4432', credit: 36000 },
+    ]],
+    ['VT', '2026-11-14', 'Commission de vente (fictif)', true, [
+      { compte: '5711', debit: 118000 },
+      { compte: '7062', section: 'VEN', credit: 100000 },
+      { compte: '4432', credit: 18000 },
+    ]],
+    ['HA', '2026-11-18', 'Fournitures de bureau (fictif)', true, [
+      { compte: '6055', section: 'STR', debit: 50000 },
+      { compte: '4454', debit: 9000 },
+      { compte: '4011', tiers: code, credit: 59000 },
+    ]],
+    ['HA', '2026-11-22', 'Imprimante du bureau (fictif)', true, [
+      { compte: '2441', debit: 100000 },
+      { compte: '4451', debit: 18000 },
+      { compte: '4011', tiers: code, credit: 118000 },
+    ]],
+    ['HA', '2026-11-25', 'Réparation de la climatisation, retenue à la source (fictif)', true, [
+      { compte: '6242', section: 'STR', debit: 100000 },
+      { compte: '4011', tiers: code, credit: 95000 },
+      { compte: '4478', credit: 5000 },
+    ]],
+    ['VT', '2026-11-29', 'Mission pas encore validée (fictif)', false, [
+      { compte: '5711', debit: 59000 },
+      { compte: '7063', section: 'DEM', credit: 50000 },
+      { compte: '4432', credit: 9000 },
+    ]],
+  ];
+  for (const [journal, date, libelle, valider, lignes] of pieces)
+    await ecrirePiece(bd, { journal, date, libelle, reference: null, lignes, valider, auteur });
+  return 'novembre 2026 (fictif) : TVA collectée 54 000, déductible 27 000 (dont 18 000 sur immobilisation), TVA due 27 000 ; retenue de 5 000 sur le prestataire d’essai ; 1 pièce au brouillard';
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -580,7 +647,7 @@ export async function peuplerComptabilite({ urlBase }) {
     // Les pièces d'abord (TRUNCATE passe outre la protection des écritures validées : base jetable seulement), puis
     // les paramètres : ils pointent vers les exercices et les comptes.
     await bd.query(
-      'TRUNCATE compta_pointages_bancaires, compta_etats_rapprochement, compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
+      'TRUNCATE compta_liquidations_tva, compta_pointages_bancaires, compta_etats_rapprochement, compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
     );
     for (const table of [
       'compta_collectifs_tiers',
@@ -627,6 +694,7 @@ export async function peuplerComptabilite({ urlBase }) {
     const activites = await peuplerActivites(bd);
     const appels = await peuplerAppels(bd);
     const rapprochement = await peuplerRapprochement(bd, awa ?? null);
+    const tva = await peuplerTva(bd, awa ?? null);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -648,6 +716,7 @@ export async function peuplerComptabilite({ urlBase }) {
         ? 'à partir des échéances du 01/11/2026, attente 471800 (exemple à confirmer), journal GL ; lettrage et balance âgée dans Comptabilité'
         : 'non réglé (pas de compte d’essai)',
       rapprochement: rapprochement ?? 'non préparé (compte 5211 ou compte d’essai absent)',
+      tva: tva ?? 'non préparée (comptes ou compte d’essai absents)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

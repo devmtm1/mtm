@@ -22,6 +22,7 @@ import type {
   JournauxEtat,
   PeriodeEtat,
 } from './etats.service';
+import type { EtatTva } from './tva.service';
 
 /**
  * Les états comptables en PDF : des tableaux serrés, comme une édition Sage, pour tenir beaucoup de lignes par page.
@@ -630,6 +631,129 @@ export function renderEtatRapprochement(
   );
   e.message(
     `Entrées en banque en positif, sorties en négatif. État arrêté le ${jour(etat.enregistreLe.slice(0, 10))}.`,
+  );
+  return e.build();
+}
+
+/**
+ * La TVA et les retenues à la source d'un mois : ce qui se reporte sur la déclaration, le détail par compte et par
+ * pièce de la TVA collectée et déductible, puis les retenues par nature et par bénéficiaire. Avec la liquidation, si
+ * elle est faite.
+ */
+export function renderTva(
+  etat: EtatTva,
+  periode: PeriodeEtat,
+  societe: Societe,
+): Buffer {
+  const e = new EditionEtat(
+    `TVA et retenues à la source — ${etat.libelleMois}`,
+    periode,
+    societe,
+    [
+      { titre: 'Date', largeur: 50 },
+      { titre: 'Pièce', largeur: 80 },
+      { titre: 'Libellé', largeur: 170 },
+      { titre: 'Tiers', largeur: 95 },
+      { titre: 'Base HT', largeur: 68, droite: true },
+      { titre: 'TVA', largeur: 68, droite: true },
+    ],
+  );
+  const m = (v: number) => montantPdf(v, false);
+  const d = etat.declaration;
+  e.ligne(['À reporter sur la déclaration'], 'titre');
+  const report: Array<[string, number]> = [
+    ['Opérations taxables (hors taxe)', d.baseCollectee],
+    ['TVA collectée', d.tvaCollectee],
+    ['TVA déductible sur immobilisations', d.deductibleImmobilisations],
+    ['TVA déductible sur autres biens et services', d.deductibleAutres],
+    ['Crédit de TVA du mois précédent', d.creditAnterieur],
+  ];
+  for (const [libelle, valeur] of report)
+    e.ligne(['', '', libelle, '', '', m(valeur)]);
+  e.ligne(
+    d.creditAReporter > 0
+      ? ['', '', 'Crédit de TVA à reporter', '', '', m(d.creditAReporter)]
+      : ['', '', 'TVA due', '', '', m(d.tvaDue)],
+    'total',
+  );
+  if (etat.brouillard > 0)
+    e.message(
+      `Pièces au brouillard touchant la TVA ou les retenues ce mois-ci, non comptées ici : ${etat.brouillard}.`,
+      ACCENT,
+    );
+
+  for (const famille of ['collectee', 'deductible'] as const) {
+    const comptes = etat.comptes.filter((c) => c.famille === famille);
+    e.espace();
+    e.ligne(
+      [famille === 'collectee' ? 'TVA collectée' : 'TVA déductible'],
+      'titre',
+    );
+    if (comptes.length === 0) e.message('Aucune ce mois-ci.');
+    for (const c of comptes) {
+      const lignes = etat.detail.filter((x) => x.compteNumero === c.numero);
+      e.garder(lignes.length + 2);
+      const taux = c.codes.map((x) => `${x.code} · ${x.taux} %`).join(', ');
+      e.ligne(
+        [`${c.numero} — ${c.intitule}${taux ? ` (${taux})` : ''}`],
+        'piece',
+      );
+      for (const l of lignes)
+        e.ligne([
+          jour(l.date),
+          l.piece,
+          l.libelle,
+          l.tiers?.intitule ?? '',
+          m(l.base),
+          m(l.tva),
+        ]);
+      e.ligne(['', '', `Total ${c.numero}`, '', m(c.base), m(c.tva)], 'total');
+    }
+  }
+
+  const l = etat.liquidation;
+  e.espace();
+  if (l && !l.annulee) {
+    e.message(
+      `Liquidée par la pièce ${l.piece} du ${jour(l.date)} : ${l.creditAReporter > 0 ? `crédit de TVA à reporter ${m(l.creditAReporter)}` : `TVA due ${m(l.tvaDue)}`} FCFA.`,
+      SUCCESS,
+    );
+    if (!l.aJour)
+      e.message(
+        'Des pièces ont été passées depuis la liquidation : les montants ci-dessus ne sont plus ceux liquidés.',
+        ACCENT,
+      );
+  } else e.message('La TVA de ce mois n’est pas encore liquidée.');
+
+  const r = etat.retenues;
+  e.section('Retenues à la source', [
+    { titre: 'Compte', largeur: 60 },
+    { titre: 'Bénéficiaire', largeur: 260 },
+    { titre: 'Lignes', largeur: 55, droite: true },
+    { titre: 'Retenu', largeur: 78, droite: true },
+    { titre: 'Versé à l’État', largeur: 78, droite: true },
+  ]);
+  if (r.natures.length === 0) e.message('Aucune retenue ce mois-ci.');
+  for (const n of r.natures) {
+    e.garder(n.beneficiaires.length + 2);
+    e.ligne([`${n.compteNumero} — ${n.intitule}`], 'piece');
+    for (const b of n.beneficiaires)
+      e.ligne([
+        '',
+        b.tiers ? `${b.tiers.code} — ${b.tiers.intitule}` : 'Sans bénéficiaire',
+        String(b.lignes),
+        m(b.retenu),
+        m(b.verse),
+      ]);
+    e.ligne([n.compteNumero, 'Total', '', m(n.retenu), m(n.verse)], 'total');
+  }
+  if (r.natures.length > 1)
+    e.ligne(
+      ['', 'Total des retenues', '', m(r.totalRetenu), m(r.totalVerse)],
+      'total',
+    );
+  e.message(
+    'Montants lus sur les comptes 443 (TVA collectée), 445 (TVA déductible) et 447 (retenues), pièces validées du mois, hors à-nouveaux et hors liquidation.',
   );
   return e.build();
 }
