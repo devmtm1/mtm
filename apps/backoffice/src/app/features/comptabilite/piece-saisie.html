@@ -1,0 +1,503 @@
+<div class="compta-page">
+  <header class="page-header">
+    <div>
+      <a class="back-link" routerLink="/comptabilite/pieces"
+        ><svg lucideArrowLeft aria-hidden="true"></svg>Retour aux pièces</a
+      >
+      <p class="eyebrow">Comptabilité · Saisie des pièces</p>
+      <h1 class="page-header__title">
+        @if (piece(); as p) {
+          @if (p.numero) {
+            Pièce {{ p.numero }}
+          } @else {
+            Pièce au brouillard
+          }
+        } @else {
+          Nouvelle pièce
+        }
+      </h1>
+      @if (piece(); as p) {
+        <p class="page-header__subtitle pastilles-piece">
+          @if (p.statut === 'brouillard') {
+            <span class="status-pill status-pill--warning">Brouillard</span>
+            Elle se corrige librement ; validée, elle recevra son numéro et ne bougera plus.
+          } @else {
+            <span class="status-pill status-pill--success">Validée</span>
+            @if (p.valideePar) {
+              par {{ p.valideePar.nom }}
+            }
+            @if (p.valideeLe) {
+              le {{ p.valideeLe | date: "d MMMM y 'à' HH:mm" : undefined : 'fr' }}
+            }
+          }
+          @if (p.contrePassePar) {
+            <a
+              class="status-pill status-pill--danger"
+              [routerLink]="['/comptabilite/pieces', p.contrePassePar.id]"
+              >Contre-passée par {{ p.contrePassePar.numero }}</a
+            >
+          }
+          @if (p.contrePasseDe) {
+            <a
+              class="status-pill status-pill--info"
+              [routerLink]="['/comptabilite/pieces', p.contrePasseDe.id]"
+              >Annule {{ p.contrePasseDe.numero }}</a
+            >
+          }
+        </p>
+      } @else {
+        <p class="page-header__subtitle">
+          Choisissez le journal et la date, puis saisissez les lignes. Une pièce reste au brouillard
+          tant qu’elle n’est pas validée.
+        </p>
+      }
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 120px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (enSaisie()) {
+    <form class="page-card saisie-piece" [formGroup]="form" (ngSubmit)="enregistrer()">
+      <div class="saisie-piece__entete">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Journal</mat-label>
+          <mat-select formControlName="journalId">
+            @for (j of journaux(); track j.id) {
+              <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Date</mat-label>
+          <input matInput type="date" formControlName="date" />
+        </mat-form-field>
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="saisie-piece__libelle"
+        >
+          <mat-label>Libellé de la pièce</mat-label>
+          <input matInput formControlName="libelle" maxlength="200" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Référence</mat-label>
+          <input matInput formControlName="reference" maxlength="60" />
+          <mat-hint>N° de facture, de chèque, de reçu</mat-hint>
+        </mat-form-field>
+        @if (!piece() && modeles().length) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Partir d’un modèle</mat-label>
+            <mat-select (selectionChange)="appliquerModele($event.value)">
+              @for (m of modeles(); track m.id) {
+                <mat-option [value]="m">{{ m.intitule }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
+
+      <div class="table-defilante">
+        <table class="grille-saisie" formArrayName="lignes">
+          <thead>
+            <tr>
+              <th scope="col" class="col-numero">#</th>
+              <th scope="col" class="col-compte">Compte</th>
+              <th scope="col" class="col-tiers">Tiers</th>
+              <th scope="col" class="col-section">Section</th>
+              <th scope="col">Libellé</th>
+              <th scope="col" class="col-somme">Débit</th>
+              <th scope="col" class="col-somme">Crédit</th>
+              <th scope="col" class="col-echeance">Échéance</th>
+              <th scope="col" class="col-action"><span class="sr-only">Retirer</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (ligne of lignes.controls; track ligne; let i = $index) {
+              <tr [formGroupName]="i">
+                <td class="col-numero">{{ i + 1 }}</td>
+                <td class="col-compte">
+                  <input
+                    class="cellule cellule--code"
+                    formControlName="compteNumero"
+                    [matAutocomplete]="autoCompte"
+                    (input)="chercherCompte($any($event.target).value)"
+                    (focus)="chercherCompte(ligne.controls.compteNumero.value)"
+                    (blur)="compteQuitte(i)"
+                    [attr.aria-label]="'Compte, ligne ' + (i + 1)"
+                    placeholder="Compte"
+                    autocomplete="off"
+                  />
+                  <mat-autocomplete
+                    #autoCompte="matAutocomplete"
+                    [displayWith]="libelleCompte"
+                    (optionSelected)="choisirCompte(i, $event.option.value)"
+                    class="choix-compte__liste"
+                  >
+                    @for (c of comptesProposes(); track c.numero) {
+                      <mat-option [value]="c">
+                        <strong class="option-numero">{{ c.numero }}</strong> {{ c.intitule }}
+                      </mat-option>
+                    }
+                  </mat-autocomplete>
+                  @if (intituleCompte(ligne.controls.compteNumero.value); as intitule) {
+                    <span class="cellule__aide" [title]="intitule">{{ intitule }}</span>
+                  }
+                </td>
+                <td class="col-tiers">
+                  <input
+                    class="cellule cellule--code"
+                    formControlName="tiersCode"
+                    [matAutocomplete]="autoTiers"
+                    (input)="chercherTiers($any($event.target).value)"
+                    [attr.aria-label]="'Tiers, ligne ' + (i + 1)"
+                    placeholder="—"
+                    autocomplete="off"
+                  />
+                  <mat-autocomplete
+                    #autoTiers="matAutocomplete"
+                    [displayWith]="libelleTiers"
+                    (optionSelected)="choisirTiers(i, $event.option.value)"
+                  >
+                    @for (t of tiersProposes(); track t.id) {
+                      <mat-option [value]="t">
+                        <strong class="option-numero">{{ t.code }}</strong> {{ t.intitule }}
+                      </mat-option>
+                    }
+                  </mat-autocomplete>
+                  @if (nomTiers(ligne.controls.tiersCode.value); as nom) {
+                    <span class="cellule__aide">{{ nom }}</span>
+                  }
+                </td>
+                <td class="col-section">
+                  <select
+                    class="cellule"
+                    formControlName="sectionCode"
+                    [attr.aria-label]="'Section analytique, ligne ' + (i + 1)"
+                    [attr.disabled]="
+                      classeAnalytique(ligne.controls.compteNumero.value) ? null : ''
+                    "
+                  >
+                    <option value="">—</option>
+                    @for (s of sections(); track s.id) {
+                      <option [value]="s.code">{{ s.code }} · {{ s.intitule }}</option>
+                    }
+                  </select>
+                </td>
+                <td>
+                  <input
+                    class="cellule"
+                    formControlName="libelle"
+                    [placeholder]="form.controls.libelle.value || 'Libellé'"
+                    [attr.aria-label]="'Libellé, ligne ' + (i + 1)"
+                    maxlength="200"
+                  />
+                </td>
+                <td class="col-somme">
+                  <input
+                    class="cellule cellule--montant"
+                    [class.is-erreur]="montantIllisible(i, 'debit')"
+                    formControlName="debit"
+                    inputmode="decimal"
+                    (focus)="proposerSolde(i, 'debit')"
+                    (blur)="montantQuitte(i, 'debit')"
+                    [attr.aria-label]="'Débit, ligne ' + (i + 1)"
+                  />
+                </td>
+                <td class="col-somme">
+                  <input
+                    class="cellule cellule--montant"
+                    [class.is-erreur]="montantIllisible(i, 'credit')"
+                    formControlName="credit"
+                    inputmode="decimal"
+                    (focus)="proposerSolde(i, 'credit')"
+                    (blur)="montantQuitte(i, 'credit')"
+                    [attr.aria-label]="'Crédit, ligne ' + (i + 1)"
+                  />
+                </td>
+                <td class="col-echeance">
+                  <input
+                    class="cellule"
+                    type="date"
+                    formControlName="echeance"
+                    [attr.aria-label]="'Échéance, ligne ' + (i + 1)"
+                  />
+                </td>
+                <td class="col-action">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="retirerLigne(i)"
+                    [attr.aria-label]="'Retirer la ligne ' + (i + 1)"
+                    title="Retirer la ligne"
+                  >
+                    <svg lucideX aria-hidden="true"></svg>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="5">
+                <button mat-button type="button" (click)="ajouterLigne()">
+                  <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter une ligne
+                </button>
+              </td>
+              <td class="col-somme total">{{ ecrireMontant(totaux().debit) || '0' }}</td>
+              <td class="col-somme total">{{ ecrireMontant(totaux().credit) || '0' }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="equilibre" [class.is-equilibre]="totaux().ecart === 0 && totaux().debit > 0">
+        @if (totaux().illisible) {
+          Un montant n’est pas lisible : un nombre positif, avec deux décimales au plus.
+        } @else if (totaux().debit === 0 && totaux().credit === 0) {
+          Saisissez les montants : la pièce sera équilibrée quand le débit égalera le crédit.
+        } @else if (totaux().ecart === 0) {
+          <svg lucideCheck aria-hidden="true"></svg> Pièce équilibrée
+        } @else {
+          Écart de {{ ecrireMontant(totaux().ecart < 0 ? -totaux().ecart : totaux().ecart) }} F :
+          {{ totaux().ecart > 0 ? 'le débit dépasse le crédit' : 'le crédit dépasse le débit' }}.
+        }
+      </div>
+
+      <div class="saisie-piece__actions">
+        <div class="actions-ligne">
+          @if (piece()) {
+            <button
+              mat-stroked-button
+              type="button"
+              class="bouton-danger"
+              [disabled]="occupe()"
+              (click)="supprimer()"
+            >
+              <svg class="btn-icon" lucideTrash2 aria-hidden="true"></svg>Supprimer
+            </button>
+            <label class="bouton-fichier" [class.is-desactive]="occupe()">
+              <svg class="btn-icon" lucidePaperclip aria-hidden="true"></svg>
+              {{ piece()!.justificatif ? 'Remplacer le justificatif' : 'Joindre un justificatif' }}
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                (change)="joindre($event)"
+                [disabled]="occupe()"
+              />
+            </label>
+            @if (piece()!.justificatifUrl) {
+              <a mat-button [href]="piece()!.justificatifUrl" target="_blank" rel="noopener">
+                Voir le justificatif
+              </a>
+            }
+          }
+          <button mat-button type="button" (click)="modeleOuvert.set(!modeleOuvert())">
+            <svg class="btn-icon" lucideCopy aria-hidden="true"></svg>Garder comme modèle
+          </button>
+        </div>
+        <div class="actions-ligne">
+          <button mat-stroked-button type="submit" [disabled]="occupe()">
+            <svg class="btn-icon" lucideSave aria-hidden="true"></svg>Enregistrer au brouillard
+          </button>
+          @if (peutValider) {
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="
+                occupe() || totaux().ecart !== 0 || totaux().debit === 0 || totaux().illisible
+              "
+              [title]="
+                totaux().ecart !== 0 ? 'La pièce doit être équilibrée pour être validée' : ''
+              "
+              (click)="valider()"
+            >
+              <svg class="btn-icon" lucideCheck aria-hidden="true"></svg>Valider la pièce
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (modeleOuvert()) {
+        <div class="encadre modele-saisie section-deploiement">
+          <p class="aide">
+            Le modèle garde le journal, le libellé et les lignes (comptes, tiers, sections, sens),
+            sans les montants : il se rappelle depuis « Partir d’un modèle » sur une nouvelle pièce.
+          </p>
+          <div class="actions-ligne">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Nom du modèle</mat-label>
+              <input
+                matInput
+                [formControl]="nomModele"
+                maxlength="80"
+                placeholder="Facture Senelec"
+              />
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="button" (click)="enregistrerModele()">
+              Enregistrer le modèle
+            </button>
+          </div>
+        </div>
+      }
+    </form>
+  } @else if (piece(); as p) {
+    <section class="page-card fiche-piece">
+      <dl class="info-list fiche-piece__entete">
+        <div>
+          <dt>Journal</dt>
+          <dd>{{ p.journal.code }} · {{ p.journal.intitule }}</dd>
+        </div>
+        <div>
+          <dt>Date</dt>
+          <dd>
+            {{ p.date | date: 'dd/MM/yyyy' }}
+            <span class="sous-texte">{{ p.periode.libelle }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Libellé</dt>
+          <dd>{{ p.libelle }}</dd>
+        </div>
+        <div>
+          <dt>Référence</dt>
+          <dd>{{ p.reference ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>Saisie</dt>
+          <dd>
+            {{ p.creePar?.nom ?? '—' }}
+            <span class="sous-texte">{{ p.creeLe | date: 'dd/MM/yyyy HH:mm' }}</span>
+          </dd>
+        </div>
+        @if (p.motifContrePassation) {
+          <div>
+            <dt>Motif de la contre-passation</dt>
+            <dd>{{ p.motifContrePassation }}</dd>
+          </div>
+        }
+      </dl>
+
+      <div class="table-defilante">
+        <table class="data-table data-table--douce table-parametres grille-lecture">
+          <thead>
+            <tr>
+              <th scope="col" class="col-numero">#</th>
+              <th scope="col">Compte</th>
+              <th scope="col">Tiers</th>
+              <th scope="col" class="col-section">Section</th>
+              <th scope="col">Libellé</th>
+              <th scope="col" class="col-somme">Débit</th>
+              <th scope="col" class="col-somme">Crédit</th>
+              <th scope="col" class="col-echeance">Échéance</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of p.lignes; track l.id) {
+              <tr>
+                <td class="col-numero">{{ l.ordre }}</td>
+                <td>
+                  <a class="code" [routerLink]="['/comptabilite/plan', l.compteNumero]">{{
+                    l.compteNumero
+                  }}</a>
+                  <span class="sous-texte">{{ l.compteIntitule }}</span>
+                </td>
+                <td>
+                  @if (l.tiers) {
+                    <a class="code" [routerLink]="['/comptabilite/tiers', l.tiers.code]">{{
+                      l.tiers.code
+                    }}</a>
+                    <span class="sous-texte">{{ l.tiers.intitule }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="col-section">{{ l.section?.code ?? '—' }}</td>
+                <td>{{ l.libelle }}</td>
+                <td class="col-somme">{{ l.debit ? (l.debit | number: '1.0-2' : 'fr') : '' }}</td>
+                <td class="col-somme">{{ l.credit ? (l.credit | number: '1.0-2' : 'fr') : '' }}</td>
+                <td class="col-echeance">
+                  {{ l.echeance ? (l.echeance | date: 'dd/MM/yyyy') : '' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="5" class="total">Total</td>
+              <td class="col-somme total">{{ p.totalDebit | number: '1.0-2' : 'fr' }}</td>
+              <td class="col-somme total">{{ p.totalCredit | number: '1.0-2' : 'fr' }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="saisie-piece__actions">
+        <div class="actions-ligne">
+          @if (p.justificatifUrl) {
+            <a mat-stroked-button [href]="p.justificatifUrl" target="_blank" rel="noopener">
+              <svg class="btn-icon" lucidePaperclip aria-hidden="true"></svg>
+              {{ p.justificatifNom || 'Voir le justificatif' }}
+            </a>
+          } @else if (peutModifier && p.statut === 'validee') {
+            <label class="bouton-fichier" [class.is-desactive]="occupe()">
+              <svg class="btn-icon" lucidePaperclip aria-hidden="true"></svg>Joindre le justificatif
+              qui manque
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                (change)="joindre($event)"
+                [disabled]="occupe()"
+              />
+            </label>
+          }
+        </div>
+        @if (peutContrePasser()) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="bouton-danger"
+            (click)="contrePassationOuverte.set(!contrePassationOuverte())"
+          >
+            <svg class="btn-icon" lucideUndo2 aria-hidden="true"></svg>Contre-passer
+          </button>
+        }
+      </div>
+
+      @if (contrePassationOuverte()) {
+        <form
+          class="encadre contre-passation section-deploiement"
+          [formGroup]="contrePassation"
+          (ngSubmit)="contrePasser()"
+        >
+          <p class="aide">
+            Une nouvelle pièce, dans le journal {{ p.journal.code }}, reprend ces lignes en
+            inversant débit et crédit : les deux s’annulent. Celle-ci reste en place, avec son
+            numéro.
+          </p>
+          <div class="actions-ligne">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Date</mat-label>
+              <input matInput type="date" formControlName="date" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="motif">
+              <mat-label>Motif</mat-label>
+              <input
+                matInput
+                formControlName="motif"
+                maxlength="300"
+                placeholder="Facture saisie deux fois"
+              />
+            </mat-form-field>
+            <button mat-flat-button color="warn" type="submit" [disabled]="occupe()">
+              Contre-passer la pièce
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+</div>

@@ -1,0 +1,312 @@
+/* Saisie des pièces : liste, grille de saisie à la Sage, pièce validée en lecture. */
+
+.filtre-journal {
+  min-width: 220px;
+  /* Même hauteur que le champ de recherche voisin. */
+  --mat-form-field-container-height: 44px;
+  --mat-form-field-container-vertical-padding: 10px;
+}
+
+.col-montant,
+.col-somme {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pastilles-piece {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+
+  .page-header__subtitle & {
+    margin-left: 0;
+  }
+}
+
+.icone-justificatif svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mtm-text-muted);
+  vertical-align: middle;
+}
+
+.ecart {
+  color: var(--mtm-error);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- saisie */
+
+.saisie-piece {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+
+  &__entete {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) 170px minmax(240px, 2fr) minmax(160px, 1fr);
+    gap: 12px;
+
+    > :nth-child(5) {
+      grid-column: 1 / 2;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+.grille-saisie {
+  width: 100%;
+  min-width: 1040px;
+  border-collapse: collapse;
+  font-size: var(--mtm-fs-md);
+
+  th {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--mtm-border);
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-xs);
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+
+    &.col-somme {
+      text-align: right;
+    }
+  }
+
+  td {
+    padding: 4px 4px;
+    border-bottom: 1px solid var(--mtm-border-light, var(--mtm-border));
+    vertical-align: top;
+  }
+
+  tbody tr:focus-within {
+    background: var(--mtm-primary-subtle);
+  }
+
+  tfoot td {
+    border-bottom: 0;
+    padding-top: 8px;
+  }
+}
+
+.col-numero {
+  width: 32px;
+  padding-top: 12px !important;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+  text-align: center;
+}
+
+.col-compte {
+  width: 150px;
+}
+
+.col-tiers {
+  width: 150px;
+}
+
+.col-section {
+  width: 120px;
+}
+
+.col-somme {
+  width: 130px;
+}
+
+.col-echeance {
+  width: 140px;
+}
+
+.col-action {
+  width: 44px;
+}
+
+.cellule {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-sm, 6px);
+  background: var(--mtm-card-bg);
+  color: var(--mtm-text-dark);
+  font: inherit;
+
+  &:focus {
+    outline: 2px solid var(--mtm-primary-medium);
+    outline-offset: -1px;
+    border-color: var(--mtm-primary-medium);
+  }
+
+  &:disabled {
+    background: var(--mtm-bg-hover);
+    color: var(--mtm-text-muted);
+  }
+
+  &--code {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  &--montant {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.is-erreur {
+    border-color: var(--mtm-error);
+    background: var(--mtm-error-bg);
+  }
+
+  &__aide {
+    display: block;
+    overflow: hidden;
+    max-width: 150px;
+    margin-top: 2px;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.option-numero {
+  display: inline-block;
+  min-width: 72px;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.grille-saisie .total {
+  padding-right: 12px;
+  text-align: right;
+}
+
+.equilibre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--mtm-radius-md, 8px);
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-warning);
+  font-weight: 600;
+
+  &.is-equilibre {
+    background: var(--mtm-success-bg);
+    color: var(--mtm-success);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.bouton-fichier {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-pill);
+  color: var(--mtm-primary);
+  font-family: inherit;
+  font-size: var(--mtm-fs-md);
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--mtm-primary-subtle);
+  }
+
+  &.is-desactive {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.modele-saisie,
+.contre-passation {
+  display: grid;
+  gap: 12px;
+
+  .motif {
+    flex: 1 1 320px;
+  }
+}
+
+/* ---------------------------------------------------------------- lecture */
+
+.fiche-piece {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+
+  &__entete {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  .sous-texte {
+    display: block;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-xs);
+  }
+}
+
+.grille-lecture {
+  width: 100%;
+
+  tfoot td {
+    border-top: 2px solid var(--mtm-border);
+  }
+}
+
+@media (max-width: 900px) {
+  .saisie-piece__entete {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+    .saisie-piece__libelle {
+      grid-column: 1 / -1;
+    }
+
+    > :nth-child(5) {
+      grid-column: auto;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .saisie-piece__entete {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

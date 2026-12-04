@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -50,6 +51,14 @@ import {
 import { TYPES_TIERS, type TypeTiers } from './tiers.regles';
 import { TiersService } from './tiers.service';
 import { MAX_TAILLE_IMPORT } from '../terrains/import/lecture-tableur';
+import { MAX_ASSET_SIZE } from '../../common/storage/asset-validation';
+import {
+  ContrePasserDto,
+  CreerModeleDto,
+  EnregistrerPieceDto,
+  ListerPiecesDto,
+} from './dto/pieces.dto';
+import { PiecesService } from './pieces.service';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -59,6 +68,7 @@ export class ComptabiliteController {
     private readonly comptes: ComptesService,
     private readonly referentiels: ReferentielsService,
     private readonly tiers: TiersService,
+    private readonly pieces: PiecesService,
   ) {}
 
   @Get('exercices')
@@ -408,5 +418,104 @@ export class ComptabiliteController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.tiers.modifierFournisseur(code, dto, user);
+  }
+
+  // ------------------------------------------------------------ saisie des pièces
+
+  @Get('pieces')
+  @RequirePermissions('comptabilite:consulter')
+  listerPieces(@Query() filtre: ListerPiecesDto) {
+    return this.pieces.lister(filtre);
+  }
+
+  @Post('pieces')
+  @RequirePermissions('comptabilite:creer')
+  creerPiece(
+    @Body() dto: EnregistrerPieceDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.creer(dto, user);
+  }
+
+  @Get('pieces/:id')
+  @RequirePermissions('comptabilite:consulter')
+  piece(@Param('id', ParseUUIDPipe) id: string) {
+    return this.pieces.detail(id);
+  }
+
+  /** Remplace la pièce au brouillard (en-tête et lignes). */
+  @Put('pieces/:id')
+  @RequirePermissions('comptabilite:modifier')
+  modifierPiece(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EnregistrerPieceDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.modifier(id, dto, user);
+  }
+
+  @Delete('pieces/:id')
+  @RequirePermissions('comptabilite:modifier')
+  supprimerPiece(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.supprimer(id, user);
+  }
+
+  @Post('pieces/:id/valider')
+  @RequirePermissions('comptabilite:valider')
+  validerPiece(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.valider(id, user);
+  }
+
+  @Post('pieces/:id/contre-passer')
+  @RequirePermissions('comptabilite:valider')
+  contrePasser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ContrePasserDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.contrePasser(id, dto, user);
+  }
+
+  @Post('pieces/:id/justificatif')
+  @RequirePermissions('comptabilite:modifier')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_ASSET_SIZE } }),
+  )
+  joindreJustificatif(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.joindreJustificatif(id, file, user);
+  }
+
+  @Get('modeles-saisie')
+  @RequirePermissions('comptabilite:consulter')
+  modelesSaisie() {
+    return this.pieces.modeles();
+  }
+
+  @Post('modeles-saisie')
+  @RequirePermissions('comptabilite:creer')
+  creerModele(
+    @Body() dto: CreerModeleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.creerModele(dto, user);
+  }
+
+  @Delete('modeles-saisie/:id')
+  @RequirePermissions('comptabilite:modifier')
+  supprimerModele(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.pieces.supprimerModele(id, user);
   }
 }

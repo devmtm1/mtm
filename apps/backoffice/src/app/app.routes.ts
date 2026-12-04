@@ -450,6 +450,28 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/exercices').then((m) => m.ExercicesComptablesPage),
       },
       {
+        path: 'comptabilite/pieces',
+        title: 'Saisie des pièces',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/pieces').then((m) => m.PiecesPage),
+      },
+      {
+        path: 'comptabilite/pieces/nouvelle',
+        title: 'Nouvelle pièce',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/piece-saisie').then((m) => m.PieceSaisiePage),
+      },
+      {
+        path: 'comptabilite/pieces/:id',
+        title: 'Pièce comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/piece-saisie').then((m) => m.PieceSaisiePage),
+      },
+      {
         path: 'comptabilite/tiers',
         title: 'Plan tiers',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

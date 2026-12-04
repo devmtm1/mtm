@@ -1,0 +1,202 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideBookOpen></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Saisie des pièces</h1>
+      <p class="page-header__subtitle">
+        Une pièce s’écrit au brouillard, où elle se corrige. Validée, elle reçoit son numéro dans
+        son journal et ne se modifie plus : une erreur se corrige par une contre-passation.
+      </p>
+    </div>
+    @if (!loading()) {
+      <dl class="tete-plan__chiffres">
+        <div>
+          <dt>Au brouillard</dt>
+          <dd>{{ compteur('brouillard') | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+        <div>
+          <dt>Validées</dt>
+          <dd>{{ compteur('validee') | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+      </dl>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 560px"></div>
+  } @else {
+    <div class="barre-plan">
+      <div class="barre-plan__filtres">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="barre-plan__recherche"
+        >
+          <svg matPrefix class="list-filters__icon" lucideSearch aria-hidden="true"></svg>
+          <input
+            matInput
+            [formControl]="recherche"
+            placeholder="Libellé, référence, HA-2026-00012, compte, FRS00001…"
+            aria-label="Chercher une pièce"
+            autocomplete="off"
+          />
+          @if (recherche.value) {
+            <button
+              matSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Effacer la recherche"
+              (click)="effacerRecherche()"
+            >
+              <svg lucideX aria-hidden="true"></svg>
+            </button>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtre-journal">
+          <mat-select
+            [formControl]="journalId"
+            placeholder="Tous les journaux"
+            aria-label="Journal"
+          >
+            <mat-option [value]="null">Tous les journaux</mat-option>
+            @for (j of journaux(); track j.id) {
+              <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      @if (peutSaisir) {
+        <div class="barre-plan__actions">
+          <a mat-flat-button color="primary" routerLink="/comptabilite/pieces/nouvelle">
+            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvelle pièce
+          </a>
+        </div>
+      }
+    </div>
+
+    <div class="onglets" role="tablist" aria-label="État des pièces">
+      <button
+        type="button"
+        role="tab"
+        [class.is-actif]="statut() === null"
+        [attr.aria-selected]="statut() === null"
+        (click)="choisirStatut(null)"
+      >
+        Toutes <span class="onglet-classe">{{ compteur(null) }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [class.is-actif]="statut() === 'brouillard'"
+        [attr.aria-selected]="statut() === 'brouillard'"
+        (click)="choisirStatut('brouillard')"
+      >
+        Au brouillard <span class="onglet-classe">{{ compteur('brouillard') }}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [class.is-actif]="statut() === 'validee'"
+        [attr.aria-selected]="statut() === 'validee'"
+        (click)="choisirStatut('validee')"
+      >
+        Validées <span class="onglet-classe">{{ compteur('validee') }}</span>
+      </button>
+    </div>
+
+    <section class="page-section liste-comptes" [class.is-chargement]="chargement()">
+      <header class="liste-comptes__tete">
+        <svg lucideList aria-hidden="true"></svg>
+        <h2>Pièces</h2>
+        <span class="liste-comptes__nombre"
+          >{{ resultat()?.total ?? 0 }} pièce{{ (resultat()?.total ?? 0) > 1 ? 's' : '' }}</span
+        >
+      </header>
+
+      @if ((resultat()?.pieces ?? []).length === 0) {
+        <p class="etat-vide">
+          @if (compteur(null) === 0 && !recherche.value && !journalId.value) {
+            Aucune pièce pour l’instant. « Nouvelle pièce » ouvre la grille de saisie.
+          } @else {
+            Aucune pièce ne correspond.
+          }
+        </p>
+      } @else {
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-comptes table-parametres table-pieces">
+            <thead>
+              <tr>
+                <th scope="col" class="col-court">Date</th>
+                <th scope="col" class="col-court">Pièce</th>
+                <th scope="col">Libellé</th>
+                <th scope="col" class="col-court">Référence</th>
+                <th scope="col" class="col-montant">Montant</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of resultat()!.pieces; track p.id) {
+                <tr>
+                  <td class="col-court">{{ p.date | date: 'dd/MM/yyyy' }}</td>
+                  <td class="col-court">
+                    <a class="code" [routerLink]="['/comptabilite/pieces', p.id]">
+                      @if (p.numero) {
+                        {{ p.numero }}
+                      } @else {
+                        {{ p.journal.code }} · brouillard
+                      }
+                    </a>
+                  </td>
+                  <td>
+                    <a [routerLink]="['/comptabilite/pieces', p.id]">{{ p.libelle }}</a>
+                    <span class="pastilles-piece">
+                      @if (p.statut === 'brouillard') {
+                        <span class="status-pill status-pill--warning">Brouillard</span>
+                      }
+                      @if (p.contrePassePar) {
+                        <span class="status-pill status-pill--danger"
+                          >Contre-passée par {{ p.contrePassePar.numero }}</span
+                        >
+                      }
+                      @if (p.contrePasseDe) {
+                        <span class="status-pill status-pill--info"
+                          >Annule {{ p.contrePasseDe.numero }}</span
+                        >
+                      }
+                      @if (p.justificatif) {
+                        <span class="icone-justificatif" title="Justificatif joint"
+                          ><svg lucidePaperclip aria-label="Justificatif joint"></svg
+                        ></span>
+                      }
+                    </span>
+                  </td>
+                  <td class="col-court">{{ p.reference ?? '—' }}</td>
+                  <td class="col-montant">
+                    {{ p.totalDebit | number: '1.0-2' : 'fr' }} F
+                    @if (p.totalDebit !== p.totalCredit) {
+                      <span class="sous-texte ecart">Déséquilibrée</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <footer class="liste-comptes__pied">
+        <app-pagination
+          [page]="page()"
+          [pageSize]="taillePage()"
+          [total]="resultat()?.total ?? 0"
+          [tailles]="tailles"
+          nom="pièce"
+          nomPluriel="pièces"
+          (pageChange)="allerPage($event)"
+          (pageSizeChange)="changerTaille($event)"
+        />
+      </footer>
+    </section>
+  }
+</div>

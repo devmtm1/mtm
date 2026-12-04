@@ -3745,6 +3745,7 @@ model ExerciceComptable {
 
   periodes  PeriodeComptable[]
   compteurs CompteurJournal[]
+  pieces    PieceComptable[]
 
   @@index([debut])
   @@map("compta_exercices")
@@ -3769,6 +3770,8 @@ model PeriodeComptable {
   motifReouverture String?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
+
+  pieces PieceComptable[]
 
   @@unique([exerciceId, numero])
   @@index([debut, fin])
@@ -3810,6 +3813,7 @@ model CompteGeneral {
   articles         ArticleComptable[]
   rattachements    RattachementCategorie[]
   comptesTresorerie CompteTresorerie[]
+  lignes            LigneEcriture[]
 
   @@index([classe])
   @@map("compta_comptes")
@@ -3836,6 +3840,8 @@ model JournalComptable {
   updatedAt          DateTime          @updatedAt
 
   compteurs CompteurJournal[]
+  pieces    PieceComptable[]
+  modeles   ModeleSaisie[]
 
   @@map("compta_journaux")
 }
@@ -3890,6 +3896,7 @@ model SectionAnalytique {
 
   rattachements RattachementCategorie[]
   articles      ArticleComptable[]
+  lignes        LigneEcriture[]
 
   @@map("compta_sections")
 }
@@ -3966,6 +3973,8 @@ model CompteTiers {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
+  lignes LigneEcriture[]
+
   @@index([type])
   @@index([intitule])
   @@map("compta_tiers")
@@ -4015,4 +4024,94 @@ model Fournisseur {
   @@index([nom])
   @@index([ninea])
   @@map("fournisseurs")
+}
+
+/// Une pièce comptable : une opération passée dans un journal, à une date, en lignes de débit et de crédit qui
+/// s'équilibrent. Au brouillard, elle se corrige librement ; validée, elle reçoit son numéro et ne se modifie plus (la
+/// base elle-même le refuse) : une erreur se corrige par une contre-passation.
+model PieceComptable {
+  id                   String            @id @default(uuid())
+  journalId            String
+  journal              JournalComptable  @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  exerciceId           String
+  exercice             ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  periodeId            String
+  periode              PeriodeComptable  @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  date                 DateTime          @db.Date
+  /// Attribué à la validation : 1, 2, 3… sans trou, par journal et par exercice.
+  numero               Int?
+  /// brouillard | validee
+  statut               String            @default("brouillard")
+  libelle              String
+  /// La référence du document d'origine : numéro de facture, de chèque, de reçu.
+  reference            String?
+  totalDebit           Decimal           @default(0) @db.Decimal(15, 2)
+  totalCredit          Decimal           @default(0) @db.Decimal(15, 2)
+  justificatifKey      String?
+  justificatifType     String?
+  justificatifNom      String?
+  /// La pièce que celle-ci contre-passe : une pièce ne se contre-passe qu'une fois.
+  contrePasseDeId      String?           @unique
+  contrePasseDe        PieceComptable?   @relation("ContrePassation", fields: [contrePasseDeId], references: [id], onDelete: Restrict)
+  contrePassePar       PieceComptable?   @relation("ContrePassation")
+  motifContrePassation String?
+  /// saisie (à la main) ; les opérations de l'ERP arriveront avec le moteur de comptabilisation.
+  origine              String            @default("saisie")
+  createdById          String?
+  valideeLe            DateTime?
+  valideeParId         String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  lignes LigneEcriture[]
+
+  @@unique([journalId, exerciceId, numero])
+  @@index([statut, date])
+  @@index([exerciceId, date])
+  @@map("compta_pieces")
+}
+
+/// Une ligne d'écriture : un compte, au débit ou au crédit, avec son tiers sur un compte collectif et sa section
+/// analytique sur une charge ou un produit.
+model LigneEcriture {
+  id           String             @id @default(uuid())
+  pieceId      String
+  piece        PieceComptable     @relation(fields: [pieceId], references: [id], onDelete: Cascade)
+  /// 1 pour la première ligne de la pièce.
+  ordre        Int
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  tiersId      String?
+  tiers        CompteTiers?       @relation(fields: [tiersId], references: [id], onDelete: Restrict)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  libelle      String
+  debit        Decimal            @default(0) @db.Decimal(15, 2)
+  credit       Decimal            @default(0) @db.Decimal(15, 2)
+  /// Quand la somme est due (une facture fournisseur à régler le 30).
+  echeance     DateTime?          @db.Date
+  createdAt    DateTime           @default(now())
+
+  @@unique([pieceId, ordre])
+  @@index([compteNumero])
+  @@index([tiersId])
+  @@index([sectionId])
+  @@map("compta_lignes")
+}
+
+/// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),
+/// à compléter des montants.
+model ModeleSaisie {
+  id          String            @id @default(uuid())
+  intitule    String            @unique
+  journalId   String?
+  journal     JournalComptable? @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  libelle     String?
+  /// [{ compteNumero, tiersCode, sectionCode, libelle, sens: debit | credit, montant: centimes ou null }]
+  lignes      Json
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@map("compta_modeles_saisie")
 }

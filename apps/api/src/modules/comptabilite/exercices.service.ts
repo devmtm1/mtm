@@ -180,6 +180,15 @@ export class ExercicesService {
         exercice.statut,
       );
       if (erreur) throw new BadRequestException(erreur);
+      // Une pièce restée au brouillard dans un mois clôturé ne pourrait plus jamais être validée.
+      const auBrouillard = await tx.pieceComptable.count({
+        where: { periodeId: id, statut: 'brouillard' },
+      });
+      if (auBrouillard > 0) {
+        throw new BadRequestException(
+          `${periode.libelle} a encore ${auBrouillard === 1 ? 'une pièce' : `${auBrouillard} pièces`} au brouillard : validez-les ou supprimez-les d’abord.`,
+        );
+      }
       await tx.periodeComptable.update({
         where: { id },
         data: {

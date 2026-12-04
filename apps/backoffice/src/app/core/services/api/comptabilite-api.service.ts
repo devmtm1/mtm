@@ -426,6 +426,105 @@ export interface ReglagesTiers {
   statut?: StatutReferentiel;
 }
 
+// ---------------------------------------------------------------- pièces comptables
+
+export type StatutPiece = 'brouillard' | 'validee';
+
+export interface RefPiece {
+  id: string;
+  /** « HA-2026-00012 » */
+  numero: string | null;
+}
+
+export interface PieceResume {
+  id: string;
+  /** « HA-2026-00012 » une fois validée ; null au brouillard. */
+  numero: string | null;
+  statut: StatutPiece;
+  libelleStatut: string;
+  journal: { id: string; code: string; intitule: string };
+  exercice: string;
+  date: string;
+  libelle: string;
+  reference: string | null;
+  totalDebit: number;
+  totalCredit: number;
+  origine: string;
+  justificatif: boolean;
+  contrePasseDe: RefPiece | null;
+  contrePassePar: RefPiece | null;
+}
+
+export interface LigneEcriture {
+  id: string;
+  ordre: number;
+  compteNumero: string;
+  compteIntitule: string;
+  tiers: { id: string; code: string; intitule: string } | null;
+  section: { id: string; code: string; intitule: string } | null;
+  libelle: string;
+  debit: number;
+  credit: number;
+  echeance: string | null;
+}
+
+export interface PieceComptable extends PieceResume {
+  periode: { id: string; libelle: string; statut: string };
+  ecart: number;
+  justificatifUrl: string | null;
+  justificatifNom: string | null;
+  motifContrePassation: string | null;
+  creePar: { id: string; nom: string } | null;
+  creeLe: string;
+  valideePar: { id: string; nom: string } | null;
+  valideeLe: string | null;
+  lignes: LigneEcriture[];
+}
+
+export interface PagePieces {
+  total: number;
+  page: number;
+  taille: number;
+  compteurs: Record<StatutPiece, number>;
+  pieces: PieceResume[];
+}
+
+/** Une ligne saisie : les montants voyagent en texte (« 150000,50 »), jamais en nombre à virgule. */
+export interface LigneSaisie {
+  compteNumero: string;
+  tiersCode?: string | null;
+  sectionCode?: string | null;
+  libelle?: string;
+  debit?: string;
+  credit?: string;
+  echeance?: string | null;
+}
+
+export interface PieceSaisie {
+  journalId: string;
+  date: string;
+  libelle: string;
+  reference?: string | null;
+  lignes: LigneSaisie[];
+}
+
+export interface LigneModele {
+  compteNumero: string;
+  tiersCode: string | null;
+  sectionCode: string | null;
+  libelle: string | null;
+  sens: 'debit' | 'credit';
+  montant: string | null;
+}
+
+export interface ModeleSaisie {
+  id: string;
+  intitule: string;
+  journal: { id: string; code: string; intitule: string } | null;
+  libelle: string | null;
+  lignes: LigneModele[];
+}
+
 /** Comptabilité générale SYSCOHADA : exercices et périodes, plan comptable, journaux, taxes, analytique, articles. */
 @Injectable({ providedIn: 'root' })
 export class ComptabiliteApiService {
@@ -654,5 +753,73 @@ export class ComptabiliteApiService {
       `${this.baseUrl}/tiers/${encodeURIComponent(code)}/fournisseur`,
       fournisseur,
     );
+  }
+
+  // ---------------------------------------------------------------- pièces
+
+  pieces(filtre: {
+    statut?: StatutPiece | null;
+    journalId?: string | null;
+    q?: string;
+    page?: number;
+    taille?: number;
+  }): Observable<PagePieces> {
+    let params = new HttpParams();
+    if (filtre.statut) params = params.set('statut', filtre.statut);
+    if (filtre.journalId) params = params.set('journalId', filtre.journalId);
+    if (filtre.q) params = params.set('q', filtre.q);
+    if (filtre.page) params = params.set('page', filtre.page);
+    if (filtre.taille) params = params.set('taille', filtre.taille);
+    return this.http.get<PagePieces>(`${this.baseUrl}/pieces`, { params });
+  }
+
+  piece(id: string): Observable<PieceComptable> {
+    return this.http.get<PieceComptable>(`${this.baseUrl}/pieces/${id}`);
+  }
+
+  creerPiece(piece: PieceSaisie): Observable<PieceComptable> {
+    return this.http.post<PieceComptable>(`${this.baseUrl}/pieces`, piece);
+  }
+
+  modifierPiece(id: string, piece: PieceSaisie): Observable<PieceComptable> {
+    return this.http.put<PieceComptable>(`${this.baseUrl}/pieces/${id}`, piece);
+  }
+
+  supprimerPiece(id: string): Observable<{ supprimee: boolean }> {
+    return this.http.delete<{ supprimee: boolean }>(`${this.baseUrl}/pieces/${id}`);
+  }
+
+  validerPiece(id: string): Observable<PieceComptable> {
+    return this.http.post<PieceComptable>(`${this.baseUrl}/pieces/${id}/valider`, {});
+  }
+
+  contrePasser(id: string, date: string, motif: string): Observable<PieceComptable> {
+    return this.http.post<PieceComptable>(`${this.baseUrl}/pieces/${id}/contre-passer`, {
+      date,
+      motif,
+    });
+  }
+
+  joindreJustificatif(id: string, fichier: File): Observable<PieceComptable> {
+    const corps = new FormData();
+    corps.append('file', fichier);
+    return this.http.post<PieceComptable>(`${this.baseUrl}/pieces/${id}/justificatif`, corps);
+  }
+
+  modelesSaisie(): Observable<ModeleSaisie[]> {
+    return this.http.get<ModeleSaisie[]>(`${this.baseUrl}/modeles-saisie`);
+  }
+
+  creerModele(modele: {
+    intitule: string;
+    journalId: string | null;
+    libelle: string | null;
+    lignes: Omit<LigneModele, 'montant'>[];
+  }): Observable<ModeleSaisie> {
+    return this.http.post<ModeleSaisie>(`${this.baseUrl}/modeles-saisie`, modele);
+  }
+
+  supprimerModele(id: string): Observable<{ supprime: boolean }> {
+    return this.http.delete<{ supprime: boolean }>(`${this.baseUrl}/modeles-saisie/${id}`);
   }
 }

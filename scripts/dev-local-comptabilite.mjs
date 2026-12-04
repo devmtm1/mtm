@@ -6,6 +6,8 @@
  * Étape 3 : les journaux et sections usuels, un code taxe d'exemple (TVA à 18 %, à confirmer par l'expert-comptable), la
  * caisse rattachée à 5711 avec son journal CA1. Le reste (banque, Wave, Orange Money, catégories) est laissé à rattacher,
  * pour essayer l'écran « À rattacher ».
+ * Étape 5 : un fournisseur d'exemple (Senelec) ; sa facture de novembre (HA) et son règlement en caisse (CA1), validés ;
+ * une facture de décembre restée au brouillard ; un modèle de saisie « Facture Senelec ».
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -148,10 +150,117 @@ async function peuplerTiers(bd) {
   }
 }
 
+/** Une pièce : écrite au brouillard, puis validée si demandé (la base vérifie elle-même l'équilibre). */
+async function ecrirePiece(bd, { journal, date, libelle, reference, lignes, valider, auteur }) {
+  const j = (await bd.query('SELECT id FROM compta_journaux WHERE code = $1', [journal])).rows[0];
+  const periode = (
+    await bd.query(
+      `SELECT p.id, p."exerciceId" FROM compta_periodes p WHERE p.debut <= $1 AND p.fin >= $1`,
+      [date],
+    )
+  ).rows[0];
+  if (!j || !periode) return null;
+  const total = lignes.reduce((t, l) => t + (l.debit ?? 0), 0);
+  const piece = (
+    await bd.query(
+      `INSERT INTO compta_pieces (id, "journalId", "exerciceId", "periodeId", date, libelle, reference, "totalDebit", "totalCredit", "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $7, $8, now()) RETURNING id`,
+      [j.id, periode.exerciceId, periode.id, date, libelle, reference, total, auteur],
+    )
+  ).rows[0];
+  for (const [i, l] of lignes.entries()) {
+    await bd.query(
+      `INSERT INTO compta_lignes (id, "pieceId", ordre, "compteNumero", "tiersId", "sectionId", libelle, debit, credit, echeance)
+       VALUES (gen_random_uuid(), $1, $2, $3,
+               (SELECT id FROM compta_tiers WHERE code = $4), (SELECT id FROM compta_sections WHERE code = $5),
+               $6, $7, $8, $9)`,
+      [piece.id, i + 1, l.compte, l.tiers ?? null, l.section ?? null, libelle, l.debit ?? 0, l.credit ?? 0, l.echeance ?? null],
+    );
+  }
+  if (valider) {
+    const numero = (
+      await bd.query(
+        `INSERT INTO compta_compteurs_journaux ("journalId", "exerciceId", dernier, "updatedAt") VALUES ($1, $2, 1, now())
+         ON CONFLICT ("journalId", "exerciceId") DO UPDATE SET dernier = compta_compteurs_journaux.dernier + 1, "updatedAt" = now()
+         RETURNING dernier`,
+        [j.id, periode.exerciceId],
+      )
+    ).rows[0].dernier;
+    await bd.query(
+      `UPDATE compta_pieces SET statut = 'validee', numero = $2, "valideeLe" = now(), "valideeParId" = $3 WHERE id = $1`,
+      [piece.id, numero, auteur],
+    );
+  }
+  return piece.id;
+}
+
+/** Étape 5 : quelques pièces, pour voir la liste, une pièce validée, et reprendre un brouillon. */
+async function peuplerPieces(bd, auteur) {
+  const comptes = (await bd.query(`SELECT numero FROM compta_comptes WHERE numero = ANY($1)`, [['6052', '4011', '5711']])).rowCount;
+  if (comptes < 3) return 0;
+  const dernier = Number(
+    (await bd.query(`SELECT dernier FROM compta_compteurs_tiers WHERE type = 'fournisseur'`)).rows[0]?.dernier ?? 0,
+  );
+  const code = `FRS${String(dernier + 1).padStart(5, '0')}`;
+  const fournisseur = (
+    await bd.query(
+      `INSERT INTO fournisseurs (id, nom, telephone, "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), 'Senelec', '33 839 30 30', $1, now()) RETURNING id`,
+      [auteur],
+    )
+  ).rows[0];
+  await bd.query(
+    `INSERT INTO compta_tiers (id, code, type, intitule, "fournisseurId", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'fournisseur', 'Senelec', $2, now())`,
+    [code, fournisseur.id],
+  );
+  await bd.query(
+    `INSERT INTO compta_compteurs_tiers (type, dernier, "updatedAt") VALUES ('fournisseur', $1, now())
+     ON CONFLICT (type) DO UPDATE SET dernier = EXCLUDED.dernier, "updatedAt" = now()`,
+    [dernier + 1],
+  );
+  const facture = (montant, date, echeance) => [
+    { compte: '6052', section: 'STR', debit: montant },
+    { compte: '4011', tiers: code, credit: montant, echeance },
+  ];
+  await ecrirePiece(bd, {
+    journal: 'HA', date: '2026-11-12', libelle: 'Facture électricité novembre', reference: 'SEN-2611-0482',
+    lignes: facture(118000, '2026-11-12', '2026-12-12'), valider: true, auteur,
+  });
+  await ecrirePiece(bd, {
+    journal: 'CA1', date: '2026-11-20', libelle: 'Règlement Senelec novembre', reference: 'REÇU-1187',
+    lignes: [
+      { compte: '4011', tiers: code, debit: 118000 },
+      { compte: '5711', credit: 118000 },
+    ],
+    valider: true, auteur,
+  });
+  await ecrirePiece(bd, {
+    journal: 'HA', date: '2026-12-03', libelle: 'Facture électricité décembre', reference: 'SEN-2612-0511',
+    lignes: facture(95000, '2026-12-03', '2027-01-03'), valider: false, auteur,
+  });
+  const ha = (await bd.query(`SELECT id FROM compta_journaux WHERE code = 'HA'`)).rows[0]?.id ?? null;
+  await bd.query(
+    `INSERT INTO compta_modeles_saisie (id, intitule, "journalId", libelle, lignes, "createdById", "updatedAt")
+     VALUES (gen_random_uuid(), 'Facture Senelec', $1, 'Facture électricité', $2, $3, now())`,
+    [
+      ha,
+      JSON.stringify([
+        { compteNumero: '6052', tiersCode: null, sectionCode: 'STR', libelle: null, sens: 'debit', montant: null },
+        { compteNumero: '4011', tiersCode: code, sectionCode: null, libelle: null, sens: 'credit', montant: null },
+      ]),
+      auteur,
+    ],
+  );
+  return 3;
+}
+
 export async function peuplerComptabilite({ urlBase }) {
   const bd = await connecter(urlBase);
   try {
-    // Les paramètres d'abord : ils pointent vers les exercices et les comptes.
+    // Les pièces d'abord (TRUNCATE passe outre la protection des écritures validées : base jetable seulement), puis
+    // les paramètres : ils pointent vers les exercices et les comptes.
+    await bd.query('TRUNCATE compta_lignes, compta_pieces, compta_modeles_saisie');
     for (const table of [
       'compta_collectifs_tiers',
       'compta_compteurs_journaux',
@@ -191,6 +300,7 @@ export async function peuplerComptabilite({ urlBase }) {
     }
     await peuplerParametres(bd, awa ?? null);
     await peuplerTiers(bd);
+    const pieces = await peuplerPieces(bd, awa ?? null);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -198,6 +308,7 @@ export async function peuplerComptabilite({ urlBase }) {
       'plan comptable': `${comptes} comptes`,
       paramètres: 'journaux et sections usuels, TVA18 (exemple), caisse rattachée à 5711 (CA1)',
       'plan tiers': `${tiers} comptes`,
+      pièces: pieces ? `${pieces} (2 validées en novembre, 1 au brouillard en décembre), modèle « Facture Senelec »` : 'aucune',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

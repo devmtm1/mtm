@@ -505,13 +505,13 @@ export class ComptesService {
 
   // ------------------------------------------------------------------ outils
 
-  /**
-   * Le compte a-t-il reçu des écritures ? Les écritures arrivent à l'étape de la saisie : d'ici là, aucun compte ne l'est.
-   * C'est ici, et seulement ici, que la règle « un compte mouvementé ne se supprime pas » ira chercher les lignes.
-   */
-  private estMouvemente(numero: string): Promise<boolean> {
-    void numero;
-    return Promise.resolve(false);
+  /** Le compte a-t-il reçu des écritures, au brouillard ou validées ? Alors il ne se supprime pas : il se met en sommeil. */
+  private async estMouvemente(numero: string): Promise<boolean> {
+    const ligne = await this.prisma.ligneEcriture.findFirst({
+      where: { compteNumero: numero },
+      select: { id: true },
+    });
+    return ligne !== null;
   }
 
   /** Où le compte sert dans les paramètres de la comptabilité (« au journal BQ1 »), ou null. */
