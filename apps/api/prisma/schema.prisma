@@ -3600,6 +3600,8 @@ model Materiel {
   entretiens MaterielEntretien[]
   fichiers   MaterielFichier[]
   lignesInventaire MaterielInventaireLigne[]
+  /// Sa fiche d'immobilisation en comptabilité, s'il est amorti.
+  immobilisation   Immobilisation?
 
   @@index([categorie])
   @@index([statut])
@@ -3947,6 +3949,7 @@ model SectionAnalytique {
   articles      ArticleComptable[]
   lignes        LigneEcriture[]
   regles        RegleComptabilisation[]
+  immobilisations Immobilisation[]
 
   @@map("compta_sections")
 }
@@ -4118,6 +4121,8 @@ model PieceComptable {
   lignes    LigneEcriture[]
   evenement EvenementComptable?
   liquidationTva LiquidationTva?
+  sortieImmobilisation Immobilisation? @relation("SortieImmobilisation")
+  dotations DotationAmortissement[]
 
   @@unique([journalId, exerciceId, numero])
   @@index([statut, date])
@@ -4252,6 +4257,76 @@ model LiquidationTva {
 
   @@map("compta_liquidations_tva")
 }
+
+/// Une immobilisation : un bien durable de MTM inscrit en classe 2 et amorti linéairement, par mois entiers, depuis sa
+/// mise en service. Elle peut se rattacher à un objet du patrimoine matériel (« MTM 0003 ») et se décomposer en
+/// composants, chacun avec sa durée. Les comptes sont des numéros du plan, vérifiés à chaque écriture.
+model Immobilisation {
+  id                        String             @id @default(uuid())
+  /// 1, 2, 3… affiché « IMM-0001 ».
+  numero                    Int                @unique
+  designation               String
+  /// Le compte de classe 2 : 2451 Matériel de transport…
+  compteNumero              String
+  /// 28… : null pour un bien qui ne s'amortit pas (un terrain).
+  compteAmortissementNumero String?
+  /// 681…
+  compteDotationNumero      String?
+  sectionId                 String?
+  section                   SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  materielId                String?            @unique
+  materiel                  Materiel?          @relation(fields: [materielId], references: [id], onDelete: SetNull)
+  /// L'immobilisation dont celle-ci est un composant (la toiture d'un bâtiment).
+  parentId                  String?
+  parent                    Immobilisation?    @relation("Composants", fields: [parentId], references: [id], onDelete: Restrict)
+  composants                Immobilisation[]   @relation("Composants")
+  dateAcquisition           DateTime           @db.Date
+  dateMiseEnService         DateTime           @db.Date
+  valeurOrigine             Decimal            @db.Decimal(15, 2)
+  valeurResiduelle          Decimal            @default(0) @db.Decimal(15, 2)
+  /// null : ne s'amortit pas.
+  dureeMois                 Int?
+  /// Le premier mois (1er du mois) dont la dotation se passe ici ; ceux d'avant sont déjà dans les comptes (reprise).
+  comptabiliseDepuis        DateTime           @db.Date
+  fournisseur               String?
+  /// La facture d'achat.
+  reference                 String?
+  notes                     String?
+  /// en_service | cedee | rebut
+  statut                    String             @default("en_service")
+  dateSortie                DateTime?          @db.Date
+  prixCession               Decimal?           @db.Decimal(15, 2)
+  motifSortie               String?
+  pieceSortieId             String?            @unique
+  pieceSortie               PieceComptable?    @relation("SortieImmobilisation", fields: [pieceSortieId], references: [id], onDelete: Restrict)
+  createdById               String?
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  dotations DotationAmortissement[]
+
+  @@index([compteNumero])
+  @@index([statut])
+  @@map("compta_immobilisations")
+}
+
+/// La dotation d'un mois passée pour une immobilisation, avec sa pièce : rien ne se passe deux fois. Une dotation dont
+/// la pièce a été contre-passée ne compte plus, et le mois peut être repassé.
+model DotationAmortissement {
+  id               String         @id @default(uuid())
+  immobilisationId String
+  immobilisation   Immobilisation @relation(fields: [immobilisationId], references: [id], onDelete: Restrict)
+  /// Le 1er du mois.
+  mois             DateTime       @db.Date
+  montant          Decimal        @db.Decimal(15, 2)
+  pieceId          String
+  piece            PieceComptable @relation(fields: [pieceId], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now())
+
+  @@unique([immobilisationId, mois])
+  @@index([pieceId])
+  @@map("compta_dotations_amortissement")
+}
 
 /// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),
 /// à compléter des montants.

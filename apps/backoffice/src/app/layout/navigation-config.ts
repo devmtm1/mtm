@@ -231,6 +231,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
           { label: 'Balance âgée', route: '/comptabilite/balance-agee', permission: 'comptabilite:consulter' },
           { label: 'Pointage bancaire', route: '/comptabilite/rapprochement', permission: 'comptabilite:consulter' },
           { label: 'TVA et retenues', route: '/comptabilite/tva', permission: 'comptabilite:consulter' },
+          { label: 'Immobilisations', route: '/comptabilite/immobilisations', permission: 'comptabilite:consulter' },
           { label: 'Plan comptable', route: '/comptabilite/plan', permission: 'comptabilite:consulter' },
           { label: 'Plan tiers', route: '/comptabilite/tiers', permission: 'comptabilite:consulter' },
           { label: 'Exercices comptables', route: '/comptabilite/exercices', permission: 'comptabilite:consulter' },

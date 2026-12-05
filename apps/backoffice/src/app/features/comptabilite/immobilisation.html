@@ -1,0 +1,420 @@
+<div class="compta-page">
+  <header class="page-header">
+    <div>
+      <a class="back-link" routerLink="/comptabilite/immobilisations"
+        ><svg lucideArrowLeft aria-hidden="true"></svg>Retour aux immobilisations</a
+      >
+      <p class="eyebrow">Comptabilité · Immobilisations</p>
+      @if (fiche(); as f) {
+        <h1 class="page-header__title">
+          {{ f.code }} · {{ f.designation }}
+          <span class="status-pill" [class.status-pill--success]="f.statut === 'en_service'">{{
+            statuts[f.statut]
+          }}</span>
+        </h1>
+        @if (f.parent; as p) {
+          <p class="page-header__subtitle">
+            Composant de
+            <a [routerLink]="['/comptabilite/immobilisations', p.id]">{{ p.code }}</a> ·
+            {{ p.designation }}
+          </p>
+        }
+      } @else {
+        <h1 class="page-header__title">Immobilisation</h1>
+      }
+    </div>
+    @if (fiche(); as f) {
+      <div class="page-header__actions">
+        @if (peutExporter) {
+          <button mat-stroked-button type="button" (click)="telechargerTableau()">
+            <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>Tableau d’amortissement
+          </button>
+        }
+        @if (peutModifier) {
+          <a mat-stroked-button [routerLink]="['/comptabilite/immobilisations', f.id, 'modifier']">
+            <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>Modifier
+          </a>
+        }
+        @if (peutSupprimer()) {
+          <button mat-stroked-button type="button" [disabled]="occupe()" (click)="supprimer()">
+            <svg class="btn-icon" lucideTrash2 aria-hidden="true"></svg>Supprimer
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 140px"></div>
+    <div class="skeleton" style="height: 360px"></div>
+  } @else if (fiche(); as f) {
+    @if (materielASortir(); as n) {
+      <p class="alerte-etat" role="status">
+        <svg lucideTriangleAlert aria-hidden="true"></svg>
+        Pensez à sortir aussi l’objet {{ mtm(n) }} du patrimoine matériel : la comptabilité ne le
+        fait pas toute seule.
+        @if (f.materiel; as m) {
+          <a [routerLink]="['/materiel', m.id]">Ouvrir sa fiche</a>
+        }
+      </p>
+    }
+
+    <section class="page-card etat">
+      <dl class="chiffres-fiche">
+        <div>
+          <dt>Valeur d’origine</dt>
+          <dd>{{ montant(f.valeurOrigine, false) }} F</dd>
+        </div>
+        <div>
+          <dt>Amortissements passés</dt>
+          <dd>{{ montant(f.amortissements, false) }} F</dd>
+        </div>
+        <div class="is-total">
+          <dt>Valeur nette</dt>
+          <dd>{{ montant(f.vnc, false) }} F</dd>
+        </div>
+        <div>
+          <dt>Dotation mensuelle</dt>
+          <dd>{{ f.dureeMois ? montant(f.dotationMensuelle, false) + ' F' : '—' }}</dd>
+        </div>
+      </dl>
+      @if (f.moisEnRetard > 0 && !estSortie()) {
+        <p class="alerte-etat" role="status">
+          <svg lucideTriangleAlert aria-hidden="true"></svg>
+          {{ f.moisEnRetard }} mois de dotation à passer :
+          <a routerLink="/comptabilite/immobilisations">passer les dotations</a>.
+        </p>
+      }
+
+      <dl class="infos-fiche">
+        <div>
+          <dt>Compte</dt>
+          <dd class="code">{{ f.compteNumero }}</dd>
+        </div>
+        <div>
+          <dt>Amortissement · dotation</dt>
+          <dd class="code">
+            {{ f.compteAmortissementNumero ?? '—' }} · {{ f.compteDotationNumero ?? '—' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Section analytique</dt>
+          <dd>{{ f.section ? f.section.code + ' · ' + f.section.intitule : 'Aucune' }}</dd>
+        </div>
+        <div>
+          <dt>Objet du patrimoine</dt>
+          <dd>
+            @if (f.materiel; as m) {
+              <a [routerLink]="['/materiel', m.id]">{{ mtm(m.numero) }}</a> · {{ m.designation }}
+            } @else {
+              Non relié
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>Acquisition · mise en service</dt>
+          <dd>
+            {{ f.dateAcquisition | date: 'dd/MM/yyyy' }} ·
+            {{ f.dateMiseEnService | date: 'dd/MM/yyyy' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Durée</dt>
+          <dd>
+            {{ duree(f.dureeMois) }}
+            @if (f.finPlan) {
+              (jusqu’à {{ f.finPlan + '-01' | date: 'MMMM y' : undefined : 'fr' }})
+            }
+          </dd>
+        </div>
+        @if (f.valeurResiduelle > 0) {
+          <div>
+            <dt>Valeur résiduelle</dt>
+            <dd>{{ montant(f.valeurResiduelle, false) }} F</dd>
+          </div>
+        }
+        @if (f.dureeMois && f.plan.length > 0 && f.comptabiliseDepuis > f.plan[0].mois) {
+          <div>
+            <dt>Dotations passées ici depuis</dt>
+            <dd>{{ f.comptabiliseDepuis + '-01' | date: 'MMMM y' : undefined : 'fr' }}</dd>
+          </div>
+        }
+        @if (f.fournisseur) {
+          <div>
+            <dt>Fournisseur</dt>
+            <dd>{{ f.fournisseur }}</dd>
+          </div>
+        }
+        @if (f.reference) {
+          <div>
+            <dt>Référence</dt>
+            <dd>{{ f.reference }}</dd>
+          </div>
+        }
+        @if (f.notes) {
+          <div>
+            <dt>Notes</dt>
+            <dd>{{ f.notes }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+
+    @if (f.sortie; as s) {
+      <section class="page-card etat">
+        <h2>{{ statuts[f.statut] }} le {{ s.date | date: 'dd/MM/yyyy' }}</h2>
+        <p>
+          @if (s.prix !== null) {
+            Prix de cession : <strong>{{ montant(s.prix, false) }} F</strong>.
+          }
+          {{ s.motif }} — pièce
+          <a [routerLink]="['/comptabilite/pieces', s.piece.id]">{{ s.piece.numero }}</a
+          >. Pour l’annuler, contre-passez cette pièce : la fiche revient en service.
+        </p>
+      </section>
+    }
+
+    @if (f.dureeMois && f.plan.length > 0) {
+      <section class="page-card etat">
+        <h2>Tableau d’amortissement</h2>
+        <table class="data-table data-table--douce table-etat">
+          <thead>
+            <tr>
+              <th scope="col">Année</th>
+              <th scope="col">Mois</th>
+              <th scope="col" class="col-montant">Dotation</th>
+              <th scope="col" class="col-montant">Cumul</th>
+              <th scope="col" class="col-montant">Valeur nette en fin d’année</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of f.parAnnee; track a.annee) {
+              <tr>
+                <td>{{ a.annee }}</td>
+                <td>{{ a.mois }}</td>
+                <td class="col-montant">{{ montant(a.dotation) }}</td>
+                <td class="col-montant">{{ montant(a.cumul) }}</td>
+                <td class="col-montant">{{ montant(a.vnc, false) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <details class="detail-mensuel">
+          <summary>Mois par mois, avec les pièces passées</summary>
+          <div class="plan-defilant">
+            <table class="data-table data-table--douce table-etat">
+              <thead>
+                <tr>
+                  <th scope="col">Mois</th>
+                  <th scope="col" class="col-montant">Dotation</th>
+                  <th scope="col" class="col-montant">Cumul</th>
+                  <th scope="col" class="col-montant">Valeur nette</th>
+                  <th scope="col">En comptabilité</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of f.plan; track l.mois) {
+                  <tr [class.ligne-avant]="l.etat === 'avant'">
+                    <td>{{ l.mois + '-01' | date: 'MMMM y' : undefined : 'fr' }}</td>
+                    <td class="col-montant">{{ montant(l.dotation) }}</td>
+                    <td class="col-montant">{{ montant(l.cumul) }}</td>
+                    <td class="col-montant">{{ montant(l.vnc, false) }}</td>
+                    <td>
+                      @switch (l.etat) {
+                        @case ('avant') {
+                          Reprise (déjà dans les comptes)
+                        }
+                        @case ('passee') {
+                          @if (l.piece; as p) {
+                            <a [routerLink]="['/comptabilite/pieces', p.id]">{{ p.numero }}</a>
+                          }
+                        }
+                        @default {
+                          <span class="texte-discret">À passer</span>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    } @else if (!f.dureeMois) {
+      <p class="page-card aide">
+        Ce bien ne s’amortit pas : sa valeur reste celle d’origine jusqu’à sa sortie.
+      </p>
+    }
+
+    @if (f.composants.length > 0 || (peutCreer && !estSortie() && !f.parent)) {
+      <section class="page-card etat">
+        <h2>Composants</h2>
+        <p class="aide">
+          Une partie du bien qui s’use à un autre rythme (moteur, toiture…) a sa propre fiche et sa
+          propre durée.
+        </p>
+        @if (f.composants.length > 0) {
+          <table class="data-table data-table--douce table-etat">
+            <thead>
+              <tr>
+                <th scope="col">Fiche</th>
+                <th scope="col">Désignation</th>
+                <th scope="col">Durée</th>
+                <th scope="col" class="col-montant">Valeur d’origine</th>
+                <th scope="col" class="col-montant">Valeur nette</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of f.composants; track c.id) {
+                <tr>
+                  <td>
+                    <a class="code" [routerLink]="['/comptabilite/immobilisations', c.id]">{{
+                      c.code
+                    }}</a>
+                  </td>
+                  <td>{{ c.designation }}</td>
+                  <td>{{ duree(c.dureeMois) }}</td>
+                  <td class="col-montant">{{ montant(c.valeurOrigine) }}</td>
+                  <td class="col-montant">{{ montant(c.vnc) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+        @if (peutCreer && !estSortie() && !f.parent) {
+          <a
+            mat-stroked-button
+            class="bouton-seul"
+            routerLink="/comptabilite/immobilisations/nouvelle"
+            [queryParams]="{ parent: f.id }"
+          >
+            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter un composant
+          </a>
+        }
+      </section>
+    }
+
+    @if (peutValider && !estSortie()) {
+      <section class="page-card etat">
+        <h2>Sortie du bien</h2>
+        @if (!sortieOuverte()) {
+          <p class="aide">
+            Le bien est vendu, donné, détruit ou jeté : la sortie complète les dotations jusqu’au
+            mois de la sortie, puis retire sa valeur et ses amortissements des comptes.
+          </p>
+          <button mat-stroked-button type="button" (click)="ouvrirSortie()">Sortir ce bien</button>
+        } @else {
+          <mat-radio-group
+            class="choix-type"
+            [ngModel]="typeSortie()"
+            (ngModelChange)="typeSortie.set($event)"
+            aria-label="Type de sortie"
+          >
+            <mat-radio-button value="cession">Vendu ou donné (cession)</mat-radio-button>
+            <mat-radio-button value="rebut">Détruit ou jeté (mise au rebut)</mat-radio-button>
+          </mat-radio-group>
+          <div class="formulaire-sortie">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Date de sortie</mat-label>
+              <input
+                matInput
+                type="date"
+                [min]="f.dateAcquisition"
+                [ngModel]="dateSortie()"
+                (ngModelChange)="dateSortie.set($event)"
+              />
+            </mat-form-field>
+            @if (typeSortie() === 'cession') {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Prix de cession (F)</mat-label>
+                <input
+                  matInput
+                  inputmode="decimal"
+                  [ngModel]="prixSortie()"
+                  (ngModelChange)="prixSortie.set($event)"
+                />
+                <mat-hint>0 si le bien est donné</mat-hint>
+              </mat-form-field>
+              <app-choix-compte
+                label="Le prix est reçu sur"
+                [classes]="[4, 5]"
+                racine="485"
+                aide="485… créance sur cession, ou un compte de banque"
+                [initial]="initialContrepartie()"
+                [numero]="contrepartie()"
+                (numeroChange)="contrepartie.set($event)"
+              />
+            }
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Journal</mat-label>
+              <mat-select
+                [value]="journalSortie()"
+                (selectionChange)="journalSortie.set($event.value)"
+              >
+                @for (j of f.journaux; track j.id) {
+                  <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="motif">
+              <mat-label>Pourquoi le bien sort</mat-label>
+              <input
+                matInput
+                maxlength="500"
+                [ngModel]="motifSortie()"
+                (ngModelChange)="motifSortie.set($event)"
+              />
+            </mat-form-field>
+          </div>
+
+          <dl class="chiffres-fiche">
+            <div>
+              <dt>Valeur nette à la sortie (estimée)</dt>
+              <dd>{{ montant(vncSortie(), false) }} F</dd>
+            </div>
+            @if (typeSortie() === 'cession') {
+              <div>
+                <dt>Prix</dt>
+                <dd>{{ montant(prixLu() ?? 0, false) }} F</dd>
+              </div>
+            }
+            <div class="is-total">
+              <dt>{{ resultat().libelle }}</dt>
+              <dd>
+                {{
+                  montant(resultat().montant < 0 ? -resultat().montant : resultat().montant, false)
+                }}
+                F
+              </dd>
+            </div>
+          </dl>
+          <p class="aide">
+            La pièce : l’amortissement (28) au débit, la valeur nette (81…) au débit, le bien (2…)
+            au crédit{{
+              typeSortie() === 'cession'
+                ? ' ; et le prix : le compte choisi au débit, le produit de cession (82…) au crédit.'
+                : '.'
+            }}
+          </p>
+          @if (refus(); as r) {
+            <p class="controle-etat is-ecart" role="status">{{ r }}</p>
+          }
+          <div class="formulaire-compte__actions">
+            <button mat-stroked-button type="button" (click)="fermerSortie()">Annuler</button>
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="occupe() || !!refus()"
+              (click)="sortir()"
+            >
+              Passer la sortie
+            </button>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

@@ -94,6 +94,14 @@ import {
 import { RapprochementComptableService } from './rapprochement.service';
 import { LiquiderTvaDto, MoisTvaDto } from './dto/tva.dto';
 import { TvaService } from './tva.service';
+import {
+  EtatImmobilisationsDto,
+  ImmobilisationDto,
+  MoisDotationsDto,
+  PasserDotationsDto,
+  SortieImmobilisationDto,
+} from './dto/immobilisations.dto';
+import { ImmobilisationsService } from './immobilisations.service';
 import { FiltreEtatDto } from './dto/etats.dto';
 
 @ApiTags('comptabilite')
@@ -112,6 +120,7 @@ export class ComptabiliteController {
     private readonly lettrage: LettrageService,
     private readonly rapprochement: RapprochementComptableService,
     private readonly tva: TvaService,
+    private readonly immobilisations: ImmobilisationsService,
   ) {}
 
   @Get('exercices')
@@ -922,5 +931,109 @@ export class ComptabiliteController {
     @Res({ passthrough: true }) reponse: Response,
   ) {
     return this.envoyer(this.tva.excel(q.mois, user), reponse);
+  }
+
+  // ---------------------------------------------------------------- immobilisations et amortissements
+
+  /** Le registre des immobilisations à une date : valeurs, amortissements passés, valeur nette. */
+  @Get('immobilisations')
+  @RequirePermissions('comptabilite:consulter')
+  listerImmobilisations(@Query() q: EtatImmobilisationsDto) {
+    return this.immobilisations.liste(q.au);
+  }
+
+  /** Les comptes proposés pour un compte d'immobilisation (amortissement, dotation, sortie). */
+  @Get('immobilisations/propositions')
+  @RequirePermissions('comptabilite:consulter')
+  propositionsImmobilisation(@Query('compte') compte = '') {
+    return this.immobilisations.propositions(compte);
+  }
+
+  /** Les objets du patrimoine matériel qui n'ont pas encore de fiche. */
+  @Get('immobilisations/materiels')
+  @RequirePermissions('comptabilite:consulter')
+  materielsImmobilisables(@Query('q') q?: string) {
+    return this.immobilisations.materielsLibres(q);
+  }
+
+  @Get('immobilisations/dotations')
+  @RequirePermissions('comptabilite:consulter')
+  previsionDotations(@Query() q: MoisDotationsDto) {
+    return this.immobilisations.previsionDotations(q.jusqua);
+  }
+
+  /** Passe les dotations de toutes les fiches jusqu'à la fin du mois : une pièce validée. */
+  @Post('immobilisations/dotations')
+  @RequirePermissions('comptabilite:valider')
+  passerDotations(
+    @Body() dto: PasserDotationsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.immobilisations.passerDotations(dto, user);
+  }
+
+  @Get('immobilisations/etat/pdf')
+  @RequirePermissions('comptabilite:exporter')
+  pdfEtatImmobilisations(
+    @Query() q: EtatImmobilisationsDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.immobilisations.pdfEtat(q.au, user), reponse);
+  }
+
+  @Post('immobilisations')
+  @RequirePermissions('comptabilite:creer')
+  creerImmobilisation(
+    @Body() dto: ImmobilisationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.immobilisations.creer(dto, user);
+  }
+
+  @Get('immobilisations/:id')
+  @RequirePermissions('comptabilite:consulter')
+  immobilisation(@Param('id', ParseUUIDPipe) id: string) {
+    return this.immobilisations.detail(id);
+  }
+
+  @Put('immobilisations/:id')
+  @RequirePermissions('comptabilite:modifier')
+  modifierImmobilisation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ImmobilisationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.immobilisations.modifier(id, dto, user);
+  }
+
+  @Delete('immobilisations/:id')
+  @RequirePermissions('comptabilite:modifier')
+  supprimerImmobilisation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.immobilisations.supprimer(id, user);
+  }
+
+  /** Cession ou mise au rebut : une pièce validée qui complète les dotations puis solde la fiche. */
+  @Post('immobilisations/:id/sortie')
+  @RequirePermissions('comptabilite:valider')
+  sortirImmobilisation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SortieImmobilisationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.immobilisations.sortir(id, dto, user);
+  }
+
+  @Get('immobilisations/:id/pdf')
+  @RequirePermissions('comptabilite:exporter')
+  pdfTableauAmortissement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.immobilisations.pdfTableau(id, user), reponse);
   }
 }

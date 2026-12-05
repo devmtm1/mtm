@@ -23,6 +23,10 @@ import type {
   PeriodeEtat,
 } from './etats.service';
 import type { EtatTva } from './tva.service';
+import type {
+  DetailImmobilisation,
+  ListeImmobilisations,
+} from './immobilisations.service';
 
 /**
  * Les états comptables en PDF : des tableaux serrés, comme une édition Sage, pour tenir beaucoup de lignes par page.
@@ -757,3 +761,184 @@ export function renderTva(
   );
   return e.build();
 }
+
+/**
+ * Le tableau d'amortissement d'une immobilisation : sa fiche, le plan par année, puis mois par mois avec ce qui est
+ * déjà passé en comptabilité.
+ */
+export function renderTableauAmortissement(
+  d: DetailImmobilisation,
+  periode: PeriodeEtat,
+  societe: Societe,
+): Buffer {
+  const e = new EditionEtat(
+    `Tableau d’amortissement — ${d.code}`,
+    periode,
+    societe,
+    [
+      { titre: 'Période', largeur: 120 },
+      { titre: 'Mois', largeur: 50, droite: true },
+      { titre: 'Dotation', largeur: 90, droite: true },
+      { titre: 'Cumul', largeur: 90, droite: true },
+      { titre: 'Valeur nette', largeur: 90, droite: true },
+      { titre: 'En comptabilité', largeur: 91 },
+    ],
+  );
+  const m = (v: number) => montantPdf(v, false);
+  e.message(`${d.code} — ${d.designation}`, NAVY);
+  const fiche = [
+    `Compte ${d.compteNumero}${d.compteAmortissementNumero ? `, amortissements ${d.compteAmortissementNumero}, dotations ${d.compteDotationNumero}` : ''}${d.section ? `, section ${d.section.code}` : ''}`,
+    `Acquise le ${jour(d.dateAcquisition)}, mise en service le ${jour(d.dateMiseEnService)}${d.materiel ? `, objet MTM ${String(d.materiel.numero).padStart(4, '0')}` : ''}`,
+    `Valeur d’origine ${m(d.valeurOrigine)} FCFA${d.valeurResiduelle ? `, valeur résiduelle ${m(d.valeurResiduelle)}` : ''}${d.dureeMois ? ` · linéaire sur ${d.dureeMois} mois, ${m(d.dotationMensuelle)} par mois` : ' · ne s’amortit pas'}`,
+  ];
+  for (const t of fiche) e.message(t);
+  if (d.sortie)
+    e.message(
+      `Sortie le ${jour(d.sortie.date)} (pièce ${d.sortie.piece.numero})${d.sortie.prix ? `, cédée ${m(d.sortie.prix)} FCFA` : ''} : ${d.sortie.motif ?? ''}`,
+      ACCENT,
+    );
+  e.espace();
+  if (d.plan.length === 0) {
+    e.message('Pas de plan d’amortissement.');
+    return e.build();
+  }
+  e.ligne(['Par année'], 'titre');
+  for (const a of d.parAnnee)
+    e.ligne([a.annee, String(a.mois), m(a.dotation), m(a.cumul), m(a.vnc), '']);
+  e.ligne(
+    [
+      'Total',
+      String(d.plan.length),
+      m(d.plan.reduce((t, l) => t + l.dotation, 0)),
+      '',
+      '',
+      '',
+    ],
+    'total',
+  );
+  e.espace();
+  e.ligne(['Mois par mois'], 'titre');
+  const etats: Record<string, string> = {
+    avant: 'Reprise (déjà dans les comptes)',
+    passee: '',
+    a_passer: 'À passer',
+  };
+  for (const l of d.plan)
+    e.ligne([
+      moisLettres(l.mois),
+      '',
+      m(l.dotation),
+      m(l.cumul),
+      m(l.vnc),
+      l.piece ? l.piece.numero : etats[l.etat],
+    ]);
+  return e.build();
+}
+
+/** L'état des immobilisations à une date : par compte, la valeur d'origine, les amortissements et la valeur nette. */
+export function renderEtatImmobilisations(
+  l: ListeImmobilisations,
+  periode: PeriodeEtat,
+  societe: Societe,
+): Buffer {
+  const e = new EditionEtat(
+    `État des immobilisations au ${jour(l.au)}`,
+    periode,
+    societe,
+    [
+      { titre: 'Fiche', largeur: 58 },
+      { titre: 'Désignation', largeur: 168 },
+      { titre: 'Mise en service', largeur: 62 },
+      { titre: 'Durée', largeur: 40, droite: true },
+      { titre: 'Valeur d’origine', largeur: 68, droite: true },
+      { titre: 'Amortissements', largeur: 68, droite: true },
+      { titre: 'Valeur nette', largeur: 67, droite: true },
+    ],
+  );
+  const m = (v: number) => montantPdf(v, false);
+  const enService = l.immobilisations.filter((i) => i.statut === 'en_service');
+  if (enService.length === 0) e.message('Aucune immobilisation en service.');
+  const comptes = [...new Set(enService.map((i) => i.compteNumero))].sort();
+  for (const c of comptes) {
+    const lignes = enService.filter((i) => i.compteNumero === c);
+    e.garder(lignes.length + 2);
+    e.ligne([`Compte ${c}`], 'piece');
+    for (const i of lignes)
+      e.ligne([
+        i.code,
+        i.designation,
+        jour(i.dateMiseEnService),
+        i.dureeMois ? `${i.dureeMois} m` : '—',
+        m(i.valeurOrigine),
+        m(i.amortissements),
+        m(i.vnc),
+      ]);
+    const t = (champ: 'valeurOrigine' | 'amortissements' | 'vnc') =>
+      m(lignes.reduce((s, i) => s + i[champ], 0));
+    e.ligne(
+      [
+        '',
+        `Total ${c}`,
+        '',
+        '',
+        t('valeurOrigine'),
+        t('amortissements'),
+        t('vnc'),
+      ],
+      'total',
+    );
+  }
+  if (comptes.length > 1)
+    e.ligne(
+      [
+        '',
+        'Total général',
+        '',
+        '',
+        m(l.totaux.valeurOrigine),
+        m(l.totaux.amortissements),
+        m(l.totaux.vnc),
+      ],
+      'total',
+    );
+  const retard = enService.filter((i) => i.moisEnRetard > 0).length;
+  if (retard > 0)
+    e.message(
+      `Dotations en retard sur ${retard} fiche${retard > 1 ? 's' : ''} : les amortissements ci-dessus sont ceux passés en comptabilité.`,
+      ACCENT,
+    );
+  const sorties = l.immobilisations.filter((i) => i.statut !== 'en_service');
+  if (sorties.length > 0) {
+    e.espace();
+    e.ligne(['Sorties'], 'titre');
+    for (const i of sorties)
+      e.ligne([
+        i.code,
+        i.designation,
+        i.sortie ? jour(i.sortie.date) : '',
+        i.statut === 'cedee' ? 'cédée' : 'rebut',
+        m(i.valeurOrigine),
+        '',
+        i.sortie?.prix ? m(i.sortie.prix) : '',
+      ]);
+    e.message('Pour une sortie, la dernière colonne donne le prix de cession.');
+  }
+  return e.build();
+}
+
+const MOIS_COURTS = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
+const moisLettres = (mois: string) =>
+  `${MOIS_COURTS[Number(mois.slice(5, 7)) - 1]} ${mois.slice(0, 4)}`;

@@ -950,6 +950,140 @@ export interface EtatTva {
   };
 }
 
+// ---------------------------------------------------------------- immobilisations et amortissements
+
+export type StatutImmobilisation = 'en_service' | 'cedee' | 'rebut';
+
+export interface ImmobilisationResume {
+  id: string;
+  numero: number;
+  /** « IMM-0001 ». */
+  code: string;
+  designation: string;
+  compteNumero: string;
+  compteAmortissementNumero: string | null;
+  compteDotationNumero: string | null;
+  section: { id: string; code: string; intitule: string } | null;
+  materiel: { id: string; numero: number; designation: string; statut: string } | null;
+  parent: { id: string; numero: number; designation: string; code: string } | null;
+  dateAcquisition: string;
+  dateMiseEnService: string;
+  /** « AAAA-MM » : le premier mois dont la dotation se passe ici. */
+  comptabiliseDepuis: string;
+  valeurOrigine: number;
+  valeurResiduelle: number;
+  dureeMois: number | null;
+  dotationMensuelle: number;
+  finPlan: string | null;
+  fournisseur: string | null;
+  reference: string | null;
+  notes: string | null;
+  statut: StatutImmobilisation;
+  /** Les amortissements dans les comptes : la reprise et les dotations passées. */
+  amortissements: number;
+  amortissementsPlan: number;
+  vnc: number;
+  moisEnRetard: number;
+  /** Des dotations passées (ou sortie) : comptes, valeur, durée et dates ne se modifient plus. */
+  verrouillee: boolean;
+  composants: number;
+  sortie: {
+    date: string;
+    prix: number | null;
+    motif: string | null;
+    piece: { id: string; numero: string };
+  } | null;
+}
+
+export interface JournalOd {
+  id: string;
+  code: string;
+  intitule: string;
+}
+
+export interface ListeImmobilisations {
+  au: string;
+  immobilisations: ImmobilisationResume[];
+  totaux: { valeurOrigine: number; amortissements: number; vnc: number };
+  journaux: JournalOd[];
+}
+
+export interface CompteSimple {
+  numero: string;
+  intitule: string;
+  statut: StatutCompte;
+}
+
+export interface PropositionsImmobilisation {
+  amortissement: CompteSimple | null;
+  dotation: CompteSimple | null;
+  valeurSortie: CompteSimple | null;
+  produitCession: CompteSimple | null;
+  creanceCession: CompteSimple | null;
+}
+
+export type DetailImmobilisation = Omit<ImmobilisationResume, 'composants'> & {
+  plan: {
+    mois: string;
+    dotation: number;
+    cumul: number;
+    vnc: number;
+    /** avant : dans les comptes depuis la reprise ; passee : avec sa pièce ; a_passer. */
+    etat: 'avant' | 'passee' | 'a_passer';
+    piece: { id: string; numero: string } | null;
+  }[];
+  parAnnee: { annee: string; mois: number; dotation: number; cumul: number; vnc: number }[];
+  composants: ImmobilisationResume[];
+  journaux: JournalOd[];
+  propositions: PropositionsImmobilisation;
+};
+
+export interface SaisieImmobilisation {
+  designation: string;
+  compteNumero: string;
+  compteAmortissementNumero: string | null;
+  compteDotationNumero: string | null;
+  sectionCode: string | null;
+  materielId: string | null;
+  parentId: string | null;
+  dateAcquisition: string;
+  dateMiseEnService: string;
+  valeurOrigine: number;
+  valeurResiduelle: number;
+  dureeMois: number | null;
+  comptabiliseDepuis: string;
+  fournisseur: string | null;
+  reference: string | null;
+  notes: string | null;
+}
+
+export interface MaterielImmobilisable {
+  id: string;
+  numero: number;
+  designation: string;
+  categorie: string;
+  dateAchat: string | null;
+  prixAchat: number | null;
+  fournisseur: string | null;
+}
+
+export interface PrevisionDotations {
+  jusqua: string;
+  libelleMois: string;
+  exercice: string | null;
+  lignes: {
+    id: string;
+    numero: string;
+    designation: string;
+    mois: string[];
+    montant: number;
+    /** Des mois d'un exercice antérieur à passer d'abord. */
+    avantExercice: string[];
+  }[];
+  total: number;
+  bloquees: number;
+}
+
 // ---------------------------------------------------------------- lettrage et suivi des tiers
 
 export interface CompteLettrable {
@@ -1460,6 +1594,88 @@ export class ComptabiliteApiService {
 
   exportTva(mois: string, format: 'pdf' | 'excel'): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/tva/${format}`, { params: { mois }, responseType: 'blob' });
+  }
+
+  // ---------------------------------------------------------------- immobilisations et amortissements
+
+  immobilisations(au?: string): Observable<ListeImmobilisations> {
+    return this.http.get<ListeImmobilisations>(`${this.baseUrl}/immobilisations`, {
+      params: au ? { au } : {},
+    });
+  }
+
+  immobilisation(id: string): Observable<DetailImmobilisation> {
+    return this.http.get<DetailImmobilisation>(`${this.baseUrl}/immobilisations/${id}`);
+  }
+
+  propositionsImmobilisation(compte: string): Observable<PropositionsImmobilisation> {
+    return this.http.get<PropositionsImmobilisation>(`${this.baseUrl}/immobilisations/propositions`, {
+      params: { compte },
+    });
+  }
+
+  materielsImmobilisables(q = ''): Observable<MaterielImmobilisable[]> {
+    return this.http.get<MaterielImmobilisable[]>(`${this.baseUrl}/immobilisations/materiels`, {
+      params: q ? { q } : {},
+    });
+  }
+
+  creerImmobilisation(dto: SaisieImmobilisation): Observable<DetailImmobilisation> {
+    return this.http.post<DetailImmobilisation>(`${this.baseUrl}/immobilisations`, dto);
+  }
+
+  modifierImmobilisation(id: string, dto: SaisieImmobilisation): Observable<DetailImmobilisation> {
+    return this.http.put<DetailImmobilisation>(`${this.baseUrl}/immobilisations/${id}`, dto);
+  }
+
+  supprimerImmobilisation(id: string): Observable<{ supprimee: boolean }> {
+    return this.http.delete<{ supprimee: boolean }>(`${this.baseUrl}/immobilisations/${id}`);
+  }
+
+  previsionDotations(jusqua: string): Observable<PrevisionDotations> {
+    return this.http.get<PrevisionDotations>(`${this.baseUrl}/immobilisations/dotations`, {
+      params: { jusqua },
+    });
+  }
+
+  passerDotations(
+    jusqua: string,
+    journalId: string,
+  ): Observable<{ pieceId: string; numero: string; fiches: number; total: number }> {
+    return this.http.post<{ pieceId: string; numero: string; fiches: number; total: number }>(
+      `${this.baseUrl}/immobilisations/dotations`,
+      { jusqua, journalId },
+    );
+  }
+
+  sortirImmobilisation(
+    id: string,
+    dto: {
+      type: 'cession' | 'rebut';
+      date: string;
+      prix?: number;
+      compteContrepartie?: string | null;
+      journalId: string;
+      motif: string;
+    },
+  ): Observable<{ pieceId: string; numero: string; vnc: number; materielASortir: number | null }> {
+    return this.http.post<{
+      pieceId: string;
+      numero: string;
+      vnc: number;
+      materielASortir: number | null;
+    }>(`${this.baseUrl}/immobilisations/${id}/sortie`, dto);
+  }
+
+  pdfTableauAmortissement(id: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/immobilisations/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  pdfEtatImmobilisations(au: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/immobilisations/etat/pdf`, {
+      params: { au },
+      responseType: 'blob',
+    });
   }
 
   // ---------------------------------------------------------------- lettrage et suivi des tiers

@@ -536,6 +536,37 @@ export const routes: Routes = [
         loadComponent: () => import('./features/comptabilite/tva').then((m) => m.TvaPage),
       },
       {
+        path: 'comptabilite/immobilisations',
+        title: 'Immobilisations',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisations').then((m) => m.ImmobilisationsPage),
+      },
+      {
+        path: 'comptabilite/immobilisations/nouvelle',
+        title: 'Nouvelle immobilisation',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisation-saisie').then((m) => m.ImmobilisationSaisiePage),
+      },
+      {
+        path: 'comptabilite/immobilisations/:id/modifier',
+        title: 'Modifier l’immobilisation',
+        canActivate: [permissionsGuard(['comptabilite:modifier'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisation-saisie').then((m) => m.ImmobilisationSaisiePage),
+      },
+      {
+        path: 'comptabilite/immobilisations/:id',
+        title: 'Immobilisation',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisation').then((m) => m.ImmobilisationPage),
+      },
+      {
         path: 'comptabilite/reprise',
         title: 'Reprise à la date de bascule',
         canActivate: [permissionsGuard(['comptabilite:consulter'])],

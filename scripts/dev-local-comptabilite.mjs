@@ -632,6 +632,39 @@ async function peuplerTva(bd, auteur) {
   return 'novembre 2026 (fictif) : TVA collectée 54 000, déductible 27 000 (dont 18 000 sur immobilisation), TVA due 27 000 ; retenue de 5 000 sur le prestataire d’essai ; 1 pièce au brouillard';
 }
 
+/**
+ * Deux fiches d'immobilisation fictives : un véhicule de 14 500 000 F sur 5 ans, dont les dotations de mars à octobre
+ * 2026 sont déjà dans les comptes (reprise, périodes clôturées) et celle de novembre reste à passer ; des ordinateurs
+ * mis en service en novembre. Le véhicule est relié à un objet du patrimoine s'il y en a un qui ressemble à un véhicule.
+ */
+async function peuplerImmobilisations(bd, auteur) {
+  const requis = ['2451', '2845', '6813', '2442', '2844'];
+  const presents = (await bd.query('SELECT numero FROM compta_comptes WHERE numero = ANY($1)', [requis])).rowCount;
+  if (presents < requis.length) return null;
+  const vehicule = (
+    await bd.query(
+      `SELECT id, numero FROM materiels
+       WHERE statut <> 'sorti' AND (designation ILIKE '%véhicule%' OR categorie ILIKE '%véhicule%' OR designation ILIKE '%voiture%')
+       ORDER BY numero LIMIT 1`,
+    )
+  ).rows[0];
+  const fiches = [
+    [1, 'Véhicule de chantier (fictif)', '2451', '2845', 'STR', vehicule?.id ?? null, '2026-03-02', '2026-03-10', 14500000, 60, '2026-11-01'],
+    [2, 'Ordinateurs du bureau (fictif)', '2442', '2844', 'STR', null, '2026-11-03', '2026-11-05', 600000, 36, '2026-11-01'],
+  ];
+  for (const [numero, designation, compte, amort, section, materielId, acquisition, service, valeur, duree, depuis] of fiches) {
+    await bd.query(
+      `INSERT INTO compta_immobilisations (id, numero, designation, "compteNumero", "compteAmortissementNumero",
+         "compteDotationNumero", "sectionId", "materielId", "dateAcquisition", "dateMiseEnService", "valeurOrigine",
+         "dureeMois", "comptabiliseDepuis", fournisseur, "createdById", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, '6813', (SELECT id FROM compta_sections WHERE code = $5), $6, $7, $8,
+         $9, $10, $11, 'Fournisseur d''essai (fictif)', $12, now())`,
+      [numero, designation, compte, amort, section, materielId, acquisition, service, valeur, duree, depuis, auteur],
+    );
+  }
+  return `véhicule 14 500 000 F sur 5 ans (${vehicule ? 'relié à MTM ' + String(vehicule.numero).padStart(4, '0') : 'non relié'}), mars à octobre déjà dans les comptes ; ordinateurs 600 000 F sur 3 ans ; dotations de novembre à passer (fictif, comptes à confirmer par l’expert-comptable)`;
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -647,7 +680,7 @@ export async function peuplerComptabilite({ urlBase }) {
     // Les pièces d'abord (TRUNCATE passe outre la protection des écritures validées : base jetable seulement), puis
     // les paramètres : ils pointent vers les exercices et les comptes.
     await bd.query(
-      'TRUNCATE compta_liquidations_tva, compta_pointages_bancaires, compta_etats_rapprochement, compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
+      'TRUNCATE compta_dotations_amortissement, compta_immobilisations, compta_liquidations_tva, compta_pointages_bancaires, compta_etats_rapprochement, compta_lignes_lettrees, compta_lettrages, compta_evenements, compta_regles, compta_lignes, compta_pieces, compta_modeles_saisie',
     );
     for (const table of [
       'compta_collectifs_tiers',
@@ -695,6 +728,7 @@ export async function peuplerComptabilite({ urlBase }) {
     const appels = await peuplerAppels(bd);
     const rapprochement = await peuplerRapprochement(bd, awa ?? null);
     const tva = await peuplerTva(bd, awa ?? null);
+    const immobilisations = await peuplerImmobilisations(bd, awa ?? null);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
@@ -717,6 +751,7 @@ export async function peuplerComptabilite({ urlBase }) {
         : 'non réglé (pas de compte d’essai)',
       rapprochement: rapprochement ?? 'non préparé (compte 5211 ou compte d’essai absent)',
       tva: tva ?? 'non préparée (comptes ou compte d’essai absents)',
+      immobilisations: immobilisations ?? 'non préparées (comptes 2451, 2845, 6813, 2442 ou 2844 absents)',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

@@ -400,8 +400,13 @@ export class PiecesService {
       contrePasseDeId?: string | null;
       motifContrePassation?: string | null;
       /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule) | rapprochement (une ligne du relevé) |
-       *  liquidation_tva (la TVA d'un mois soldée). */
-      origine?: 'evenement' | 'reprise' | 'rapprochement' | 'liquidation_tva';
+       *  liquidation_tva (la TVA d'un mois soldée) | immobilisation (dotations, sortie d'une immobilisation). */
+      origine?:
+        | 'evenement'
+        | 'reprise'
+        | 'rapprochement'
+        | 'liquidation_tva'
+        | 'immobilisation';
     },
   ): Promise<string> {
     const journal = await tx.journalComptable.findUnique({

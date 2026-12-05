@@ -1,0 +1,209 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideWarehouse></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Immobilisations</h1>
+      <p class="page-header__subtitle">
+        Les biens durables de MTM (véhicules, ordinateurs, mobilier…), leur amortissement mois par
+        mois et leur valeur nette. Chaque fiche peut se relier à un objet du patrimoine (« MTM 0003
+        »).
+      </p>
+    </div>
+    @if (peutCreer) {
+      <a mat-flat-button color="primary" routerLink="/comptabilite/immobilisations/nouvelle">
+        <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvelle immobilisation
+      </a>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 140px"></div>
+    <div class="skeleton" style="height: 360px"></div>
+  } @else {
+    <section class="page-card etat bloc-dotations">
+      <h2>Dotations aux amortissements</h2>
+      <div class="filtres-dotations">
+        <label class="champ-mois">
+          <span>Jusqu’à la fin de</span>
+          <input type="month" [value]="moisDotations()" (change)="changerMoisDotations($event)" />
+        </label>
+        @if (prevision(); as p) {
+          @if (p.lignes.length === 0) {
+            <p class="controle-etat is-juste">
+              Toutes les dotations sont passées jusqu’à {{ p.libelleMois }}.
+            </p>
+          } @else {
+            <p class="resume-dotations">
+              <strong>{{ montant(p.total, false) }} F</strong> à passer sur
+              {{ p.lignes.length }} fiche{{ p.lignes.length > 1 ? 's' : '' }}
+            </p>
+            @if (peutValider && liste(); as l) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Journal</mat-label>
+                <mat-select [value]="journalId()" (selectionChange)="journalId.set($event.value)">
+                  @for (j of l.journaux; track j.id) {
+                    <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="occupe() || !journalId() || p.bloquees > 0"
+                (click)="passerDotations()"
+              >
+                Passer les dotations jusqu’à {{ p.libelleMois }}
+              </button>
+            }
+          }
+        }
+      </div>
+      @if (prevision(); as p) {
+        @if (p.lignes.length > 0) {
+          <table class="data-table data-table--douce table-etat table-dotations">
+            <thead>
+              <tr>
+                <th scope="col">Fiche</th>
+                <th scope="col">Désignation</th>
+                <th scope="col">Mois</th>
+                <th scope="col" class="col-montant">Dotation</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of p.lignes; track l.id) {
+                <tr>
+                  <td>
+                    <a class="code" [routerLink]="['/comptabilite/immobilisations', l.id]">{{
+                      l.numero
+                    }}</a>
+                  </td>
+                  <td>{{ l.designation }}</td>
+                  <td>
+                    @if (l.avantExercice.length > 0) {
+                      <span class="status-pill status-pill--danger"
+                        >{{ l.avantExercice.length }} mois d’un exercice antérieur à passer
+                        d’abord</span
+                      >
+                    } @else {
+                      {{ l.mois.length }} mois ({{
+                        l.mois[0] + '-01' | date: 'MMM y' : undefined : 'fr'
+                      }}
+                      @if (l.mois.length > 1) {
+                        à {{ l.mois[l.mois.length - 1] + '-01' | date: 'MMM y' : undefined : 'fr' }}
+                      }
+                      )
+                    }
+                  </td>
+                  <td class="col-montant">{{ montant(l.montant) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="aide">
+            Une pièce validée, datée du dernier jour du mois : pour chaque fiche, la dotation (681)
+            au débit et l’amortissement (28) au crédit, mois manquants compris. Un mois déjà passé
+            ne se repasse pas.
+          </p>
+        }
+      }
+    </section>
+
+    <div class="page-card filtres-etat">
+      <label class="champ-mois">
+        <span>Valeurs au</span>
+        <input type="date" [value]="au()" (change)="changerDate($event)" />
+      </label>
+      @if (sorties() > 0) {
+        <button mat-stroked-button type="button" (click)="basculerSorties()">
+          {{ avecSorties() ? 'Masquer' : 'Afficher' }} les sorties ({{ sorties() }})
+        </button>
+      }
+      @if (peutExporter) {
+        <div class="filtres-etat__exports">
+          <button mat-stroked-button type="button" (click)="telechargerEtat()">
+            <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>État des immobilisations
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (enRetard() > 0) {
+      <p class="alerte-etat" role="status">
+        <svg lucideTriangleAlert aria-hidden="true"></svg>
+        Dotations en retard sur {{ enRetard() }} fiche{{ enRetard() > 1 ? 's' : '' }} à cette date :
+        les amortissements ci-dessous sont ceux passés en comptabilité.
+      </p>
+    }
+
+    @if (liste(); as l) {
+      <section class="page-card etat" [class.is-chargement]="lecture()">
+        @if (visibles().length === 0) {
+          <p class="etat-vide">
+            Aucune immobilisation en service.
+            @if (peutCreer) {
+              <a routerLink="/comptabilite/immobilisations/nouvelle">Créer la première fiche</a>.
+            }
+          </p>
+        } @else {
+          <table class="data-table data-table--douce table-etat">
+            <thead>
+              <tr>
+                <th scope="col">Fiche</th>
+                <th scope="col">Désignation</th>
+                <th scope="col">Compte</th>
+                <th scope="col">Mise en service</th>
+                <th scope="col">Durée</th>
+                <th scope="col" class="col-montant">Valeur d’origine</th>
+                <th scope="col" class="col-montant">Amortissements</th>
+                <th scope="col" class="col-montant">Valeur nette</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of visibles(); track i.id) {
+                <tr>
+                  <td>
+                    <a class="code" [routerLink]="['/comptabilite/immobilisations', i.id]">{{
+                      i.code
+                    }}</a>
+                  </td>
+                  <td>
+                    {{ i.designation }}
+                    @if (i.materiel; as mat) {
+                      <span class="status-pill status-pill--primary"
+                        >MTM {{ mat.numero.toString().padStart(4, '0') }}</span
+                      >
+                    }
+                    @if (i.parent; as p) {
+                      <span class="sous-texte">Composant de {{ p.code }}</span>
+                    }
+                    @if (i.statut !== 'en_service') {
+                      <span class="status-pill">{{ statuts[i.statut] }}</span>
+                    } @else if (i.moisEnRetard > 0) {
+                      <span class="status-pill status-pill--warning"
+                        >{{ i.moisEnRetard }} mois à passer</span
+                      >
+                    }
+                  </td>
+                  <td class="code">{{ i.compteNumero }}</td>
+                  <td>{{ i.dateMiseEnService | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ duree(i.dureeMois) }}</td>
+                  <td class="col-montant">{{ montant(i.valeurOrigine) }}</td>
+                  <td class="col-montant">{{ montant(i.amortissements) }}</td>
+                  <td class="col-montant">{{ montant(i.vnc) }}</td>
+                </tr>
+              }
+              <tr class="ligne-total ligne-total--general">
+                <td colspan="5">Total en service</td>
+                <td class="col-montant">{{ montant(l.totaux.valeurOrigine) }}</td>
+                <td class="col-montant">{{ montant(l.totaux.amortissements) }}</td>
+                <td class="col-montant">{{ montant(l.totaux.vnc) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        }
+      </section>
+    }
+  }
+</div>
