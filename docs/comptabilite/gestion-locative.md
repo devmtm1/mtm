@@ -31,6 +31,17 @@ Exemple vérifié par un test automatique : un loyer de 200 000 F, avec 10 % de 
 - **Le circuit** est celui des ventes : une demande (avec un motif, jamais au-dessus de ce qui reste à reverser), puis l'accord de la Direction ou d'un délégué dans la limite de sa délégation (on n'accorde pas sa propre demande), puis le paiement avec sa preuve. Chaque étape est tracée.
 - **Le paiement** devient la pièce qui débite le compte du propriétaire.
 
+## Les frais que MTM avance pour un propriétaire
+
+Quand MTM paie une dépense à la place du propriétaire (une réparation dans sa maison, par exemple), la saisie se fait dans **Finances › Saisies financières › Nouvelle saisie**, en choisissant le type de dépense **« Frais avancés pour un propriétaire »** puis le propriétaire.
+
+- **Comptablement**, ce n'est pas une charge de MTM : la pièce débite le compte du propriétaire (il doit cette somme à MTM) et crédite la caisse ou la banque. Aucun compte n'est à régler en plus : c'est le compte collectif des propriétaires, déjà choisi pour les loyers. Règle : « Frais avancés pour un propriétaire ».
+- **Sur son reversement**, la somme est déduite automatiquement : la colonne « Frais avancés » de **Reversements aux propriétaires › Loyers** la retire de ce qui lui revient. Seules les saisies **validées** comptent.
+- **Hors résultat** : la saisie n'apparaît pas comme une dépense dans les tableaux de gestion.
+- **Quand le propriétaire rembourse** (virement ou espèces), on saisit une **recette** de type « Remboursement de frais par un propriétaire », avec le même propriétaire : la pièce débite la caisse ou la banque et crédite son compte, et les frais ne sont plus déduits de son reversement. Règle : « Remboursement de frais par un propriétaire ».
+
+Point à confirmer par l'expert-comptable (questionnaire, section E) : le compte de la créance (le compte du propriétaire lui-même, ou un compte dédié) et le seuil au-dessus duquel un accord écrit du propriétaire est exigé. Le seuil n'est pas encore contrôlé par l'outil.
+
 ## À régler avant la mise en service
 
 Les règles naissent vides ; aucun numéro de compte n'est inventé. Il faut, avec l'expert-comptable :

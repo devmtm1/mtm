@@ -1,0 +1,77 @@
+/* Clôture de l'exercice : le résultat, les régularisations, les pièces de la clôture. */
+
+.resultat-exercice h2 {
+  margin: 0;
+  font-size: var(--mtm-fs-md);
+}
+
+.resultat-exercice__chiffres {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0;
+
+  div {
+    padding: 10px 14px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+  }
+
+  dt {
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.resultat-exercice__chiffres .resultat-exercice__total {
+  border-color: var(--mtm-success);
+  background: var(--mtm-success-bg);
+
+  dd {
+    color: var(--mtm-success);
+  }
+
+  &.is-perte {
+    border-color: var(--mtm-danger);
+    background: var(--mtm-danger-subtle);
+
+    dd {
+      color: var(--mtm-danger);
+    }
+  }
+}
+
+.regularisations,
+.pieces-cloture {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regularisations li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+}
+
+.regularisations__libelle {
+  flex: 1 1 240px;
+}
+
+.regularisations__montant {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

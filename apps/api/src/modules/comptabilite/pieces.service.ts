@@ -396,9 +396,18 @@ export class PiecesService {
         libelle: string;
         debit: number;
         credit: number;
+        echeance?: Date | null;
       }>;
       contrePasseDeId?: string | null;
       motifContrePassation?: string | null;
+      /** Une régularisation de fin d'exercice, à extourner à la clôture ; ou la régularisation que la pièce extourne. */
+      aExtourner?: boolean;
+      extourneDeId?: string | null;
+      /**
+       * Les pièces de la clôture de l'exercice (à-nouveaux, extournes) se datent du premier jour de l'exercice suivant,
+       * même si ce mois est déjà clôturé : l'exercice, lui, doit être ouvert.
+       */
+      horsMoisClotures?: boolean;
       /** evenement (par défaut) | reprise (les soldes d'ouverture de la bascule) | rapprochement (une ligne du relevé) |
        *  liquidation_tva (la TVA d'un mois soldée) | immobilisation (dotations, sortie d'une immobilisation). */
       origine?:
@@ -406,7 +415,11 @@ export class PiecesService {
         | 'reprise'
         | 'rapprochement'
         | 'liquidation_tva'
-        | 'immobilisation';
+        | 'immobilisation'
+        | 'regularisation'
+        | 'a_nouveaux'
+        | 'extourne'
+        | 'affectation';
     },
   ): Promise<string> {
     const journal = await tx.journalComptable.findUnique({
@@ -417,10 +430,12 @@ export class PiecesService {
       throw new BadRequestException(
         `Le journal ${journal.code} est en sommeil.`,
       );
-    const periode = await this.exercices.periodeOuvertePour(p.date);
+    const periode = p.horsMoisClotures
+      ? await this.exercices.periodeExerciceOuvertPour(p.date)
+      : await this.exercices.periodeOuvertePour(p.date);
     const lignes = await this.resoudre(
       tx,
-      p.lignes.map((l) => ({ ...l, echeance: null })),
+      p.lignes.map((l) => ({ ...l, echeance: l.echeance ?? null })),
     );
     const erreur =
       erreurEquilibre(lignes) ??
@@ -443,6 +458,8 @@ export class PiecesService {
         origine: p.origine ?? 'evenement',
         contrePasseDeId: p.contrePasseDeId ?? null,
         motifContrePassation: p.motifContrePassation ?? null,
+        aExtourner: p.aExtourner ?? false,
+        extourneDeId: p.extourneDeId ?? null,
         lignes: { create: lignes.map((l) => this.donneesLigne(l)) },
       },
     });
@@ -463,7 +480,12 @@ export class PiecesService {
       where: { id },
       data: { createdById: valideeParId },
     });
-    const numero = await this.validerDans(tx, id, valideeParId);
+    const numero = await this.validerDans(
+      tx,
+      id,
+      valideeParId,
+      p.horsMoisClotures === true,
+    );
     return { id, numero: numero.affiche };
   }
 
@@ -830,6 +852,7 @@ export class PiecesService {
     tx: PrismaTransaction,
     id: string,
     valideeParId?: string,
+    horsMoisClotures = false,
   ) {
     const piece = await tx.pieceComptable.findUniqueOrThrow({
       where: { id },
@@ -848,7 +871,10 @@ export class PiecesService {
     // Le mois ne peut pas se clôturer pendant qu'on y valide une pièce (la clôture verrouille les mois en écriture).
     const [periode] = await tx.$queryRaw<{ statut: string; libelle: string }[]>`
       SELECT "statut", "libelle" FROM "compta_periodes" WHERE "id" = ${piece.periodeId} FOR SHARE`;
-    if (piece.exercice.statut !== 'ouvert' || periode?.statut !== 'ouverte') {
+    if (
+      piece.exercice.statut !== 'ouvert' ||
+      (periode?.statut !== 'ouverte' && !horsMoisClotures)
+    ) {
       throw new BadRequestException(
         `${periode?.libelle ?? 'Ce mois'} est clôturé : la pièce ne peut pas y être validée. Changez sa date.`,
       );

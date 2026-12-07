@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { honorairesGestion } from '../comptabilite/comptabilisation.regles';
 import { deposerEvenement } from '../comptabilite/evenements.depot';
+import { NATURE_FRAIS_PROPRIETAIRE } from '../comptabilite/comptabilisation.regles';
 import {
   AutoriserReversementDto,
   CreateReversementLoyerDto,
@@ -49,7 +50,9 @@ export interface SituationLoyers {
   encaisse: number;
   /** Honoraires de gestion retenus, TVA comprise. */
   honoraires: number;
-  /** Encaissé moins les honoraires. */
+  /** Frais que MTM a avancés pour lui (opérations validées), à lui faire rembourser sur ce reversement. */
+  frais: number;
+  /** Encaissé moins les honoraires et les frais avancés. */
   du: number;
   reverse: number;
   /** Demandés ou autorisés, pas encore payés. */
@@ -92,7 +95,7 @@ export class ReversementsLoyersService {
     >;
     tauxTva: number;
   }> {
-    const [tauxDefaut, tauxTva, proprietaires] = await Promise.all([
+    const [tauxDefaut, tauxTva, proprietaires, fraisAvances] = await Promise.all([
       this.flux.tauxGestionDefaut(),
       this.tauxTva(),
       this.prisma.proprietaire.findMany({
@@ -125,7 +128,27 @@ export class ReversementsLoyersService {
         },
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
       }),
+      this.prisma.operationFinanciere.groupBy({
+        by: ['entityId', 'sens'],
+        where: {
+          nature: NATURE_FRAIS_PROPRIETAIRE,
+          statut: 'validee',
+          entityType: 'proprietaire',
+          ...(proprietaireId ? { entityId: proprietaireId } : {}),
+        },
+        _sum: { montant: true },
+      }),
     ]);
+    // Frais avancés par MTM, moins ce que le propriétaire a déjà remboursé.
+    const fraisDe = new Map<string, number>();
+    for (const f of fraisAvances) {
+      if (!f.entityId) continue;
+      const signe = f.sens === 'depense' ? 1 : -1;
+      fraisDe.set(
+        f.entityId,
+        (fraisDe.get(f.entityId) ?? 0) + signe * centimes(f._sum.montant),
+      );
+    }
 
     const liste: SituationLoyers[] = proprietaires.map((p) => {
       let encaisse = 0;
@@ -149,7 +172,8 @@ export class ReversementsLoyersService {
           .reduce((t, r) => t + centimes(r.montant), 0);
       const reverse = somme(['paye']);
       const enCours = somme(['en_attente', 'autorise']);
-      const du = encaisse - honoraires;
+      const frais = fraisDe.get(p.id) ?? 0;
+      const du = encaisse - honoraires - frais;
       return {
         proprietaireId: p.id,
         proprietaire: nomComplet(p),
@@ -157,6 +181,7 @@ export class ReversementsLoyersService {
         biens: p.biensLocatifs.length,
         encaisse: francs(encaisse),
         honoraires: francs(honoraires),
+        frais: francs(frais),
         du: francs(du),
         reverse: francs(reverse),
         enCours: francs(enCours),
@@ -167,6 +192,7 @@ export class ReversementsLoyersService {
       (t, s) => ({
         encaisse: t.encaisse + s.encaisse,
         honoraires: t.honoraires + s.honoraires,
+        frais: t.frais + s.frais,
         du: t.du + s.du,
         reverse: t.reverse + s.reverse,
         enCours: t.enCours + s.enCours,
@@ -175,6 +201,7 @@ export class ReversementsLoyersService {
       {
         encaisse: 0,
         honoraires: 0,
+        frais: 0,
         du: 0,
         reverse: 0,
         enCours: 0,

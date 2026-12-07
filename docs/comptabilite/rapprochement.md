@@ -1,6 +1,6 @@
 # Rapprochement bancaire en comptabilité (étape 12)
 
-Le relevé de la banque (ou l'historique Wave, Orange Money) s'importe toujours dans **Finances › Rapprochement bancaire**, qui le compare aux mouvements de trésorerie. La comptabilité s'en sert à son tour : chaque ligne du relevé est **pointée** sur l'écriture qui lui répond, sur le compte 52x ou 55x rattaché à la banque. Ce qui reste de part et d'autre explique, à la fin du mois, la différence entre le solde du relevé et le solde comptable.
+Le relevé de la banque (ou l'historique Wave, Orange Money) s'importe toujours dans **Suivi financier › Contrôle des relevés**, qui le compare aux mouvements de trésorerie. La comptabilité s'en sert à son tour : chaque ligne du relevé est **pointée** sur l'écriture qui lui répond, sur le compte 52x ou 55x rattaché à la banque. Ce qui reste de part et d'autre explique, à la fin du mois, la différence entre le solde du relevé et le solde comptable.
 
 Écran : **Comptabilité › Pointage bancaire** (`/comptabilite/rapprochement`), aussi accessible par le bouton « Pointer en comptabilité » de l'écran de Finances.
 
@@ -40,6 +40,6 @@ Consulter : « consulter » en comptabilité. Pointer, comptabiliser une ligne, 
 
 `npm run dev:local` prépare une banque **fictive** « Banque d'essai — rapprochement », rattachée à 5211 (journal BQE), avec trois écritures validées en novembre 2026 et un relevé de cinq lignes. Avec awa.ndiaye@mtm.test, dans *Pointage bancaire*, mois de novembre 2026 :
 
-1. « Pointage automatique » : la remise du 4 et le chèque 0012 se pointent.
+1. « Pointage automatique » : la remise du 4, le virement d'un loyer le 5 (ajouté pour la clôture du mois) et le chèque 0012 se pointent.
 2. « Comptabiliser » sur les frais de tenue de compte et sur les agios (compte de frais bancaires à choisir).
-3. Saisir le solde du relevé au 30/11, **1 343 250 F** : écart 0 (la remise du 28 n'est passée en banque que le 2 décembre). Enregistrer l'état, télécharger le PDF.
+3. Saisir le solde du relevé au 30/11, **1 493 250 F** : écart 0 (la remise du 28 n'est passée en banque que le 2 décembre). Enregistrer l'état, télécharger le PDF.

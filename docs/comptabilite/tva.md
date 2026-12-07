@@ -47,7 +47,7 @@ PDF et Excel (une feuille « Déclaration », une feuille « TVA » détaillée,
 
 `npm run dev:local` ajoute des pièces **fictives** en novembre 2026 : deux prestations avec TVA (36 000 et 18 000), des fournitures (TVA 9 000), une imprimante (TVA 18 000 sur immobilisation), une réparation avec une retenue de 5 000 sur le « Prestataire d'essai », et une mission au brouillard. Avec awa.ndiaye@mtm.test, dans *TVA et retenues*, mois de novembre 2026 :
 
-1. TVA collectée 54 000, déductible 27 000 (dont 18 000 sur immobilisations) : **TVA due 27 000 F** ; la pièce au brouillard est signalée.
+1. TVA collectée 56 700 (dont 2 700 sur les honoraires d'un loyer de novembre, ajouté pour la clôture du mois), déductible 27 000 (dont 18 000 sur immobilisations) : **TVA due 29 700 F** ; la pièce au brouillard est signalée.
 2. Comparer avec *États comptables › Balance* de novembre : mouvements des comptes 4432, 4451 et 4454.
 3. Liquider : la pièce OD solde 4432, 4451 et 4454 sur 4441. Télécharger le PDF.
 4. Onglet *Retenues à la source* : 5 000 sur 4478, au nom du prestataire d'essai.

@@ -22,6 +22,7 @@ import {
 import {
   ErreurComptabilisation,
   compteCinq,
+  compteTiersDe,
   contrePassation,
   contrepartieDeRegle,
   journalDe,
@@ -45,6 +46,7 @@ import {
   type StatutEvenement,
 } from './comptabilisation.regles';
 import { normaliserNumero } from './comptes.regles';
+import { TiersService } from './tiers.service';
 import { erreurMotif, depuisDecimal } from './pieces.regles';
 import { PiecesService } from './pieces.service';
 import { normaliserCode } from './referentiels.regles';
@@ -90,6 +92,7 @@ export class ComptabilisationService {
     private readonly audit: AuditService,
     private readonly locatif: PropositionsLocatif,
     private readonly activites: PropositionsActivites,
+    private readonly tiers: TiersService,
   ) {}
 
   // ---------------------------------------------------------------- traitement
@@ -587,7 +590,19 @@ export class ComptabilisationService {
 
     let contrepartie: CompteLigne;
     const definition = REGLES.find((r) => r.code === code)!;
-    if (definition.contrepartie) {
+    if (code.endsWith('_frais_proprietaire')) {
+      // Frais avancés pour un propriétaire : sa créance sur lui, pas une charge de MTM.
+      if (op.entityType !== 'proprietaire' || !op.entityId)
+        throw new ErreurComptabilisation(
+          'Cette opération sur les frais d’un propriétaire ne dit pas lequel : choisissez-le dans l’opération.',
+        );
+      contrepartie = await compteTiersDe(
+        this.tiers,
+        tx,
+        'proprietaire',
+        op.entityId,
+      );
+    } else if (definition.contrepartie) {
       contrepartie = contrepartieDeRegle(regle, code);
     } else {
       const rattachement = await tx.rattachementCategorie.findUnique({

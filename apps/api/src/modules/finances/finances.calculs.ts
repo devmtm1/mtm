@@ -33,6 +33,7 @@ export type NatureLigne =
   | 'operation_depense'
   | 'operation_avance'
   | 'operation_remboursement'
+  | 'operation_frais_proprietaire'
   | 'paiement_chantier'
   | 'reversement_proprietaire'
   | 'remboursement_client';
@@ -49,6 +50,7 @@ export const LIBELLES_NATURE: Record<NatureLigne, string> = {
   operation_depense: 'Dépense saisie',
   operation_avance: 'Avance de fonds',
   operation_remboursement: 'Remboursement',
+  operation_frais_proprietaire: 'Frais avancés pour un propriétaire',
   paiement_chantier: 'Paiement client de chantier',
   reversement_proprietaire: 'Reversement au propriétaire',
   remboursement_client: 'Remboursement de client (désistement)',

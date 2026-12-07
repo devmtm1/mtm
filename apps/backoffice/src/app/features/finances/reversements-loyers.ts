@@ -57,6 +57,13 @@ const STATUTS: Record<string, { label: string; ton: string }> = {
           <strong>{{ fcfa(s.totaux.honoraires) }}</strong>
           <small>{{ s.tauxTva > 0 ? 'TVA de ' + s.tauxTva + ' % comprise' : 'Sans TVA' }}</small>
         </article>
+        @if (s.totaux.frais > 0) {
+          <article class="tuile">
+            <span>Frais avancés par MTM</span>
+            <strong>{{ fcfa(s.totaux.frais) }}</strong>
+            <small>Déduits des reversements</small>
+          </article>
+        }
         <article class="tuile">
           <span>Déjà reversé</span>
           <strong>{{ fcfa(s.totaux.reverse) }}</strong>
@@ -82,6 +89,7 @@ const STATUTS: Record<string, { label: string; ton: string }> = {
                   <th>Propriétaire</th>
                   <th class="nombre">Encaissé</th>
                   <th class="nombre">Honoraires</th>
+                  <th class="nombre">Frais avancés</th>
                   <th class="nombre">Lui revient</th>
                   <th class="nombre">Reversé</th>
                   <th class="nombre">En cours</th>
@@ -100,6 +108,7 @@ const STATUTS: Record<string, { label: string; ton: string }> = {
                     </td>
                     <td class="nombre">{{ fcfa(p.encaisse) }}</td>
                     <td class="nombre">{{ fcfa(p.honoraires) }}</td>
+                    <td class="nombre">{{ p.frais > 0 ? '− ' + fcfa(p.frais) : '—' }}</td>
                     <td class="nombre">{{ fcfa(p.du) }}</td>
                     <td class="nombre">{{ fcfa(p.reverse) }}</td>
                     <td class="nombre">{{ fcfa(p.enCours) }}</td>
@@ -121,8 +130,9 @@ const STATUTS: Record<string, { label: string; ton: string }> = {
           <p class="aide">
             Ce qui revient au propriétaire : les loyers validés et les règlements de séjours de ses
             biens, moins les honoraires de gestion de MTM au taux de chaque bien, avec la TVA réglée
-            en comptabilité (règle « Honoraires de gestion »). Les charges communes d’une propriété
-            ne sont pas déduites ici : ajustez le montant demandé.
+            en comptabilité (règle « Honoraires de gestion »), et moins les frais que MTM a avancés
+            pour lui (saisie « Frais avancés pour un propriétaire »). Les charges communes d’une
+            propriété ne sont pas déduites ici : ajustez le montant demandé.
           </p>
         </section>
       }

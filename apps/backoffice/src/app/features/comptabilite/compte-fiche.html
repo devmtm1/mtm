@@ -89,6 +89,26 @@
             </mat-select>
             <mat-hint>{{ aideReport() }}</mat-hint>
           </mat-form-field>
+          @if (c.classe >= 1 && c.classe <= 8) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Rubrique des états financiers</mat-label>
+              <input
+                matInput
+                formControlName="rubrique"
+                maxlength="5"
+                [placeholder]="c.rubriqueReferentiel ?? ''"
+              />
+              @if (form.controls.rubrique.invalid) {
+                <mat-error>Deux lettres (BJ), ou débiteur/créditeur (BJ/DK)</mat-error>
+              } @else {
+                <mat-hint>
+                  Vide : celle du référentiel SYSCOHADA{{
+                    c.rubriqueReferentiel ? ' (' + c.rubriqueReferentiel + ')' : ''
+                  }}
+                </mat-hint>
+              }
+            </mat-form-field>
+          }
         </div>
 
         <fieldset class="options-compte">

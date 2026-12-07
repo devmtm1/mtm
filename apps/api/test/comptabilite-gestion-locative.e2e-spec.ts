@@ -118,6 +118,7 @@ describeE2e('Comptabilité — gestion locative (e2e)', () => {
         'locatif:payer',
         'finances:consulter',
         'finances:creer',
+        'finances:modifier',
       ]),
       compta: await data.seedRoleWithPermissions('comptable_compta8', [
         'finances:consulter',
@@ -656,5 +657,101 @@ describeE2e('Comptabilité — gestion locative (e2e)', () => {
       numero: sejour.referenceInterne,
       lien: `/locatif/sejours/${sejour.id}`,
     });
+  });
+
+  it('débite le propriétaire des frais avancés par MTM, et les déduit de ce qui lui revient', async () => {
+    const situation = async () =>
+      (
+        await ok(
+          api(
+            'get',
+            `/finances/proprietaires/situation-loyers?proprietaireId=${proprietaireId}`,
+            tokenGestion,
+          ),
+        )
+      ).proprietaires[0] as { frais: number; du: number };
+    const avant = await situation();
+    const corps = {
+      sens: 'depense',
+      nature: 'frais_proprietaire',
+      activite: 'locatif',
+      categorie: 'fournitures',
+      libelle: 'Réparation de la plomberie — avance pour le propriétaire',
+      montant: 10_000,
+      date: aujourdhui,
+      modePaiement: 'especes',
+    };
+    // Sans propriétaire, on ne sait pas à qui réclamer.
+    expect(
+      (await api('post', '/finances/operations', tokenGestion).send(corps))
+        .status,
+    ).toBe(400);
+    const operation = await ok(
+      api('post', '/finances/operations', tokenGestion).send({
+        ...corps,
+        proprietaireId,
+      }),
+    );
+    expect(operation.entityType).toBe('proprietaire');
+    // Tant qu'elle n'est pas validée, elle ne pèse pas sur ce qui lui revient.
+    expect((await situation()).frais).toBe(avant.frais);
+    await ok(
+      api(
+        'post',
+        `/finances/operations/${operation.id}/justificatif`,
+        tokenGestion,
+      ).attach('file', Buffer.from(LOGO_PAR_DEFAUT_BASE64, 'base64'), {
+        filename: 'facture.jpg',
+        contentType: 'image/jpeg',
+      }),
+    );
+    await ok(
+      api('post', `/finances/operations/${operation.id}/valider`, tokenDg),
+    );
+    expect(await situation()).toMatchObject({
+      frais: avant.frais + 10_000,
+      du: avant.du - 10_000,
+    });
+
+    await traiter();
+    const e = await evenement('operation_financiere', operation.id);
+    expect(e.statut).toBe('comptabilise');
+    // Le propriétaire est débité (il doit 10 000 F à MTM) ; ce n'est pas une charge de MTM.
+    expect(resume(await piece(e.pieceId!))).toEqual([
+      ['471100', codeProprietaire, 10_000, 0],
+      ['5711', null, 0, 10_000],
+    ]);
+
+    // Le propriétaire rembourse MTM : ses frais avancés ne sont plus déduits, son compte revient en arrière.
+    const remboursement = await ok(
+      api('post', '/finances/operations', tokenGestion).send({
+        ...corps,
+        sens: 'recette',
+        categorie: 'autre_recette',
+        libelle: 'Remboursement de la plomberie par le propriétaire',
+        proprietaireId,
+      }),
+    );
+    await ok(
+      api(
+        'post',
+        `/finances/operations/${remboursement.id}/justificatif`,
+        tokenGestion,
+      ).attach('file', Buffer.from(LOGO_PAR_DEFAUT_BASE64, 'base64'), {
+        filename: 'recu.jpg',
+        contentType: 'image/jpeg',
+      }),
+    );
+    await ok(
+      api('post', `/finances/operations/${remboursement.id}/valider`, tokenDg),
+    );
+    expect(await situation()).toMatchObject({ frais: avant.frais });
+    await traiter();
+    const er = await evenement('operation_financiere', remboursement.id);
+    expect(er.statut).toBe('comptabilise');
+    expect(resume(await piece(er.pieceId!))).toEqual([
+      ['5711', null, 10_000, 0],
+      ['471100', codeProprietaire, 0, 10_000],
+    ]);
   });
 });

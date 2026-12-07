@@ -1,0 +1,358 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideArrowLeftRight></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Échanges avec Sage</h1>
+      <p class="page-header__subtitle">
+        Pendant la marche en parallèle : sortir les écritures validées pour les importer dans Sage,
+        puis vérifier chaque fin de mois que les deux balances sont les mêmes.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (exercices().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun exercice comptable pour l’instant :
+        <a routerLink="/comptabilite/exercices">créez-le d’abord</a>.
+      </p>
+    </section>
+  } @else if (donnees(); as d) {
+    <div class="onglets" role="tablist" aria-label="Échanges avec Sage">
+      @for (v of vues; track v.cle) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="vue() === v.cle"
+          [attr.aria-selected]="vue() === v.cle"
+          (click)="choisirVue(v.cle)"
+        >
+          {{ v.libelle }}
+        </button>
+      }
+    </div>
+
+    <div class="page-card filtres-etat">
+      <p class="etat__periode format-resume">
+        Format : colonnes séparées par {{ libelleSeparateur() }}, dates {{ d.format.formatDate }},
+        {{ d.format.encodage === 'utf-8' ? 'UTF-8' : 'ANSI' }}.
+        <a routerLink="/comptabilite/sage/format"
+          ><svg lucideSettings aria-hidden="true"></svg>Régler le format</a
+        >
+      </p>
+    </div>
+
+    <section class="page-section etat" [class.is-chargement]="lecture()">
+      @switch (vue()) {
+        @case ('exporter') {
+          <h2 class="etat__titre">Les écritures d’une période</h2>
+          <p class="aide">
+            Seules les pièces validées sortent. Les à-nouveaux restent de côté, sauf si vous les
+            demandez : Sage a les siens.
+          </p>
+          <div class="choix-export">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Du</mat-label>
+              <input
+                matInput
+                type="date"
+                [min]="d.exercice.debut"
+                [max]="d.exercice.fin"
+                [value]="du()"
+                (change)="du.set($any($event.target).value)"
+              />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Au</mat-label>
+              <input
+                matInput
+                type="date"
+                [min]="d.exercice.debut"
+                [max]="d.exercice.fin"
+                [value]="au()"
+                (change)="au.set($any($event.target).value)"
+              />
+            </mat-form-field>
+          </div>
+
+          <fieldset class="journaux-export">
+            <legend>Journaux (aucun coché : tous)</legend>
+            @for (j of d.journaux; track j.code) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="journaux().includes(j.code)"
+                  (change)="basculerJournal(j.code, $any($event.target).checked)"
+                />
+                <span class="code">{{ j.code }}</span> {{ j.intitule }}
+              </label>
+            }
+          </fieldset>
+          <label class="option-a-nouveaux">
+            <input
+              type="checkbox"
+              [checked]="aNouveaux()"
+              (change)="aNouveaux.set($any($event.target).checked)"
+            />
+            Exporter aussi les à-nouveaux (journal d’à-nouveaux, clôture, reprise)
+          </label>
+
+          @if (dejaExportes().length > 0) {
+            <p class="alerte-etat" role="alert">
+              <svg lucideCircleAlert aria-hidden="true"></svg>
+              Cette période a déjà été exportée, le
+              {{ dejaExportes()[0].le | date: 'dd/MM/yyyy à HH:mm'
+              }}{{ dejaExportes()[0].par ? ' par ' + dejaExportes()[0].par : '' }}. Si ces écritures
+              sont déjà dans Sage, ne les importez pas une seconde fois.
+            </p>
+          }
+
+          @if (peutExporter) {
+            <div class="actions-export">
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="occupe() || !du() || !au() || du() > au()"
+                (click)="exporterEcritures()"
+              >
+                <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>Fichier d’écritures
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="occupe() || !au()"
+                (click)="exporterBalance()"
+              >
+                <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>Balance au
+                {{ au() | date: 'dd/MM/yyyy' }}
+              </button>
+            </div>
+          } @else {
+            <p class="aide">
+              Il faut le droit d’exporter la comptabilité pour sortir ces fichiers.
+            </p>
+          }
+
+          <h2 class="etat__titre">Exports déjà faits</h2>
+          @if (d.exports.length === 0) {
+            <p class="etat-vide">Aucun export pour cet exercice.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat">
+                <thead>
+                  <tr>
+                    <th scope="col">Le</th>
+                    <th scope="col">Période</th>
+                    <th scope="col">Journaux</th>
+                    <th scope="col" class="col-montant">Pièces</th>
+                    <th scope="col" class="col-montant">Lignes</th>
+                    <th scope="col" class="col-montant">Débit</th>
+                    <th scope="col" class="col-montant">Crédit</th>
+                    <th scope="col">Empreinte</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of d.exports; track e.id) {
+                    <tr>
+                      <td>
+                        {{ e.le | date: 'dd/MM/yyyy HH:mm' }}
+                        @if (e.par) {
+                          <small class="par">{{ e.par }}</small>
+                        }
+                      </td>
+                      <td>
+                        {{ e.du | date: 'dd/MM/yyyy' }} au {{ e.au | date: 'dd/MM/yyyy' }}
+                        @if (e.aNouveaux) {
+                          <small class="par">avec les à-nouveaux</small>
+                        }
+                      </td>
+                      <td>{{ e.journaux ? e.journaux.join(', ') : 'Tous' }}</td>
+                      <td class="col-montant">{{ e.nombrePieces }}</td>
+                      <td class="col-montant">{{ e.nombreLignes }}</td>
+                      <td class="col-montant">{{ f(e.totalDebit) }}</td>
+                      <td class="col-montant">{{ f(e.totalCredit) }}</td>
+                      <td>
+                        <span class="code" [title]="e.empreinte"
+                          >{{ e.empreinte.slice(0, 10) }}…</span
+                        >
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="aide">
+              L’empreinte identifie le fichier : deux fichiers de même empreinte sont identiques.
+            </p>
+          }
+        }
+        @case ('comparer') {
+          <p class="bilan-parallele" [class.is-pret]="d.concordantsDeSuite >= requis" role="status">
+            @if (d.concordantsDeSuite >= requis) {
+              <svg lucideCircleCheck aria-hidden="true"></svg>
+              {{ d.concordantsDeSuite }} mois d’affilée où les balances concordent. Sage peut être
+              arrêté, avec l’accord de l’expert-comptable.
+            } @else if (d.concordantsDeSuite > 0) {
+              {{ d.concordantsDeSuite }} mois concordant{{
+                d.concordantsDeSuite > 1 ? 's' : ''
+              }}
+              d’affilée sur les {{ requis }} qu’il faut (un trimestre) avant d’arrêter Sage.
+            } @else {
+              Il faut {{ requis }} mois d’affilée (un trimestre) où les deux balances sont les mêmes
+              avant d’arrêter Sage.
+            }
+          </p>
+          <p class="aide">
+            Chaque fin de mois, exportez de Sage la balance générale (n° de compte, et débit et
+            crédit, ou solde débiteur et solde créditeur) en CSV ou en Excel, et chargez-la sur son
+            mois. L’ERP la compare, compte par compte, à sa propre balance à la même date (pièces
+            validées seulement).
+          </p>
+
+          <div class="table-defilante">
+            <table class="data-table data-table--douce table-etat">
+              <thead>
+                <tr>
+                  <th scope="col">Mois</th>
+                  <th scope="col">Résultat</th>
+                  <th scope="col">Comparée</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of d.mois; track m.mois) {
+                  <tr [class.is-choisie]="comparaison()?.mois === m.mois">
+                    <td>{{ libelleMois(m.mois) }}</td>
+                    <td>
+                      @if (m.derniere; as c) {
+                        @if (c.ecarts === 0) {
+                          <span class="resultat-mois is-ok"
+                            ><svg lucideCircleCheck aria-hidden="true"></svg>Concordante ({{
+                              c.comptesCompares
+                            }}
+                            comptes)</span
+                          >
+                        } @else {
+                          <span class="resultat-mois is-ecart"
+                            ><svg lucideCircleX aria-hidden="true"></svg>{{ c.ecarts }} compte{{
+                              c.ecarts > 1 ? 's' : ''
+                            }}
+                            en écart ({{ f(c.totalEcart) }} F)</span
+                          >
+                        }
+                      } @else {
+                        <span class="par">Pas encore comparée</span>
+                      }
+                    </td>
+                    <td>
+                      @if (m.derniere; as c) {
+                        {{ c.le | date: 'dd/MM/yyyy' }}
+                        @if (c.par) {
+                          <small class="par">{{ c.par }}</small>
+                        }
+                        @if (m.essais > 1) {
+                          <small class="par">{{ m.essais }} essais, le dernier fait foi</small>
+                        }
+                      }
+                    </td>
+                    <td class="actions-mois">
+                      @if (m.derniere; as c) {
+                        <button mat-button type="button" (click)="voir(c.id)">Voir</button>
+                      }
+                      @if (peutComparer) {
+                        <label class="bouton-fichier" [class.is-desactive]="occupe()">
+                          <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>
+                          Balance Sage
+                          <input
+                            type="file"
+                            accept=".csv,.txt,.xlsx,.xls"
+                            (change)="comparer(m.mois, $event)"
+                            [disabled]="occupe()"
+                          />
+                        </label>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (comparaison(); as c) {
+            <section class="detail-comparaison" aria-live="polite">
+              <h2 class="etat__titre">
+                {{ libelleMois(c.mois) }} : balance au {{ c.au | date: 'dd/MM/yyyy' }}
+              </h2>
+              <p class="aide">
+                Fichier « {{ c.nomFichier }} », {{ c.lignesLues }} ligne{{
+                  c.lignesLues > 1 ? 's' : ''
+                }}
+                lue{{ c.lignesLues > 1 ? 's' : ''
+                }}{{
+                  c.longueurFixe
+                    ? ', numéros Sage à ' +
+                      c.longueurFixe +
+                      ' chiffres ramenés à ceux du plan de l’ERP'
+                    : ''
+                }}.
+              </p>
+              @if (c.concordante) {
+                <p class="bilan-parallele is-pret">
+                  <svg lucideCircleCheck aria-hidden="true"></svg>
+                  Les deux balances sont les mêmes sur les {{ c.comptesCompares }} comptes qui ont
+                  un solde.
+                </p>
+              } @else {
+                <div class="table-defilante">
+                  <table class="data-table data-table--douce table-etat">
+                    <thead>
+                      <tr>
+                        <th scope="col">Compte</th>
+                        <th scope="col" class="col-montant">Solde ERP</th>
+                        <th scope="col" class="col-montant">Solde Sage</th>
+                        <th scope="col" class="col-montant">Écart</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (e of c.ecarts; track e.compte) {
+                        <tr>
+                          <td>
+                            <a class="code" [routerLink]="['/comptabilite/plan', e.compte]">{{
+                              e.compte
+                            }}</a>
+                            {{ e.intitule ?? 'Absent du plan de l’ERP' }}
+                          </td>
+                          <td class="col-montant">{{ f(e.erp) }}</td>
+                          <td class="col-montant">{{ f(e.sage) }}</td>
+                          <td class="col-montant negatif">{{ f(e.ecart) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <p class="aide">
+                  Un solde est positif au débit, négatif au crédit. L’écart est celui de l’ERP moins
+                  celui de Sage : regardez le grand livre du compte dans les deux logiciels pour
+                  trouver l’écriture qui manque ou qui diffère.
+                </p>
+              }
+              @if (c.rejets.length > 0) {
+                <h3 class="etat__titre">Lignes du fichier non lues</h3>
+                <ul class="rejets">
+                  @for (r of c.rejets; track r.ligne) {
+                    <li>Ligne {{ r.ligne }} ({{ r.valeur || 'vide' }}) : {{ r.raison }}</li>
+                  }
+                </ul>
+              }
+            </section>
+          }
+        }
+      }
+    </section>
+  }
+</div>

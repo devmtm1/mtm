@@ -1,0 +1,55 @@
+/* Format du fichier pour Sage : la liste ordonnée des colonnes. */
+
+.colonnes-sage {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 4px 12px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.colonnes-sage__rang {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: var(--mtm-radius-pill);
+  background: var(--mtm-primary-subtle);
+  color: var(--mtm-primary);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 700;
+}
+
+.colonnes-sage__nom {
+  flex: 1;
+  font-weight: 600;
+}
+
+.ajout-colonne {
+  min-width: 260px;
+  margin-bottom: 12px;
+}
+
+.alerte-format {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--mtm-error);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-error-bg);
+  color: var(--mtm-error);
+}

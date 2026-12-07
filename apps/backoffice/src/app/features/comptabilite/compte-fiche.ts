@@ -85,6 +85,8 @@ export class CompteFichePage implements OnInit, AvecModifications {
     collectif: [false],
     lettrable: [false],
     analytiqueObligatoire: [false],
+    /** Vide : la rubrique du référentiel. */
+    rubrique: ['', [Validators.pattern(/^\s*[A-Za-z]{2}(\/[A-Za-z]{2})?\s*$/)]],
   });
 
   ngOnInit(): void {
@@ -120,7 +122,10 @@ export class CompteFichePage implements OnInit, AvecModifications {
       return;
     }
     this.occupe.set(true);
-    this.api.modifierCompte(compte.numero, this.form.getRawValue()).subscribe({
+    const valeurs = this.form.getRawValue();
+    this.api
+      .modifierCompte(compte.numero, { ...valeurs, rubrique: valeurs.rubrique.trim().toUpperCase() })
+      .subscribe({
       next: (modifie) => {
         this.notify.success(`Compte ${modifie.numero} enregistré`);
         this.afficher(modifie);
@@ -214,6 +219,7 @@ export class CompteFichePage implements OnInit, AvecModifications {
       collectif: compte.collectif,
       lettrable: compte.lettrable,
       analytiqueObligatoire: compte.analytiqueObligatoire,
+      rubrique: compte.rubrique ?? '',
     });
     this.form.markAsPristine();
     this.occupe.set(false);

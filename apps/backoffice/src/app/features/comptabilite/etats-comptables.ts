@@ -16,6 +16,7 @@ import {
 } from '@lucide/angular';
 import { debounceTime } from 'rxjs/operators';
 import type { Observable } from 'rxjs';
+import { ExerciceCourantService } from '../../core/services/exercice-courant.service';
 import {
   ComptabiliteApiService,
   type BalanceEtat,
@@ -83,6 +84,7 @@ export class EtatsComptablesPage implements OnInit {
   private readonly notify = inject(NotificationService);
   private readonly session = inject(SessionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly exerciceCourant = inject(ExerciceCourantService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -142,7 +144,7 @@ export class EtatsComptablesPage implements OnInit {
     const classe = Number(q.get('classe'));
     this.filtres.patchValue(
       {
-        exerciceId: q.get('exercice'),
+        exerciceId: q.get('exercice') ?? this.exerciceCourant.id(),
         du: q.get('du') ?? '',
         au: q.get('au') ?? '',
         brouillard: q.get('brouillard') === '1',

@@ -43,7 +43,19 @@ describe('Comptabilisation — règles', () => {
     expect(codeRegleOperation('recette', 'remboursement')).toBe(
       'recette_remboursement',
     );
-    for (const code of ['depense', 'depense_avance', 'recette_remboursement'])
+    expect(codeRegleOperation('depense', 'frais_proprietaire')).toBe(
+      'depense_frais_proprietaire',
+    );
+    expect(codeRegleOperation('recette', 'frais_proprietaire')).toBe(
+      'recette_frais_proprietaire',
+    );
+    for (const code of [
+      'recette_frais_proprietaire',
+      'depense',
+      'depense_avance',
+      'recette_remboursement',
+      'depense_frais_proprietaire',
+    ])
       expect(CODES_REGLES).toContain(code);
   });
 

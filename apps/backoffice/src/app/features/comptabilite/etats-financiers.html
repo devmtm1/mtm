@@ -1,0 +1,336 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideLandmark></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">États financiers SYSCOHADA</h1>
+      <p class="page-header__subtitle">
+        Le bilan, le compte de résultat et le tableau des flux de trésorerie du SYSCOHADA révisé,
+        calculés sur les pièces validées, avec l’exercice précédent à côté.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 560px"></div>
+  } @else if (exercices().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun exercice comptable pour l’instant :
+        <a routerLink="/comptabilite/exercices">créez-le d’abord</a>.
+      </p>
+    </section>
+  } @else {
+    <div class="onglets" role="tablist" aria-label="État financier">
+      @for (v of vues; track v.cle) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="vue() === v.cle"
+          [attr.aria-selected]="vue() === v.cle"
+          (click)="choisirVue(v.cle)"
+        >
+          {{ v.libelle }}
+        </button>
+      }
+    </div>
+
+    <div class="page-card filtres-etat">
+      @if (exercice(); as x) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Arrêtés au</mat-label>
+          <input
+            matInput
+            type="date"
+            [min]="x.debut"
+            [max]="x.fin"
+            [value]="au() || x.fin"
+            (change)="changerDate($any($event.target).value)"
+          />
+        </mat-form-field>
+      }
+      <div class="filtres-etat__exports">
+        @if (etats(); as e) {
+          @if (peutArchiver && e.definitif && !e.archive) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="occupe() || lecture() || e.controles.sansRubrique.length > 0"
+              (click)="archiver()"
+            >
+              <svg class="btn-icon" lucideArchive aria-hidden="true"></svg>Archiver les états
+              définitifs
+            </button>
+          }
+          @if (peutExporter) {
+            <button mat-stroked-button type="button" [disabled]="occupe()" (click)="exporter()">
+              <svg class="btn-icon" lucideFileSpreadsheet aria-hidden="true"></svg>Excel pour le
+              cabinet
+            </button>
+          }
+        }
+      </div>
+    </div>
+
+    @if (erreur(); as message) {
+      <p class="alerte-etat" role="alert">
+        <svg lucideCircleAlert aria-hidden="true"></svg>{{ message }}
+      </p>
+    }
+
+    @if (etats(); as e) {
+      <section class="page-section etat" [class.is-chargement]="lecture()">
+        <p class="etat__periode">
+          Exercice {{ e.periode.exercice.code }} · arrêtés au
+          {{ e.periode.au | date: 'dd/MM/yyyy' }} · montants en FCFA · pièces validées ·
+          @if (e.definitif) {
+            <span class="status-pill status-pill--success">Définitifs</span>
+          } @else {
+            <span class="status-pill status-pill--warning">Provisoires</span>
+          }
+        </p>
+        @if (e.periode.aNouveauxProvisoires; as an) {
+          <p class="etat__provisoire">
+            À-nouveaux provisoires : les soldes de l’exercice {{ an.code }}, pas encore clôturé,
+            servent d’ouverture.
+          </p>
+        }
+        @if (e.archive; as a) {
+          <p class="archive-etats" [class.is-alteree]="!a.intacte">
+            <svg lucideShieldCheck aria-hidden="true"></svg>
+            <span
+              >Archivés le {{ a.archiveLe | date: 'dd/MM/yyyy à HH:mm'
+              }}{{ a.archivePar ? ' par ' + a.archivePar : '' }} ·
+              {{
+                a.intacte
+                  ? 'contenu intact'
+                  : 'attention : le contenu ne correspond plus à son empreinte'
+              }}
+              · empreinte SHA-256 <code>{{ a.empreinte }}</code></span
+            >
+          </p>
+        }
+
+        <ul class="controles-etats">
+          @for (c of controles(); track $index) {
+            <li [class.is-ecart]="!c.juste">
+              @if (c.juste) {
+                <svg lucideCircleCheck aria-hidden="true"></svg>
+              } @else {
+                <svg lucideCircleX aria-hidden="true"></svg>
+              }
+              {{ c.texte }}
+            </li>
+          }
+        </ul>
+        @if (e.controles.sansRubrique.length > 0) {
+          <div class="alerte-etat alerte-etat--liste" role="alert">
+            <p>
+              <svg lucideCircleAlert aria-hidden="true"></svg>
+              {{ e.controles.sansRubrique.length }} compte{{
+                e.controles.sansRubrique.length > 1 ? 's' : ''
+              }}
+              mouvementé{{ e.controles.sansRubrique.length > 1 ? 's' : '' }} sans rubrique : les
+              états ne peuvent pas être justes. Donnez-leur une rubrique dans leur fiche.
+            </p>
+            <ul>
+              @for (s of e.controles.sansRubrique; track s.numero) {
+                <li>
+                  <a [routerLink]="['/comptabilite/plan', s.numero]">{{ s.numero }}</a>
+                  {{ s.intitule }}
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        @switch (vue()) {
+          @case ('bilan') {
+            <h2 class="etat__titre">Actif</h2>
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat table-financier">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-ref">Réf.</th>
+                    <th scope="col">Actif</th>
+                    <th scope="col" class="col-montant">Brut</th>
+                    <th scope="col" class="col-montant">Amort. et dépréc.</th>
+                    <th scope="col" class="col-montant">Net {{ e.periode.exercice.code }}</th>
+                    @if (e.precedent; as pr) {
+                      <th scope="col" class="col-montant">Net {{ pr.code }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of e.bilan.actif; track l.code) {
+                    <tr
+                      [class.ligne-total]="l.majeur"
+                      [class.ligne-sous-total]="l.total && !l.majeur"
+                    >
+                      <td class="code">{{ l.code }}</td>
+                      <td>{{ l.libelle }}</td>
+                      <td class="col-montant">{{ montant(l.brut) }}</td>
+                      <td class="col-montant">{{ montant(l.amortissements) }}</td>
+                      <td class="col-montant">{{ l.total ? total(l.net) : montant(l.net) }}</td>
+                      @if (e.precedent) {
+                        <td class="col-montant">
+                          {{ l.total ? total(l.precedent) : montant(l.precedent) }}
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <h2 class="etat__titre">Passif</h2>
+            <ng-container
+              *ngTemplateOutlet="tableau; context: { lignes: e.bilan.passif, entete: 'Passif' }"
+            />
+          }
+          @case ('resultat') {
+            <ng-container
+              *ngTemplateOutlet="tableau; context: { lignes: e.resultat, entete: 'Libellé' }"
+            />
+            <p class="aide">
+              Les produits sont positifs, les charges négatives : chaque solde (marge, valeur
+              ajoutée…) additionne les lignes au-dessus de lui.
+            </p>
+          }
+          @case ('flux') {
+            <ng-container
+              *ngTemplateOutlet="tableau; context: { lignes: e.flux, entete: 'Libellé' }"
+            />
+            <p class="aide">
+              Méthode indirecte : la capacité d’autofinancement, corrigée de la variation des
+              créances, des dettes et des stocks, puis les investissements et les financements. Un
+              signe − est une sortie de trésorerie.
+            </p>
+          }
+          @case ('notes') {
+            <h2 class="etat__titre">Note 3A — Immobilisations brutes</h2>
+            <ng-container
+              *ngTemplateOutlet="
+                note;
+                context: {
+                  lignes: e.notes.immobilisations,
+                  plus: 'Acquisitions',
+                  moins: 'Cessions et sorties',
+                }
+              "
+            />
+            <h2 class="etat__titre">Note 3C — Amortissements</h2>
+            <ng-container
+              *ngTemplateOutlet="
+                note;
+                context: {
+                  lignes: e.notes.amortissements,
+                  plus: 'Dotations',
+                  moins: 'Reprises et sorties',
+                }
+              "
+            />
+            <h2 class="etat__titre">Détail des postes</h2>
+            <p class="aide">
+              Les comptes qui alimentent chaque ligne du bilan et du compte de résultat.
+            </p>
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat table-financier">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-ref">Réf.</th>
+                    <th scope="col">Compte</th>
+                    <th scope="col" class="col-montant">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of e.notes.postes; track p.code) {
+                    <tr class="ligne-titre">
+                      <th scope="colgroup" colspan="3">{{ p.code }} — {{ p.libelle }}</th>
+                    </tr>
+                    @for (c of p.comptes; track c.numero) {
+                      <tr>
+                        <td></td>
+                        <td>
+                          <a class="code" [routerLink]="['/comptabilite/plan', c.numero]">{{
+                            c.numero
+                          }}</a>
+                          {{ c.intitule }}
+                        </td>
+                        <td class="col-montant">{{ total(c.montant) }}</td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      </section>
+
+      <ng-template #tableau let-lignes="lignes" let-entete="entete">
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-etat table-financier">
+            <thead>
+              <tr>
+                <th scope="col" class="col-ref">Réf.</th>
+                <th scope="col">{{ entete }}</th>
+                <th scope="col" class="col-montant">{{ e.periode.exercice.code }}</th>
+                @if (e.precedent; as pr) {
+                  <th scope="col" class="col-montant">{{ pr.code }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of $any(lignes); track l.code) {
+                <tr
+                  [class.ligne-total]="l.majeur"
+                  [class.ligne-sous-total]="l.total && !l.majeur"
+                  [class.ligne-a-analyser]="l.code === 'FZ'"
+                >
+                  <td class="code">{{ l.code }}</td>
+                  <td>{{ l.libelle }}</td>
+                  <td class="col-montant">{{ l.total ? total(l.montant) : montant(l.montant) }}</td>
+                  @if (e.precedent) {
+                    <td class="col-montant">
+                      {{ l.total ? total(l.precedent) : montant(l.precedent) }}
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </ng-template>
+
+      <ng-template #note let-lignes="lignes" let-plus="plus" let-moins="moins">
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-etat table-financier">
+            <thead>
+              <tr>
+                <th scope="col" class="col-ref">Réf.</th>
+                <th scope="col">Poste</th>
+                <th scope="col" class="col-montant">Ouverture</th>
+                <th scope="col" class="col-montant">{{ plus }}</th>
+                <th scope="col" class="col-montant">{{ moins }}</th>
+                <th scope="col" class="col-montant">Clôture</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of $any(lignes); track l.code) {
+                <tr>
+                  <td class="code">{{ l.code }}</td>
+                  <td>{{ l.libelle }}</td>
+                  <td class="col-montant">{{ montant(l.ouverture) }}</td>
+                  <td class="col-montant">{{ montant(l.augmentations) }}</td>
+                  <td class="col-montant">{{ montant(l.diminutions) }}</td>
+                  <td class="col-montant">{{ montant(l.cloture) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </ng-template>
+    }
+  }
+</div>

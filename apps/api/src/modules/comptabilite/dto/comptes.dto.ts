@@ -61,6 +61,16 @@ class ReglagesCompteDto {
   @IsOptional()
   @IsBoolean()
   analytiqueObligatoire?: boolean;
+
+  @ApiPropertyOptional({
+    example: 'BJ/DK',
+    description:
+      'Rubrique des états financiers (débiteur/créditeur) ; vide : celle du référentiel SYSCOHADA',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5)
+  rubrique?: string;
 }
 
 export class CreerCompteDto extends ReglagesCompteDto {

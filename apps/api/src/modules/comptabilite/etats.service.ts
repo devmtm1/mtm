@@ -32,6 +32,7 @@ import {
   type TotauxBalance,
 } from './etats.regles';
 import { depuisDecimal, numeroPiece } from './pieces.regles';
+import { COMPTE_BENEFICE, COMPTE_PERTE } from './cloture-exercice.regles';
 
 /** Ce que tous les états partagent : l'exercice, la période, et faut-il compter le brouillard. */
 export interface FiltreEtat {
@@ -70,6 +71,11 @@ export interface PeriodeEtat {
   du: string;
   au: string;
   brouillard: boolean;
+  /**
+   * L'exercice précédent, encore ouvert, dont les soldes servent d'à-nouveaux provisoires (comme Sage) : recalculés à
+   * chaque lecture jusqu'à sa clôture, qui écrit les vrais. Null sinon.
+   */
+  aNouveauxProvisoires?: { exerciceId: string; code: string } | null;
 }
 
 type Ligne = Record<string, unknown>;
@@ -87,6 +93,15 @@ const totauxEnFrancs = (t: TotauxBalance) => ({
 /** Un montant lu en base (Decimal, ou texte), en centimes. */
 const montant = (v: unknown) =>
   v === null || v === undefined ? 0 : depuisDecimal(v);
+
+/** Un montant signé lu en base (un résultat peut être une perte), en centimes. */
+const montantSigne = (v: unknown) => {
+  const texte =
+    v === null || v === undefined
+      ? '0'
+      : (v as { toString(): string }).toString();
+  return texte.startsWith('-') ? -montant(texte.slice(1)) : montant(texte);
+};
 
 /**
  * Les états de la comptabilité, comme dans Sage : journaux et centralisateur, grand livre (général et des tiers) avec
@@ -256,7 +271,31 @@ export class EtatsService {
       du: isoJour(du),
       au: isoJour(au),
       brouillard: f.brouillard === true,
+      aNouveauxProvisoires: await this.aNouveauxProvisoires(exercice),
     };
+  }
+
+  /**
+   * L'exercice qui finit la veille de celui-ci, s'il est encore ouvert et que celui-ci n'a pas d'à-nouveaux écrits
+   * (ni ceux d'une clôture, ni la reprise de la bascule, qui les remplace).
+   */
+  private async aNouveauxProvisoires(exercice: {
+    id: string;
+    debut: Date;
+  }): Promise<{ exerciceId: string; code: string } | null> {
+    const precedent = await this.prisma.exerciceComptable.findFirst({
+      where: { fin: new Date(exercice.debut.getTime() - 86_400_000) },
+      select: { id: true, code: true, statut: true },
+    });
+    if (!precedent || precedent.statut !== 'ouvert') return null;
+    const ecrits = await this.prisma.pieceComptable.count({
+      where: {
+        exerciceId: exercice.id,
+        statut: 'validee',
+        origine: { in: ['a_nouveaux', 'reprise'] },
+      },
+    });
+    return ecrits ? null : { exerciceId: precedent.id, code: precedent.code };
   }
 
   // ---------------------------------------------------------------- balance
@@ -535,18 +574,31 @@ export class EtatsService {
       filtres.push(
         Prisma.sql`AND l."compteNumero" <> ALL(${f.exclureComptes}::text[])`,
       );
+    const garde = await this.findesSoldesGardes(p.exercice.id, du);
+    const provisoires = await this.lignesProvisoires(p);
     const lignes = await this.prisma.$queryRaw<Ligne[]>`
       SELECT ${cle} AS "cle", ${intitule} AS "intitule",
-             COALESCE(SUM(CASE WHEN p."date" < ${du} THEN l."debit" END), 0) AS "avantDebit",
-             COALESCE(SUM(CASE WHEN p."date" < ${du} THEN l."credit" END), 0) AS "avantCredit",
-             COALESCE(SUM(CASE WHEN p."date" >= ${du} THEN l."debit" END), 0) AS "periodeDebit",
-             COALESCE(SUM(CASE WHEN p."date" >= ${du} THEN l."credit" END), 0) AS "periodeCredit"
-        FROM "compta_lignes" l
-        JOIN "compta_pieces" p ON p."id" = l."pieceId"
+             COALESCE(SUM(CASE WHEN l."avant" THEN l."debit" END), 0) AS "avantDebit",
+             COALESCE(SUM(CASE WHEN l."avant" THEN l."credit" END), 0) AS "avantCredit",
+             COALESCE(SUM(CASE WHEN NOT l."avant" THEN l."debit" END), 0) AS "periodeDebit",
+             COALESCE(SUM(CASE WHEN NOT l."avant" THEN l."credit" END), 0) AS "periodeCredit"
+        FROM (
+          SELECT s."compteNumero", s."tiersId", s."debit", s."credit", TRUE AS "avant"
+            FROM "compta_soldes_mensuels" s
+            JOIN "compta_periodes" pe ON pe."id" = s."periodeId"
+           WHERE pe."exerciceId" = ${p.exercice.id} AND pe."fin" <= ${garde}
+          UNION ALL
+          SELECT l."compteNumero", l."tiersId", l."debit", l."credit", (p."date" < ${du}) AS "avant"
+            FROM "compta_lignes" l
+            JOIN "compta_pieces" p ON p."id" = l."pieceId"
+           WHERE p."exerciceId" = ${p.exercice.id}
+             AND p."date" > ${garde}
+             AND p."date" <= ${au}
+             AND p."statut" = ANY(${statuts}::text[])
+          ${provisoires}
+        ) l
         ${jointure}
-       WHERE p."exerciceId" = ${p.exercice.id}
-         AND p."date" <= ${au}
-         AND p."statut" = ANY(${statuts}::text[])
+       WHERE TRUE
          ${filtres.length ? Prisma.join(filtres, ' ') : Prisma.empty}
        GROUP BY 1, 2
        ORDER BY 1`;
@@ -560,6 +612,59 @@ export class EtatsService {
         periodeCredit: montant(l.periodeCredit),
       },
     }));
+  }
+
+  /**
+   * Les à-nouveaux provisoires, en morceau de requête : les écritures validées de bilan (classes 1 à 5) de l'exercice
+   * précédent, et son résultat sur 131 ou 139, comme les écrira sa clôture.
+   */
+  private async lignesProvisoires(p: PeriodeEtat): Promise<Prisma.Sql> {
+    if (!p.aNouveauxProvisoires) return Prisma.empty;
+    const id = p.aNouveauxProvisoires.exerciceId;
+    const [r] = await this.prisma.$queryRaw<Ligne[]>`
+      SELECT COALESCE(SUM(l."credit" - l."debit"), 0) AS "resultat"
+        FROM "compta_lignes" l
+        JOIN "compta_pieces" p ON p."id" = l."pieceId"
+        JOIN "compta_comptes" c ON c."numero" = l."compteNumero"
+       WHERE p."exerciceId" = ${id} AND p."statut" = 'validee' AND c."classe" BETWEEN 6 AND 8`;
+    const resultat = montantSigne(r?.resultat);
+    const ligneResultat =
+      resultat === 0
+        ? Prisma.empty
+        : Prisma.sql`
+          UNION ALL
+          SELECT ${resultat > 0 ? COMPTE_BENEFICE : COMPTE_PERTE}::text, NULL::text,
+                 ${(Math.max(-resultat, 0) / 100).toFixed(2)}::numeric,
+                 ${(Math.max(resultat, 0) / 100).toFixed(2)}::numeric, TRUE`;
+    return Prisma.sql`
+          UNION ALL
+          SELECT l."compteNumero", l."tiersId", l."debit", l."credit", TRUE AS "avant"
+            FROM "compta_lignes" l
+            JOIN "compta_pieces" p ON p."id" = l."pieceId"
+            JOIN "compta_comptes" cp ON cp."numero" = l."compteNumero"
+           WHERE p."exerciceId" = ${id} AND p."statut" = 'validee' AND cp."classe" <= 5
+          ${ligneResultat}`;
+  }
+
+  /**
+   * Jusqu'où les soldes gardés à la clôture remplacent les écritures : la fin du dernier des premiers mois de l'exercice
+   * qui sont tous clôturés avec leurs soldes gardés et finissent avant la période. Une date lointaine s'il n'y en a pas.
+   */
+  private async findesSoldesGardes(
+    exerciceId: string,
+    du: Date,
+  ): Promise<Date> {
+    const periodes = await this.prisma.periodeComptable.findMany({
+      where: { exerciceId },
+      orderBy: { numero: 'asc' },
+      select: { fin: true, statut: true, soldesGardesLe: true },
+    });
+    let garde = new Date(Date.UTC(1900, 0, 1));
+    for (const pe of periodes) {
+      if (pe.fin >= du || pe.statut !== 'cloturee' || !pe.soldesGardesLe) break;
+      garde = pe.fin;
+    }
+    return garde;
   }
 
   /** Les écritures de la période sur ces comptes (ou tiers), dans l'ordre du grand livre. */

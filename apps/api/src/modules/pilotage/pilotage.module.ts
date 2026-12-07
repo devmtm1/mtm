@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module';
+import { ComptabiliteModule } from '../comptabilite/comptabilite.module';
 import { FinancesModule } from '../finances/finances.module';
 import { SettingsModule } from '../settings/settings.module';
 import { VentesModule } from '../ventes/ventes.module';
@@ -12,7 +13,13 @@ import { TableauxService } from './tableaux.service';
 
 /** Tableaux de bord et rapports (J3.2, section 23 du cahier des charges). */
 @Module({
-  imports: [AuditModule, FinancesModule, SettingsModule, VentesModule],
+  imports: [
+    AuditModule,
+    ComptabiliteModule,
+    FinancesModule,
+    SettingsModule,
+    VentesModule,
+  ],
   controllers: [PilotageController],
   providers: [
     TableauxService,

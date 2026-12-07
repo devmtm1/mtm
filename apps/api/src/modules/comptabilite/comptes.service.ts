@@ -30,6 +30,11 @@ import type {
   ModifierCompteDto,
 } from './dto/comptes.dto';
 import { compteACreer, comptesDuPlanDeReference } from './plan-reference';
+import {
+  erreurRubrique,
+  rubriqueEnClair,
+  rubriqueParDefaut,
+} from './etats-financiers.regles';
 
 type Utilisateur = { id: string };
 
@@ -48,7 +53,10 @@ export interface CompteVue {
   lettrable: boolean;
   reportANouveau: string;
   analytiqueObligatoire: boolean;
+  /** La rubrique imposée par la fiche, ou null. */
   rubrique: string | null;
+  /** Celle du référentiel, déduite du numéro (AN, BJ/DK…). */
+  rubriqueReferentiel: string | null;
   statut: string;
   origine: string;
 }
@@ -252,6 +260,12 @@ export class ComptesService {
         'Une classe du plan ne se met pas en sommeil.',
       );
     }
+    let rubrique: string | null | undefined;
+    if (dto.rubrique !== undefined) {
+      rubrique = dto.rubrique.trim().toUpperCase() || null;
+      const erreur = rubrique ? erreurRubrique(numero, rubrique) : null;
+      if (erreur) throw new BadRequestException(erreur);
+    }
     const donnees: Prisma.CompteGeneralUpdateInput = {
       intitule: dto.intitule?.trim(),
       nature: dto.nature,
@@ -259,6 +273,7 @@ export class ComptesService {
       lettrable: dto.lettrable,
       reportANouveau: dto.reportANouveau,
       analytiqueObligatoire: dto.analytiqueObligatoire,
+      rubrique,
       statut: dto.statut,
     };
     const modifie = await this.prisma.compteGeneral.update({
@@ -579,6 +594,7 @@ export class ComptesService {
       reportANouveau: c.reportANouveau,
       analytiqueObligatoire: c.analytiqueObligatoire,
       rubrique: c.rubrique,
+      rubriqueReferentiel: rubriqueEnClair(rubriqueParDefaut(c.numero)),
       statut: c.statut,
       origine: c.origine,
     };

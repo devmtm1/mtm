@@ -117,3 +117,19 @@ export class ExportComptesDto extends FiltreComptesDto {
   @IsIn(FORMATS_EXPORT, { message: MESSAGE_FORMAT })
   format!: FormatExport;
 }
+
+/** Les états financiers : un exercice, arrêtés à une date (sa fin par défaut). */
+export class FiltreEtatsFinanciersDto {
+  @ApiPropertyOptional({ description: 'Par défaut, l’exercice en cours' })
+  @IsOptional()
+  @IsUUID()
+  exerciceId?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-11-30',
+    description: 'Par défaut, la fin de l’exercice',
+  })
+  @IsOptional()
+  @Matches(JOUR, { message: MESSAGE_JOUR })
+  au?: string;
+}

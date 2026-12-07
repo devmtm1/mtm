@@ -1,0 +1,166 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideCalendarCheck></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Clôture du mois</h1>
+      <p class="page-header__subtitle">
+        Avant de fermer un mois, chaque contrôle doit être au vert. Une fois clôturé, le mois
+        n’accepte plus aucune écriture et ses soldes sont gardés pour les états.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 90px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (situation(); as s) {
+    <div class="page-card filtres-etat">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="choix-mois">
+        <mat-label>Mois</mat-label>
+        <mat-select [value]="s.periode.id" (selectionChange)="changerMois($event.value)">
+          @for (e of s.choix; track e.exercice) {
+            <mat-optgroup [label]="'Exercice ' + e.exercice">
+              @for (p of e.periodes; track p.id) {
+                <mat-option [value]="p.id">
+                  {{ p.libelle }}{{ p.statut === 'cloturee' ? ' · clôturé' : '' }}
+                </mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (s.periode.statut !== 'cloturee') {
+        <button mat-stroked-button type="button" [disabled]="lecture()" (click)="actualiser()">
+          <svg class="btn-icon" lucideRefreshCw aria-hidden="true"></svg>Refaire les contrôles
+        </button>
+      }
+    </div>
+
+    @if (s.periode.statut === 'cloturee') {
+      <section class="page-card etat mois-cloture">
+        <p class="mois-cloture__titre">
+          <svg lucideLock aria-hidden="true"></svg>
+          <span
+            >{{ s.periode.libelle }} est clôturé{{
+              s.periode.clotureeLe
+                ? ' le ' + (s.periode.clotureeLe | date: 'dd/MM/yyyy à HH:mm')
+                : ''
+            }}{{ s.periode.clotureePar ? ' par ' + s.periode.clotureePar : '' }}.</span
+          >
+        </p>
+        <p class="aide">
+          Plus aucune écriture ne peut y être passée ni modifiée. Les états lisent ses soldes gardés
+          à la clôture.
+        </p>
+        @if (s.peutRouvrir && peutRouvrir) {
+          <h2>Rouvrir le mois</h2>
+          <p class="aide">
+            Seul le dernier mois clôturé se rouvre. Le motif est consigné dans l’historique des
+            actions et reste affiché sur le mois.
+          </p>
+          <div class="formulaire-rouvrir">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Pourquoi rouvrir</mat-label>
+              <input
+                matInput
+                maxlength="500"
+                [ngModel]="motif()"
+                (ngModelChange)="motif.set($event)"
+              />
+            </mat-form-field>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="occupe() || !motif().trim()"
+              (click)="rouvrir()"
+            >
+              <svg class="btn-icon" lucideRotateCcw aria-hidden="true"></svg>Rouvrir
+              {{ s.periode.libelle }}
+            </button>
+          </div>
+        }
+      </section>
+    } @else {
+      @if (s.refusOrdre) {
+        <p class="alerte-etat" role="status">
+          <svg lucideCircleAlert aria-hidden="true"></svg>{{ s.refusOrdre }}
+        </p>
+      }
+      <section class="page-card etat" [class.is-chargement]="lecture()">
+        <div class="tete-controles">
+          <h2>Contrôles de {{ s.periode.libelle.toLowerCase() }}</h2>
+          <p
+            class="controle-etat"
+            [class.is-juste]="avancement().verts === avancement().total"
+            [class.is-ecart]="avancement().verts !== avancement().total"
+          >
+            {{ avancement().texte }}
+          </p>
+        </div>
+        <ul class="controles">
+          @for (c of s.controles; track c.code) {
+            <li class="controle" [class.is-bloquant]="c.etat === 'bloquant'">
+              <span
+                class="controle__icone"
+                role="img"
+                [attr.aria-label]="c.etat === 'bloquant' ? 'À régler' : 'Au vert'"
+              >
+                @if (c.etat === 'bloquant') {
+                  <svg lucideCircleX aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideCircleCheck aria-hidden="true"></svg>
+                }
+              </span>
+              <div class="controle__texte">
+                <p class="controle__libelle">{{ c.libelle }}</p>
+                <p class="controle__resume">{{ c.resume }}</p>
+                @if (c.details.length > 0) {
+                  <ul class="controle__details">
+                    @for (d of c.details; track $index) {
+                      <li>
+                        @if (d.lien) {
+                          <a [routerLink]="d.lien">{{ d.libelle }}</a>
+                        } @else {
+                          {{ d.libelle }}
+                        }
+                        @if (d.valeur) {
+                          <span class="controle__valeur">{{ d.valeur }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+              @if (c.etat === 'bloquant' && c.lien) {
+                @let l = lien(c.lien);
+                <a
+                  mat-stroked-button
+                  class="controle__action"
+                  [routerLink]="l.chemin"
+                  [queryParams]="l.parametres"
+                >
+                  Régler<svg class="controle__fleche" lucideChevronRight aria-hidden="true"></svg>
+                </a>
+              }
+            </li>
+          }
+        </ul>
+        @if (peutCloturer) {
+          <div class="formulaire-compte__actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="occupe() || lecture() || !s.peutFermer"
+              (click)="cloturer()"
+            >
+              <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Clôturer
+              {{ s.periode.libelle }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

@@ -140,7 +140,10 @@ export interface CompteGeneral {
   lettrable: boolean;
   reportANouveau: ReportANouveau;
   analytiqueObligatoire: boolean;
+  /** La rubrique des états financiers imposée par la fiche (« BJ/DK »), ou null. */
   rubrique: string | null;
+  /** Celle du référentiel SYSCOHADA, déduite du numéro. */
+  rubriqueReferentiel: string | null;
   statut: StatutCompte;
   origine: 'syscohada' | 'import' | 'saisie';
 }
@@ -161,6 +164,8 @@ export interface ReglagesCompte {
   lettrable?: boolean;
   reportANouveau?: ReportANouveau;
   analytiqueObligatoire?: boolean;
+  /** Vide : revenir à la rubrique du référentiel. */
+  rubrique?: string;
   statut?: StatutCompte;
 }
 
@@ -600,6 +605,8 @@ export interface PeriodeEtat {
   du: string;
   au: string;
   brouillard: boolean;
+  /** L'exercice précédent, encore ouvert, dont les soldes servent d'à-nouveaux provisoires. */
+  aNouveauxProvisoires?: { exerciceId: string; code: string } | null;
 }
 
 /** Les filtres d'un état : tout est facultatif, l'API prend l'exercice en cours par défaut. */
@@ -950,6 +957,376 @@ export interface EtatTva {
   };
 }
 
+// ---------------------------------------------------------------- clôture du mois
+
+export type EtatControleCloture = 'ok' | 'bloquant' | 'info';
+
+export interface ControleCloture {
+  code: 'brouillard' | 'evenements' | 'caisses' | 'banques' | 'mandants' | 'dotations' | 'tva';
+  libelle: string;
+  etat: EtatControleCloture;
+  resume: string;
+  details: { libelle: string; valeur?: string | null; lien?: string | null }[];
+  lien: string | null;
+}
+
+export interface SituationClotureMois {
+  periode: {
+    id: string;
+    libelle: string;
+    /** « AAAA-MM ». */
+    mois: string;
+    du: string;
+    au: string;
+    statut: StatutPeriode;
+    clotureeLe: string | null;
+    clotureePar: string | null;
+    motifReouverture: string | null;
+  };
+  exercice: { id: string; code: string; statut: string };
+  controles: ControleCloture[];
+  /** Ce qui empêche la fermeture hors contrôles : mois pas fini, mois précédents ouverts. */
+  refusOrdre: string | null;
+  peutFermer: boolean;
+  peutRouvrir: boolean;
+  choix: { exercice: string; periodes: { id: string; libelle: string; statut: StatutPeriode }[] }[];
+}
+
+// ---------------------------------------------------------------- clôture de l'exercice
+
+export type TypeRegularisation =
+  | 'charge_a_payer'
+  | 'produit_a_recevoir'
+  | 'charge_constatee_avance'
+  | 'produit_constate_avance'
+  | 'provision_creance';
+
+export interface ModeleRegularisation {
+  type: TypeRegularisation;
+  libelle: string;
+  aide: string;
+  contrepartie: string;
+  classeGestion: 6 | 7;
+  compteGestionPropose: string | null;
+  gestionAuDebit: boolean;
+  extourne: boolean;
+}
+
+export interface ControleExercice {
+  code: 'precedent' | 'mois' | 'brouillard' | 'suivant' | 'reports';
+  libelle: string;
+  etat: EtatControleCloture;
+  resume: string;
+  lien: string | null;
+}
+
+export interface RefPieceCloture {
+  id: string;
+  numero: string | null;
+}
+
+export interface RegularisationExercice {
+  id: string;
+  date: string;
+  libelle: string;
+  statut: 'brouillard' | 'validee';
+  numero: string | null;
+  montant: number;
+  aExtourner: boolean;
+  extourne: RefPieceCloture | null;
+}
+
+export interface SituationClotureExercice {
+  exercice: {
+    id: string;
+    code: string;
+    libelle: string;
+    debut: string;
+    fin: string;
+    statut: 'ouvert' | 'cloture';
+    clotureLe: string | null;
+    cloturePar: string | null;
+  };
+  resultat: {
+    charges: number;
+    produits: number;
+    horsActivitesOrdinaires: number;
+    /** Positif : un bénéfice ; négatif : une perte. */
+    resultat: number;
+    definitif: boolean;
+  };
+  controles: ControleExercice[];
+  refus: string | null;
+  peutCloturer: boolean;
+  regularisations: RegularisationExercice[];
+  types: ModeleRegularisation[];
+  suivant: { id: string; code: string; debut: string; fin: string } | null;
+  aNouveaux: (RefPieceCloture & { date: string }) | null;
+  affectation: (RefPieceCloture & { date: string }) | null;
+  peutAffecter: boolean;
+  choix: { id: string; code: string; statut: string }[];
+}
+
+export interface SaisieRegularisation {
+  exerciceId: string;
+  type: TypeRegularisation;
+  journalId: string;
+  compteGestion: string;
+  montant: string;
+  libelle: string;
+  tiersCode?: string | null;
+  sectionCode?: string | null;
+}
+
+export interface SaisieAffectation {
+  journalId: string;
+  date: string;
+  lignes: { compteNumero: string; tiersCode?: string | null; montant: string }[];
+}
+
+// ---------------------------------------------------------------- états financiers
+
+/** Une ligne d'état : un poste (AJ, RA…) ou un total (AZ, XA…), et sa valeur pour l'exercice précédent. */
+export interface LigneEtatFinancier {
+  code: string;
+  libelle: string;
+  total: boolean;
+  majeur: boolean;
+  montant: number;
+  precedent: number | null;
+}
+
+export interface LigneActifFinancier {
+  code: string;
+  libelle: string;
+  total: boolean;
+  majeur: boolean;
+  brut: number;
+  amortissements: number;
+  net: number;
+  precedent: number | null;
+}
+
+export interface LigneNoteImmobilisations {
+  code: string;
+  libelle: string;
+  ouverture: number;
+  augmentations: number;
+  diminutions: number;
+  cloture: number;
+}
+
+export interface EtatsFinanciers {
+  periode: PeriodeEtat;
+  definitif: boolean;
+  precedent: { code: string; au: string } | null;
+  bilan: { actif: LigneActifFinancier[]; passif: LigneEtatFinancier[] };
+  resultat: LigneEtatFinancier[];
+  flux: LigneEtatFinancier[];
+  notes: {
+    immobilisations: LigneNoteImmobilisations[];
+    amortissements: LigneNoteImmobilisations[];
+    postes: {
+      code: string;
+      libelle: string;
+      comptes: { numero: string; intitule: string; montant: number }[];
+    }[];
+  };
+  controles: {
+    equilibre: { actif: number; passif: number; juste: boolean };
+    resultat: { compteDeResultat: number; bilan: number; comptes: number; juste: boolean };
+    tresorerie: { flux: number; bilan: number; nonVentile: number; juste: boolean };
+    sansRubrique: { numero: string; intitule: string; solde: number }[];
+  };
+  archive: {
+    archiveLe: string;
+    archivePar: string | null;
+    empreinte: string;
+    intacte: boolean;
+  } | null;
+}
+
+// ---------------------------------------------------------------- analytique et tableau de bord
+
+export interface ResultatAnalytique {
+  produits: number;
+  charges: number;
+  resultat: number;
+}
+
+export interface Analytique {
+  periode: PeriodeEtat;
+  total: ResultatAnalytique;
+  parSection: {
+    lignes: ({ code: string; intitule: string } & ResultatAnalytique)[];
+    sansActivite: ResultatAnalytique | null;
+  };
+  parDossier: {
+    groupes: {
+      type: 'chantier' | 'programme' | 'vente' | 'mission';
+      libelle: string;
+      dossiers: ({ reference: string; lien: string } & ResultatAnalytique)[];
+    }[];
+    horsDossier: ResultatAnalytique;
+  };
+  soldes: {
+    mois: string[];
+    lignes: { code: string; libelle: string; valeurs: number[]; total: number }[];
+  };
+  mensuel: ({ periode: string } & ResultatAnalytique)[];
+}
+
+export interface SoldesTiersTableau {
+  total: number;
+  nombre: number;
+  premiers: { code: string; intitule: string; montant: number }[];
+}
+
+export interface TableauDeBordComptable {
+  periode: PeriodeEtat;
+  accueil: {
+    resultat: number;
+    chiffreAffaires: number;
+    tresorerie: number;
+    precedent: { code: string; resultat: number; chiffreAffaires: number } | null;
+    mensuel: ({ periode: string } & ResultatAnalytique)[];
+    parActivite: { code: string; intitule: string; resultat: number }[];
+  };
+  aVerifier: {
+    brouillard: { nombre: number; montant: number };
+    evenementsEnErreur: number;
+    evenementsATraiter: number;
+    comptesSansRubrique: number;
+    etatsJustes: boolean;
+  };
+  tiers: {
+    proprietaires: SoldesTiersTableau;
+    clients: SoldesTiersTableau;
+    fournisseurs: SoldesTiersTableau;
+  };
+  finDeMois: {
+    libelle: string;
+    statut: StatutPeriode;
+    verts: number;
+    total: number;
+    peutFermer: boolean;
+    attente: string | null;
+    aRegler: { libelle: string; resume: string }[];
+  } | null;
+  bilan: {
+    statut: StatutExercice;
+    definitif: boolean;
+    moisClotures: number;
+    moisTotal: number;
+    resultat: number;
+    chiffreAffaires: number;
+    totalBilan: number;
+    capitauxPropres: number;
+    dettes: number;
+    tresorerie: number;
+    precedent: { code: string; resultat: number; chiffreAffaires: number } | null;
+  };
+}
+
+// ---------------------------------------------------------------- échanges avec Sage
+
+export type ChampSage =
+  | 'journal'
+  | 'date'
+  | 'piece'
+  | 'reference'
+  | 'compte'
+  | 'tiers'
+  | 'libelle'
+  | 'debit'
+  | 'credit'
+  | 'sens'
+  | 'montant'
+  | 'echeance'
+  | 'section';
+
+export interface FormatSage {
+  colonnes: ChampSage[];
+  separateur: ';' | ',' | 'tab';
+  formatDate: 'JJMMAA' | 'JJMMAAAA' | 'JJ/MM/AAAA' | 'AAAA-MM-JJ';
+  separateurDecimal: ',' | '.';
+  entete: boolean;
+  longueurCompte: number | null;
+  encodage: 'windows-1252' | 'utf-8';
+  tronquerTextes: boolean;
+}
+
+export interface FormatSageLu {
+  format: FormatSage;
+  parDefaut: boolean;
+  modifieLe: string | null;
+  champs: { code: ChampSage; libelle: string }[];
+  choix: {
+    separateurs: FormatSage['separateur'][];
+    formatsDate: FormatSage['formatDate'][];
+    encodages: FormatSage['encodage'][];
+  };
+  longueurs: { libelle: number; reference: number };
+}
+
+export interface ExportSageResume {
+  id: string;
+  du: string;
+  au: string;
+  journaux: string[] | null;
+  aNouveaux: boolean;
+  nombrePieces: number;
+  nombreLignes: number;
+  totalDebit: number;
+  totalCredit: number;
+  nomFichier: string;
+  empreinte: string;
+  par: string | null;
+  le: string;
+}
+
+export interface MoisComparaisonSage {
+  mois: string;
+  au: string;
+  essais: number;
+  derniere: {
+    id: string;
+    nomFichier: string;
+    comptesCompares: number;
+    ecarts: number;
+    totalEcart: number;
+    par: string | null;
+    le: string;
+  } | null;
+}
+
+export interface TableauSage {
+  exercice: PeriodeEtat['exercice'];
+  format: FormatSage;
+  journaux: { code: string; intitule: string; type: string }[];
+  exports: ExportSageResume[];
+  mois: MoisComparaisonSage[];
+  concordantsDeSuite: number;
+}
+
+export interface ComparaisonSage {
+  id: string;
+  exercice: { id: string; code: string };
+  mois: string;
+  au: string;
+  nomFichier: string;
+  comptesCompares: number;
+  concordante: boolean;
+  totalEcart: number;
+  ecarts: { compte: string; intitule: string | null; erp: number; sage: number; ecart: number }[];
+  rejets: { ligne: number; valeur: string; raison: string }[];
+  totaux: { erp: number; sage: number };
+  longueurFixe: number | null;
+  lignesLues: number;
+  par: string | null;
+  le: string;
+}
+
 // ---------------------------------------------------------------- immobilisations et amortissements
 
 export type StatutImmobilisation = 'en_service' | 'cedee' | 'rebut';
@@ -1184,6 +1561,127 @@ export class ComptabiliteApiService {
 
   rouvrirPeriode(id: string, motif: string): Observable<ExerciceComptable> {
     return this.http.post<ExerciceComptable>(`${this.baseUrl}/periodes/${id}/rouvrir`, { motif });
+  }
+
+  /** La clôture d'un mois : ses contrôles et la liste des mois ; sans mois, le prochain à clôturer. */
+  clotureMois(periodeId?: string | null): Observable<SituationClotureMois> {
+    return this.http.get<SituationClotureMois>(`${this.baseUrl}/cloture-mois`, {
+      params: periodeId ? { periodeId } : {},
+    });
+  }
+
+  /** La clôture d'un exercice : contrôles, résultat, régularisations ; sans exercice, le plus ancien encore ouvert. */
+  clotureExercice(exerciceId?: string | null): Observable<SituationClotureExercice> {
+    return this.http.get<SituationClotureExercice>(`${this.baseUrl}/cloture-exercice`, {
+      params: exerciceId ? { exerciceId } : {},
+    });
+  }
+
+  creerRegularisation(dto: SaisieRegularisation): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.baseUrl}/cloture-exercice/regularisations`, dto);
+  }
+
+  cloturerExercice(
+    id: string,
+  ): Observable<{ resultat: number; aNouveaux: RefPieceCloture | null; extournes: number; message: string }> {
+    return this.http.post<{
+      resultat: number;
+      aNouveaux: RefPieceCloture | null;
+      extournes: number;
+      message: string;
+    }>(`${this.baseUrl}/exercices/${id}/cloturer`, {});
+  }
+
+  affecterResultat(id: string, dto: SaisieAffectation): Observable<RefPieceCloture> {
+    return this.http.post<RefPieceCloture>(`${this.baseUrl}/exercices/${id}/affectation`, dto);
+  }
+
+  // ---------------------------------------------------------------- analytique et tableau de bord
+
+  analytique(exerciceId: string, du?: string | null, au?: string | null): Observable<Analytique> {
+    const params: Record<string, string> = { exerciceId };
+    if (du) params['du'] = du;
+    if (au) params['au'] = au;
+    return this.http.get<Analytique>(`${this.baseUrl}/analytique`, { params });
+  }
+
+  tableauDeBord(exerciceId?: string | null): Observable<TableauDeBordComptable> {
+    return this.http.get<TableauDeBordComptable>(`${this.baseUrl}/tableau-de-bord`, {
+      params: exerciceId ? { exerciceId } : {},
+    });
+  }
+
+  // ---------------------------------------------------------------- états financiers
+
+  etatsFinanciers(exerciceId: string, au?: string | null): Observable<EtatsFinanciers> {
+    return this.http.get<EtatsFinanciers>(`${this.baseUrl}/etats-financiers`, {
+      params: au ? { exerciceId, au } : { exerciceId },
+    });
+  }
+
+  exporterEtatsFinanciers(exerciceId: string, au?: string | null): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/etats-financiers/export`, {
+      params: au ? { exerciceId, au } : { exerciceId },
+      responseType: 'blob',
+    });
+  }
+
+  // ---------------------------------------------------------------- échanges avec Sage
+
+  tableauSage(exerciceId?: string | null): Observable<TableauSage> {
+    return this.http.get<TableauSage>(`${this.baseUrl}/sage`, {
+      params: exerciceId ? { exerciceId } : {},
+    });
+  }
+
+  formatSage(): Observable<FormatSageLu> {
+    return this.http.get<FormatSageLu>(`${this.baseUrl}/sage/format`);
+  }
+
+  enregistrerFormatSage(format: FormatSage): Observable<FormatSageLu> {
+    return this.http.put<FormatSageLu>(`${this.baseUrl}/sage/format`, format);
+  }
+
+  exporterEcrituresSage(f: {
+    exerciceId: string;
+    du: string;
+    au: string;
+    journaux: string[];
+    aNouveaux: boolean;
+  }): Observable<Blob> {
+    const params: Record<string, string> = { exerciceId: f.exerciceId, du: f.du, au: f.au };
+    if (f.journaux.length) params['journaux'] = f.journaux.join(',');
+    if (f.aNouveaux) params['aNouveaux'] = 'true';
+    return this.http.get(`${this.baseUrl}/sage/ecritures/export`, {
+      params,
+      responseType: 'blob',
+    });
+  }
+
+  exporterBalanceSage(exerciceId: string, au: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/sage/balance/export`, {
+      params: { exerciceId, au },
+      responseType: 'blob',
+    });
+  }
+
+  comparerBalanceSage(exerciceId: string, mois: string, fichier: File): Observable<ComparaisonSage> {
+    const corps = new FormData();
+    corps.append('file', fichier);
+    corps.append('exerciceId', exerciceId);
+    corps.append('mois', mois);
+    return this.http.post<ComparaisonSage>(`${this.baseUrl}/sage/comparaisons`, corps);
+  }
+
+  comparaisonSage(id: string): Observable<ComparaisonSage> {
+    return this.http.get<ComparaisonSage>(`${this.baseUrl}/sage/comparaisons/${id}`);
+  }
+
+  archiverEtatsFinanciers(exerciceId: string): Observable<EtatsFinanciers> {
+    return this.http.post<EtatsFinanciers>(
+      `${this.baseUrl}/exercices/${exerciceId}/etats-financiers/archiver`,
+      {},
+    );
   }
 
   // ---------------------------------------------------------------- plan comptable

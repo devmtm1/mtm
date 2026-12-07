@@ -584,7 +584,7 @@ describeE2e('Comptabilité — saisie des pièces (e2e)', () => {
     );
     expect(refus.status).toBe(400);
     expect(refus.body.message).toBe(
-      'Janvier 2026 a encore une pièce au brouillard : validez-les ou supprimez-les d’abord.',
+      'Janvier 2026 ne peut pas encore être clôturé : une pièce au brouillard en janvier 2026.',
     );
     expect(
       (

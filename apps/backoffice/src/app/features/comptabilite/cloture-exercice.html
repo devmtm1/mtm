@@ -1,0 +1,222 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideBookLock></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Clôture de l’exercice</h1>
+      <p class="page-header__subtitle">
+        En fin d’année : passer les régularisations, vérifier que tout est au vert, puis clôturer.
+        La clôture arrête le résultat, verrouille l’année et ouvre l’année suivante avec ses
+        à-nouveaux.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 90px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (situation(); as s) {
+    <div class="page-card filtres-etat">
+      @if (s.exercice.statut === 'ouvert') {
+        <button mat-stroked-button type="button" [disabled]="lecture()" (click)="actualiser()">
+          <svg class="btn-icon" lucideRefreshCw aria-hidden="true"></svg>Refaire les contrôles
+        </button>
+      }
+    </div>
+
+    <section class="page-card etat resultat-exercice" [class.is-chargement]="lecture()">
+      <h2>
+        Résultat {{ s.resultat.definitif ? 'arrêté' : 'à ce jour' }} de l’exercice
+        {{ s.exercice.code }}
+      </h2>
+      <dl class="resultat-exercice__chiffres">
+        <div>
+          <dt>Produits (classe 7)</dt>
+          <dd>{{ montant(s.resultat.produits) }} F</dd>
+        </div>
+        <div>
+          <dt>Charges (classe 6)</dt>
+          <dd>{{ montant(s.resultat.charges) }} F</dd>
+        </div>
+        @if (s.resultat.horsActivitesOrdinaires !== 0) {
+          <div>
+            <dt>Hors activités ordinaires (classe 8)</dt>
+            <dd>{{ montant(s.resultat.horsActivitesOrdinaires) }} F</dd>
+          </div>
+        }
+        <div class="resultat-exercice__total" [class.is-perte]="s.resultat.resultat < 0">
+          <dt>Résultat</dt>
+          <dd>{{ enClair(s.resultat.resultat) }}</dd>
+        </div>
+      </dl>
+      @if (!s.resultat.definitif) {
+        <p class="aide">
+          Calculé sur les pièces validées. Il change tant que l’exercice est ouvert.
+        </p>
+      }
+    </section>
+
+    @if (s.exercice.statut === 'cloture') {
+      <section class="page-card etat mois-cloture">
+        <p class="mois-cloture__titre">
+          <svg lucideLock aria-hidden="true"></svg>
+          <span
+            >L’exercice {{ s.exercice.code }} est clôturé{{
+              s.exercice.clotureLe
+                ? ' le ' + (s.exercice.clotureLe | date: 'dd/MM/yyyy à HH:mm')
+                : ''
+            }}{{ s.exercice.cloturePar ? ' par ' + s.exercice.cloturePar : '' }}.</span
+          >
+        </p>
+        <p class="aide">Plus aucune écriture ne peut y être passée ni modifiée.</p>
+        <ul class="pieces-cloture">
+          @if (s.aNouveaux; as an) {
+            <li>
+              À-nouveaux de l’exercice {{ s.suivant?.code }} :
+              <a [routerLink]="['/comptabilite/pieces', an.id]">{{ an.numero }}</a>
+            </li>
+          }
+          @for (r of s.regularisations; track r.id) {
+            @if (r.extourne; as x) {
+              <li>
+                Extourne de « {{ r.libelle }} » :
+                <a [routerLink]="['/comptabilite/pieces', x.id]">{{ x.numero }}</a>
+              </li>
+            }
+          }
+          @if (s.affectation; as af) {
+            <li>
+              Affectation du résultat :
+              <a [routerLink]="['/comptabilite/pieces', af.id]">{{ af.numero }}</a>
+            </li>
+          }
+        </ul>
+        @if (s.peutAffecter && peutCloturer) {
+          <h2>Affecter le résultat</h2>
+          <p class="aide">
+            Après l’assemblée qui approuve les comptes : répartir le résultat entre les réserves, le
+            report à nouveau et les dividendes.
+          </p>
+          <div>
+            <a
+              mat-flat-button
+              color="primary"
+              routerLink="/comptabilite/cloture-exercice/affectation"
+              [queryParams]="{ exercice: s.exercice.id }"
+              >Affecter le résultat {{ s.exercice.code }}</a
+            >
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="page-card etat">
+        <div class="tete-controles">
+          <h2>Régularisations de fin d’année</h2>
+          @if (peutSaisir) {
+            <a
+              mat-stroked-button
+              routerLink="/comptabilite/cloture-exercice/regularisation"
+              [queryParams]="{ exercice: s.exercice.id }"
+              ><svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvelle régularisation</a
+            >
+          }
+        </div>
+        <p class="aide">
+          Ce qui appartient à l’année sans être encore passé (une facture pas arrivée), ou qui est
+          passé mais concerne l’année suivante. Chacune s’écrit au
+          {{ s.exercice.fin | date: 'dd/MM/yyyy' }}, et s’annule d’elle-même au premier jour de
+          l’exercice suivant, à la clôture (sauf les provisions).
+        </p>
+        @if (s.regularisations.length === 0) {
+          <p class="etat-vide">Aucune régularisation pour l’instant.</p>
+        } @else {
+          <ul class="regularisations">
+            @for (r of s.regularisations; track r.id) {
+              <li>
+                <a [routerLink]="['/comptabilite/pieces', r.id]">{{ r.numero ?? 'Brouillard' }}</a>
+                <span class="regularisations__libelle">{{ r.libelle }}</span>
+                <span class="regularisations__montant">{{ montant(r.montant) }} F</span>
+                @if (r.statut === 'brouillard') {
+                  <span class="status-pill status-pill--warning">À valider</span>
+                } @else if (r.aExtourner) {
+                  <span class="status-pill">Extournée à la clôture</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      @if (s.refus && s.controles.length === 0) {
+        <p class="alerte-etat" role="status">
+          <svg lucideCircleAlert aria-hidden="true"></svg>{{ s.refus }}
+        </p>
+      }
+      <section class="page-card etat" [class.is-chargement]="lecture()">
+        <div class="tete-controles">
+          <h2>Contrôles de l’exercice {{ s.exercice.code }}</h2>
+          <p
+            class="controle-etat"
+            [class.is-juste]="avancement().verts === avancement().total"
+            [class.is-ecart]="avancement().verts !== avancement().total"
+          >
+            {{ avancement().texte }}
+          </p>
+        </div>
+        <ul class="controles">
+          @for (c of s.controles; track c.code) {
+            <li class="controle" [class.is-bloquant]="c.etat === 'bloquant'">
+              <span
+                class="controle__icone"
+                role="img"
+                [attr.aria-label]="c.etat === 'bloquant' ? 'À régler' : 'Au vert'"
+              >
+                @if (c.etat === 'bloquant') {
+                  <svg lucideCircleX aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideCircleCheck aria-hidden="true"></svg>
+                }
+              </span>
+              <div class="controle__texte">
+                <p class="controle__libelle">{{ c.libelle }}</p>
+                <p class="controle__resume">{{ c.resume }}</p>
+              </div>
+              @if (c.etat === 'bloquant' && c.lien) {
+                @let l = lien(c.lien);
+                <a
+                  mat-stroked-button
+                  class="controle__action"
+                  [routerLink]="l.chemin"
+                  [queryParams]="l.parametres"
+                >
+                  Régler<svg class="controle__fleche" lucideChevronRight aria-hidden="true"></svg>
+                </a>
+              }
+            </li>
+          }
+        </ul>
+        @if (aValider() > 0) {
+          <p class="aide">
+            {{ aValider() }} régularisation{{ aValider() > 1 ? 's' : '' }} au brouillard :
+            validez-la{{ aValider() > 1 ? 's' : '' }}
+            dans la saisie des pièces avant de clôturer décembre.
+          </p>
+        }
+        @if (peutCloturer) {
+          <div class="formulaire-compte__actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              [disabled]="occupe() || lecture() || !s.peutCloturer"
+              (click)="cloturer()"
+            >
+              <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Clôturer l’exercice
+              {{ s.exercice.code }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

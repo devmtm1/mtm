@@ -1,0 +1,142 @@
+/* Tableau de bord comptable, version simplifiée pour la Direction. */
+
+.pastille-onglet {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--mtm-radius-pill);
+  background: var(--mtm-error);
+  color: var(--mtm-surface);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 700;
+}
+
+.resume-analytique small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+}
+
+.graphique-compta {
+  width: 100%;
+  height: 300px;
+}
+
+.liste-simple {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--mtm-border);
+  }
+
+  strong {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .negatif {
+    color: var(--mtm-error);
+  }
+}
+
+.lien-suite {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--mtm-primary);
+  font-weight: 600;
+  text-decoration: none;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.points {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+
+    > span {
+      flex: 1;
+    }
+
+    .points__icone {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      color: var(--mtm-error);
+    }
+
+    &.is-ok .points__icone {
+      color: var(--mtm-success);
+    }
+
+    a {
+      color: var(--mtm-primary);
+      font-weight: 600;
+    }
+  }
+}
+
+.phrase-clef {
+  margin: 0 0 12px;
+  font-size: var(--mtm-fs-md);
+  font-weight: 600;
+}
+
+.trois-colonnes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.bloc-tiers {
+  padding: 14px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-bg-surface);
+
+  h2 {
+    margin: 0;
+    font-size: var(--mtm-fs-sm);
+    font-weight: 600;
+    color: var(--mtm-text-muted);
+  }
+
+  .bloc-tiers__total {
+    margin: 4px 0;
+    font-size: var(--mtm-fs-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -196,3 +196,13 @@
     margin-left: 0;
   }
 }
+
+/* Les à-nouveaux provisoires de l'exercice précédent, encore ouvert (étape 16). */
+.etat__provisoire {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-warning);
+  font-size: var(--mtm-fs-sm);
+}

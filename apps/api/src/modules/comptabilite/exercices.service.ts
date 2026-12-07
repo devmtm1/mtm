@@ -4,7 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../../database/prisma.service';
+import {
+  PrismaService,
+  type PrismaTransaction,
+} from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import {
   codeExercice,
@@ -165,7 +168,15 @@ export class ExercicesService {
     return this.detail(cree.id);
   }
 
-  async cloturerPeriode(id: string, user: Utilisateur) {
+  /**
+   * Ferme un mois. `pendant` s'exécute dans la même transaction, une fois les vérifications faites : la clôture du mois
+   * y garde les soldes du mois.
+   */
+  async cloturerPeriode(
+    id: string,
+    user: Utilisateur,
+    pendant?: (tx: PrismaTransaction) => Promise<unknown>,
+  ) {
     const exerciceId = await this.prisma.$transaction(async (tx) => {
       const periode = await this.periodeVerrouillee(tx, id);
       const exercice = await tx.exerciceComptable.findUniqueOrThrow({
@@ -189,6 +200,7 @@ export class ExercicesService {
           `${periode.libelle} a encore ${auBrouillard === 1 ? 'une pièce' : `${auBrouillard} pièces`} au brouillard : validez-les ou supprimez-les d’abord.`,
         );
       }
+      if (pendant) await pendant(tx);
       await tx.periodeComptable.update({
         where: { id },
         data: {
@@ -224,6 +236,8 @@ export class ExercicesService {
         exercice.statut,
       );
       if (erreur) throw new BadRequestException(erreur);
+      // Le mois accepte de nouveau des écritures : ses soldes gardés ne valent plus.
+      await tx.soldeMensuel.deleteMany({ where: { periodeId: id } });
       await tx.periodeComptable.update({
         where: { id },
         data: {
@@ -231,6 +245,7 @@ export class ExercicesService {
           clotureeLe: null,
           clotureeParId: null,
           motifReouverture: motif.trim(),
+          soldesGardesLe: null,
         },
       });
       return exercice.id;
@@ -266,6 +281,26 @@ export class ExercicesService {
     if (periode.exercice.statut !== 'ouvert' || periode.statut !== 'ouverte') {
       throw new BadRequestException(
         `${periode.libelle} est clôturé : aucune écriture ne peut y être passée.`,
+      );
+    }
+    return periode;
+  }
+
+  /**
+   * Le mois d'une pièce de la clôture de l'exercice (à-nouveaux, extournes) : il peut être clôturé, mais son exercice
+   * doit être ouvert. Ses soldes gardés sont recalculés ensuite par la clôture.
+   */
+  async periodeExerciceOuvertPour(date: Date) {
+    const jourSeul = new Date(
+      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+    );
+    const periode = await this.prisma.periodeComptable.findFirst({
+      where: { debut: { lte: jourSeul }, fin: { gte: jourSeul } },
+      include: { exercice: { select: { statut: true, code: true } } },
+    });
+    if (!periode || periode.exercice.statut !== 'ouvert') {
+      throw new BadRequestException(
+        `Aucun exercice ouvert ne couvre le ${jourSeul.toLocaleDateString('fr-FR', { timeZone: 'UTC' })}.`,
       );
     }
     return periode;

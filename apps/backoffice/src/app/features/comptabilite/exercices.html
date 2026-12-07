@@ -144,6 +144,12 @@
               ><svg lucideLockOpen aria-hidden="true"></svg>Exercice ouvert</span
             >
           }
+          <a
+            mat-stroked-button
+            routerLink="/comptabilite/cloture-exercice"
+            [queryParams]="{ exercice: ex.id }"
+            >{{ ex.statut === 'cloture' ? 'Voir la clôture' : 'Préparer la clôture de l’exercice' }}</a
+          >
         </header>
 
         <ol class="mois">
@@ -189,24 +195,22 @@
               @if (p.peutEtreCloturee && peutCloturer) {
                 <div class="mois__action">
                   @if (p.id === prochainACloturer()) {
-                    <button
+                    <a
                       mat-flat-button
                       color="primary"
-                      type="button"
-                      (click)="cloturer(p)"
-                      [disabled]="occupe() === p.id"
+                      routerLink="/comptabilite/cloture-mois"
+                      [queryParams]="{ periode: p.id }"
                     >
-                      <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Clôturer ce mois
-                    </button>
+                      <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Préparer la clôture
+                    </a>
                   } @else {
-                    <button
+                    <a
                       mat-stroked-button
-                      type="button"
-                      (click)="cloturer(p)"
-                      [disabled]="occupe() === p.id"
+                      routerLink="/comptabilite/cloture-mois"
+                      [queryParams]="{ periode: p.id }"
                     >
-                      <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Clôturer ce mois
-                    </button>
+                      <svg class="btn-icon" lucideLock aria-hidden="true"></svg>Préparer la clôture
+                    </a>
                   }
                 </div>
               } @else if (p.peutEtreRouverte && peutRouvrir) {

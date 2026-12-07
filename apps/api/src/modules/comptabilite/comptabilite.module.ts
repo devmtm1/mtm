@@ -3,6 +3,8 @@ import { AppelsLoyerService } from './appels-loyer';
 import { LettrageService } from './lettrage.service';
 import { RapprochementComptableService } from './rapprochement.service';
 import { TvaService } from './tva.service';
+import { ClotureMoisService } from './cloture-mois.service';
+import { ClotureExerciceService } from './cloture-exercice.service';
 import { ImmobilisationsService } from './immobilisations.service';
 import { CloudinaryService } from '../../common/storage/cloudinary.service';
 import { AuditModule } from '../audit/audit.module';
@@ -19,6 +21,9 @@ import { PiecesService } from './pieces.service';
 import { ReferentielsService } from './referentiels.service';
 import { RepriseService } from './reprise.service';
 import { TiersService } from './tiers.service';
+import { EtatsFinanciersService } from './etats-financiers.service';
+import { AnalytiqueService } from './analytique.service';
+import { SageService } from './sage.service';
 
 /** Comptabilité générale SYSCOHADA révisé. Exercices et périodes, plan comptable, journaux, taxes, sections analytiques, articles, rattachements, plan tiers, saisie des pièces, états (journaux, grand livre, balance), moteur de comptabilisation des opérations de l'ERP, et reprise à la date de bascule. */
 @Module({
@@ -41,6 +46,11 @@ import { TiersService } from './tiers.service';
     RapprochementComptableService,
     TvaService,
     ImmobilisationsService,
+    ClotureMoisService,
+    ClotureExerciceService,
+    EtatsFinanciersService,
+    AnalytiqueService,
+    SageService,
     CloudinaryService,
   ],
   exports: [
@@ -50,6 +60,7 @@ import { TiersService } from './tiers.service';
     TiersService,
     PiecesService,
     ComptabilisationService,
+    AnalytiqueService,
   ],
 })
 export class ComptabiliteModule {}

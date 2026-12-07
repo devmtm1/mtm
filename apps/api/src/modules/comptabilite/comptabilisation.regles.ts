@@ -81,6 +81,18 @@ export const REGLES: readonly DefinitionRegle[] = [
     aide: 'Le compte de la personne remboursée au débit, caisse ou banque au crédit.',
   },
   {
+    code: 'depense_frais_proprietaire',
+    intitule: 'Frais avancés pour un propriétaire',
+    contrepartie: false,
+    aide: 'MTM paie une dépense pour le compte d’un propriétaire : le propriétaire (compte collectif des propriétaires) au débit, caisse ou banque au crédit. Ce n’est pas une charge de MTM : la somme est déduite de son prochain reversement.',
+  },
+  {
+    code: 'recette_frais_proprietaire',
+    intitule: 'Remboursement de frais par un propriétaire',
+    contrepartie: false,
+    aide: 'Le propriétaire rembourse par virement ou en espèces les frais que MTM a avancés pour lui : caisse ou banque au débit, le propriétaire (compte collectif des propriétaires) au crédit. Les frais avancés ne sont alors plus déduits de son reversement.',
+  },
+  {
     code: 'recette_avance',
     intitule: 'Recette reçue en avance',
     contrepartie: true,
@@ -222,12 +234,16 @@ export const REGLES: readonly DefinitionRegle[] = [
 
 export const CODES_REGLES = REGLES.map((r) => r.code);
 
+/** Nature d'une dépense que MTM avance pour un propriétaire, qui la lui rembourse (déduite de son prochain reversement). */
+export const NATURE_FRAIS_PROPRIETAIRE = 'frais_proprietaire';
+
 /** La règle d'une opération financière : par son sens, et par sa nature si ce n'est pas une dépense définitive. */
 export function codeRegleOperation(
   sens: string,
   nature: string | null | undefined,
 ): string {
   const s = sens === 'recette' ? 'recette' : 'depense';
+  if (nature === NATURE_FRAIS_PROPRIETAIRE) return `${s}_frais_proprietaire`;
   return nature === 'avance' || nature === 'remboursement'
     ? `${s}_${nature}`
     : s;

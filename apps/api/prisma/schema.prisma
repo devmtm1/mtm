@@ -3782,10 +3782,16 @@ model ExerciceComptable {
   libelle      String
   debut        DateTime  @db.Date
   fin          DateTime  @db.Date
-  /// ouvert | cloture (la clôture annuelle viendra à l'étape des à-nouveaux)
+  /// ouvert | cloture : clôturé, l'exercice refuse toute écriture (étape 16)
   statut       String    @default("ouvert")
   clotureLe    DateTime?
   clotureParId String?
+  /// Le résultat arrêté à la clôture (produits moins charges, classes 6 à 8) : positif, un bénéfice.
+  resultat     Decimal?  @db.Decimal(15, 2)
+  /// La pièce des à-nouveaux écrite dans l'exercice suivant à la clôture.
+  aNouveauxPieceId   String?
+  /// La pièce d'affectation du résultat, passée après l'assemblée.
+  affectationPieceId String?
   createdById  String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -3793,9 +3799,116 @@ model ExerciceComptable {
   periodes  PeriodeComptable[]
   compteurs CompteurJournal[]
   pieces    PieceComptable[]
+  archiveEtats EtatsFinanciersArchive?
+  exportsSage       ExportSage[]
+  comparaisonsSage  ComparaisonSage[]
 
   @@index([debut])
   @@map("compta_exercices")
+}
+
+/// Les états financiers définitifs d’un exercice clôturé (étape 17), figés tels qu’ils ont été arrêtés : le contenu
+/// (texte JSON, gardé à l’octet près) et son empreinte SHA-256, recalculée à chaque lecture pour prouver qu’il n’a pas bougé.
+model EtatsFinanciersArchive {
+  id           String            @id @default(uuid())
+  exerciceId   String            @unique
+  exercice     ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  contenu      String            @db.Text
+  empreinte    String
+  archiveParId String?
+  createdAt    DateTime          @default(now())
+
+  @@map("compta_etats_archives")
+}
+
+/// Le format du fichier d'écritures pour Sage 100 (étape 19) : une seule ligne, « principal ». Sage lit ce fichier
+/// avec un format d'import paramétrable qui reprend les mêmes colonnes, dans le même ordre.
+model FormatExportSage {
+  id                String   @id @default("principal")
+  /// Les colonnes, dans l'ordre, séparées par des virgules : journal, date, piece, reference, compte, tiers…
+  colonnes          String
+  /// Le séparateur des colonnes : « ; », « , », ou « tab ».
+  separateur        String   @default(";")
+  /// JJMMAA | JJMMAAAA | JJ/MM/AAAA | AAAA-MM-JJ
+  formatDate        String   @default("JJ/MM/AAAA")
+  /// « , » ou « . »
+  separateurDecimal String   @default(",")
+  /// Une première ligne avec le nom des colonnes.
+  entete            Boolean  @default(false)
+  /// Les numéros de compte complétés par des zéros à droite jusqu'à cette longueur (plan Sage à longueur fixe), ou null.
+  longueurCompte    Int?
+  /// windows-1252 (ANSI, ce que lit Sage en général) ou utf-8.
+  encodage          String   @default("windows-1252")
+  /// Couper le libellé et la référence aux longueurs usuelles de Sage 100.
+  tronquerTextes    Boolean  @default(true)
+  modifieParId      String?
+  updatedAt         DateTime @updatedAt
+
+  @@map("compta_format_sage")
+}
+
+/// Un fichier d'écritures sorti pour Sage (étape 19) : la période, les journaux, ce qu'il contient et son empreinte,
+/// pour ne pas importer deux fois la même période dans Sage pendant la marche en parallèle.
+model ExportSage {
+  id            String            @id @default(uuid())
+  exerciceId    String
+  exercice      ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  du            DateTime          @db.Date
+  au            DateTime          @db.Date
+  /// Les codes des journaux exportés, séparés par des virgules ; null : tous.
+  journaux      String?
+  aNouveaux     Boolean           @default(false)
+  nombrePieces  Int
+  nombreLignes  Int
+  totalDebit    Decimal           @db.Decimal(15, 2)
+  totalCredit   Decimal           @db.Decimal(15, 2)
+  nomFichier    String
+  empreinte     String
+  creeParId     String?
+  createdAt     DateTime          @default(now())
+
+  @@index([exerciceId, du])
+  @@map("compta_exports_sage")
+}
+
+/// La comparaison de la balance de l'ERP avec celle de Sage à la fin d'un mois (étape 19). On garde chaque essai ; le
+/// dernier d'un mois fait foi.
+model ComparaisonSage {
+  id               String            @id @default(uuid())
+  exerciceId       String
+  exercice         ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  /// AAAA-MM
+  mois             String
+  nomFichier       String
+  comptesCompares  Int
+  ecarts           Int
+  /// La somme des écarts, en valeur absolue.
+  totalEcart       Decimal           @db.Decimal(15, 2)
+  /// Le détail, en JSON : les comptes en écart, les lignes refusées du fichier.
+  detail           String            @db.Text
+  creeParId        String?
+  createdAt        DateTime          @default(now())
+
+  @@index([exerciceId, mois])
+  @@map("compta_comparaisons_sage")
+}
+
+/// Les soldes d'un mois clôturé, par compte et par tiers (étape 15) : les écritures validées du mois, additionnées une
+/// fois pour toutes à la clôture et effacées à la réouverture. Les états les reprennent au lieu de relire chaque ligne.
+model SoldeMensuel {
+  id           String           @id @default(uuid())
+  periodeId    String
+  periode      PeriodeComptable @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  compteNumero String
+  /// Le compte tiers de la ligne (vide sur un compte sans tiers).
+  tiersId      String?
+  debit        Decimal          @db.Decimal(15, 2)
+  credit       Decimal          @db.Decimal(15, 2)
+  createdAt    DateTime         @default(now())
+
+  @@index([periodeId])
+  @@index([compteNumero])
+  @@map("compta_soldes_mensuels")
 }
 
 /// Un mois de l'exercice. Clôturé : plus aucune écriture ne peut y être passée ni modifiée.
@@ -3815,10 +3928,13 @@ model PeriodeComptable {
   clotureeParId    String?
   /// Motif de la dernière réouverture, consigné aussi dans l'historique des actions.
   motifReouverture String?
+  /// Quand les soldes du mois ont été gardés (à la clôture) ; vide sinon : les états relisent alors ses écritures.
+  soldesGardesLe   DateTime?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
   pieces PieceComptable[]
+  soldes SoldeMensuel[]
 
   @@unique([exerciceId, numero])
   @@index([debut, fin])
@@ -3843,7 +3959,8 @@ model CompteGeneral {
   reportANouveau        String   @default("solde")
   /// Une section analytique est exigée à la saisie (classes 6 et 7, à partir de l'étape des sections).
   analytiqueObligatoire Boolean  @default(false)
-  /// Rubrique des états financiers (AI, BI, DJ…), posée à l'étape des états.
+  /// Rubrique des états financiers imposée par la fiche (« BJ », ou « BJ/DK » : débiteur / créditeur). Vide : celle
+  /// du référentiel SYSCOHADA, déduite du numéro (étape 17).
   rubrique              String?
   /// actif | sommeil
   statut                String   @default("actif")
@@ -4110,7 +4227,15 @@ model PieceComptable {
   contrePasseDe        PieceComptable?   @relation("ContrePassation", fields: [contrePasseDeId], references: [id], onDelete: Restrict)
   contrePassePar       PieceComptable?   @relation("ContrePassation")
   motifContrePassation String?
-  /// saisie (à la main) | evenement (proposée par le moteur de comptabilisation, depuis une opération de l'ERP).
+  /// Une régularisation de fin d'exercice (charge à payer, produit constaté d'avance…) à extourner au premier jour
+  /// de l'exercice suivant, à la clôture.
+  aExtourner           Boolean           @default(false)
+  /// La pièce que celle-ci extourne : une régularisation ne s'extourne qu'une fois.
+  extourneDeId         String?           @unique
+  extourneDe           PieceComptable?   @relation("Extourne", fields: [extourneDeId], references: [id], onDelete: Restrict)
+  extournePar          PieceComptable?   @relation("Extourne")
+  /// saisie (à la main) | evenement (proposée par le moteur de comptabilisation, depuis une opération de l'ERP) |
+  /// regularisation | a_nouveaux | extourne | affectation (clôture de l'exercice) | …
   origine              String            @default("saisie")
   createdById          String?
   valideeLe            DateTime?
@@ -4257,76 +4382,76 @@ model LiquidationTva {
 
   @@map("compta_liquidations_tva")
 }
-
-/// Une immobilisation : un bien durable de MTM inscrit en classe 2 et amorti linéairement, par mois entiers, depuis sa
-/// mise en service. Elle peut se rattacher à un objet du patrimoine matériel (« MTM 0003 ») et se décomposer en
-/// composants, chacun avec sa durée. Les comptes sont des numéros du plan, vérifiés à chaque écriture.
-model Immobilisation {
-  id                        String             @id @default(uuid())
-  /// 1, 2, 3… affiché « IMM-0001 ».
-  numero                    Int                @unique
-  designation               String
-  /// Le compte de classe 2 : 2451 Matériel de transport…
-  compteNumero              String
-  /// 28… : null pour un bien qui ne s'amortit pas (un terrain).
-  compteAmortissementNumero String?
-  /// 681…
-  compteDotationNumero      String?
-  sectionId                 String?
-  section                   SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
-  materielId                String?            @unique
-  materiel                  Materiel?          @relation(fields: [materielId], references: [id], onDelete: SetNull)
-  /// L'immobilisation dont celle-ci est un composant (la toiture d'un bâtiment).
-  parentId                  String?
-  parent                    Immobilisation?    @relation("Composants", fields: [parentId], references: [id], onDelete: Restrict)
-  composants                Immobilisation[]   @relation("Composants")
-  dateAcquisition           DateTime           @db.Date
-  dateMiseEnService         DateTime           @db.Date
-  valeurOrigine             Decimal            @db.Decimal(15, 2)
-  valeurResiduelle          Decimal            @default(0) @db.Decimal(15, 2)
-  /// null : ne s'amortit pas.
-  dureeMois                 Int?
-  /// Le premier mois (1er du mois) dont la dotation se passe ici ; ceux d'avant sont déjà dans les comptes (reprise).
-  comptabiliseDepuis        DateTime           @db.Date
-  fournisseur               String?
-  /// La facture d'achat.
-  reference                 String?
-  notes                     String?
-  /// en_service | cedee | rebut
-  statut                    String             @default("en_service")
-  dateSortie                DateTime?          @db.Date
-  prixCession               Decimal?           @db.Decimal(15, 2)
-  motifSortie               String?
-  pieceSortieId             String?            @unique
-  pieceSortie               PieceComptable?    @relation("SortieImmobilisation", fields: [pieceSortieId], references: [id], onDelete: Restrict)
-  createdById               String?
-  createdAt                 DateTime           @default(now())
-  updatedAt                 DateTime           @updatedAt
-
-  dotations DotationAmortissement[]
-
-  @@index([compteNumero])
-  @@index([statut])
-  @@map("compta_immobilisations")
-}
-
-/// La dotation d'un mois passée pour une immobilisation, avec sa pièce : rien ne se passe deux fois. Une dotation dont
-/// la pièce a été contre-passée ne compte plus, et le mois peut être repassé.
-model DotationAmortissement {
-  id               String         @id @default(uuid())
-  immobilisationId String
-  immobilisation   Immobilisation @relation(fields: [immobilisationId], references: [id], onDelete: Restrict)
-  /// Le 1er du mois.
-  mois             DateTime       @db.Date
-  montant          Decimal        @db.Decimal(15, 2)
-  pieceId          String
-  piece            PieceComptable @relation(fields: [pieceId], references: [id], onDelete: Restrict)
-  createdAt        DateTime       @default(now())
-
-  @@unique([immobilisationId, mois])
-  @@index([pieceId])
-  @@map("compta_dotations_amortissement")
-}
+
+/// Une immobilisation : un bien durable de MTM inscrit en classe 2 et amorti linéairement, par mois entiers, depuis sa
+/// mise en service. Elle peut se rattacher à un objet du patrimoine matériel (« MTM 0003 ») et se décomposer en
+/// composants, chacun avec sa durée. Les comptes sont des numéros du plan, vérifiés à chaque écriture.
+model Immobilisation {
+  id                        String             @id @default(uuid())
+  /// 1, 2, 3… affiché « IMM-0001 ».
+  numero                    Int                @unique
+  designation               String
+  /// Le compte de classe 2 : 2451 Matériel de transport…
+  compteNumero              String
+  /// 28… : null pour un bien qui ne s'amortit pas (un terrain).
+  compteAmortissementNumero String?
+  /// 681…
+  compteDotationNumero      String?
+  sectionId                 String?
+  section                   SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  materielId                String?            @unique
+  materiel                  Materiel?          @relation(fields: [materielId], references: [id], onDelete: SetNull)
+  /// L'immobilisation dont celle-ci est un composant (la toiture d'un bâtiment).
+  parentId                  String?
+  parent                    Immobilisation?    @relation("Composants", fields: [parentId], references: [id], onDelete: Restrict)
+  composants                Immobilisation[]   @relation("Composants")
+  dateAcquisition           DateTime           @db.Date
+  dateMiseEnService         DateTime           @db.Date
+  valeurOrigine             Decimal            @db.Decimal(15, 2)
+  valeurResiduelle          Decimal            @default(0) @db.Decimal(15, 2)
+  /// null : ne s'amortit pas.
+  dureeMois                 Int?
+  /// Le premier mois (1er du mois) dont la dotation se passe ici ; ceux d'avant sont déjà dans les comptes (reprise).
+  comptabiliseDepuis        DateTime           @db.Date
+  fournisseur               String?
+  /// La facture d'achat.
+  reference                 String?
+  notes                     String?
+  /// en_service | cedee | rebut
+  statut                    String             @default("en_service")
+  dateSortie                DateTime?          @db.Date
+  prixCession               Decimal?           @db.Decimal(15, 2)
+  motifSortie               String?
+  pieceSortieId             String?            @unique
+  pieceSortie               PieceComptable?    @relation("SortieImmobilisation", fields: [pieceSortieId], references: [id], onDelete: Restrict)
+  createdById               String?
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  dotations DotationAmortissement[]
+
+  @@index([compteNumero])
+  @@index([statut])
+  @@map("compta_immobilisations")
+}
+
+/// La dotation d'un mois passée pour une immobilisation, avec sa pièce : rien ne se passe deux fois. Une dotation dont
+/// la pièce a été contre-passée ne compte plus, et le mois peut être repassé.
+model DotationAmortissement {
+  id               String         @id @default(uuid())
+  immobilisationId String
+  immobilisation   Immobilisation @relation(fields: [immobilisationId], references: [id], onDelete: Restrict)
+  /// Le 1er du mois.
+  mois             DateTime       @db.Date
+  montant          Decimal        @db.Decimal(15, 2)
+  pieceId          String
+  piece            PieceComptable @relation(fields: [pieceId], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now())
+
+  @@unique([immobilisationId, mois])
+  @@index([pieceId])
+  @@map("compta_dotations_amortissement")
+}
 
 /// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),
 /// à compléter des montants.

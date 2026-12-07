@@ -220,6 +220,8 @@ export interface SituationLoyers {
   encaisse: number;
   /** Honoraires de gestion retenus, TVA comprise. */
   honoraires: number;
+  /** Frais que MTM a avancés pour lui, à déduire de ce reversement. */
+  frais: number;
   du: number;
   reverse: number;
   enCours: number;
@@ -228,7 +230,7 @@ export interface SituationLoyers {
 
 export interface SituationsLoyers {
   proprietaires: SituationLoyers[];
-  totaux: Pick<SituationLoyers, 'encaisse' | 'honoraires' | 'du' | 'reverse' | 'enCours' | 'disponible'>;
+  totaux: Pick<SituationLoyers, 'encaisse' | 'honoraires' | 'frais' | 'du' | 'reverse' | 'enCours' | 'disponible'>;
   /** Taux de la TVA sur les honoraires (règle comptable « Honoraires de gestion ») ; 0 sans TVA. */
   tauxTva: number;
 }

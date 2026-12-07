@@ -37,14 +37,6 @@
     </div>
 
     <form class="page-card filtres-etat" [formGroup]="filtres" (submit)="$event.preventDefault()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtres-etat__exercice">
-        <mat-label>Exercice</mat-label>
-        <mat-select formControlName="exerciceId">
-          @for (e of exercices(); track e.id) {
-            <mat-option [value]="e.id">{{ e.code }} · {{ e.libelle }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Du</mat-label>
         <input matInput type="date" formControlName="du" />
@@ -163,6 +155,12 @@
             pièces validées
           }
         </p>
+        @if (p.aNouveauxProvisoires; as an) {
+          <p class="etat__provisoire">
+            À-nouveaux provisoires : les soldes de l’exercice {{ an.code }}, pas encore clôturé, servent
+            d’ouverture. Ils seront remplacés par les vrais à sa clôture.
+          </p>
+        }
       }
 
       @switch (vue()) {

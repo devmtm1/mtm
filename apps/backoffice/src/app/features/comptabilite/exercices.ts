@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { RouterLink } from '@angular/router';
 import {
   LucideCalendarCheck,
   LucideCalendarRange,
@@ -19,7 +20,6 @@ import {
   type PeriodeComptable,
 } from '../../core/services/api/comptabilite-api.service';
 import { SessionService } from '../../core/services/session.service';
-import { ConfirmService } from '../../shared/dialogs/confirm-dialog';
 import { JustificationDialog } from '../../shared/dialogs/justification-dialog';
 import { NotificationService } from '../../shared/services/notification.service';
 
@@ -51,6 +51,7 @@ export function dateLongue(iso: string): string {
   selector: 'app-exercices-comptables',
   standalone: true,
   imports: [
+    RouterLink,
     ReactiveFormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -69,7 +70,6 @@ export class ExercicesComptablesPage implements OnInit {
   private readonly api = inject(ComptabiliteApiService);
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(NotificationService);
-  private readonly confirmer = inject(ConfirmService);
   private readonly session = inject(SessionService);
   private readonly fb = inject(FormBuilder);
 
@@ -164,28 +164,6 @@ export class ExercicesComptablesPage implements OnInit {
         this.notify.error(error, 'Création impossible');
       },
     });
-  }
-
-  protected cloturer(periode: PeriodeComptable): void {
-    this.confirmer
-      .ask({
-        title: `Clôturer ${periode.libelle}`,
-        message:
-          'Plus aucune écriture ne pourra être passée ni modifiée dans ce mois. S’il faut corriger ensuite, la Direction pourra le rouvrir en donnant un motif.',
-        confirmLabel: 'Clôturer le mois',
-        danger: false,
-      })
-      .subscribe((ok) => {
-        if (!ok) return;
-        this.occupe.set(periode.id);
-        this.api.cloturerPeriode(periode.id).subscribe({
-          next: (exercice) => this.apresAction(exercice, `${periode.libelle} est clôturé`),
-          error: (error: unknown) => {
-            this.occupe.set(null);
-            this.notify.error(error, 'Clôture impossible');
-          },
-        });
-      });
   }
 
   protected rouvrir(periode: PeriodeComptable): void {

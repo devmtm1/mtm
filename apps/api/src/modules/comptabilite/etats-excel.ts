@@ -6,6 +6,7 @@ import type {
   PeriodeEtat,
 } from './etats.service';
 import type { EtatTva } from './tva.service';
+import type { EtatsFinanciers } from './etats-financiers.service';
 
 /**
  * Les états comptables en Excel : une feuille par état, les montants en nombres (pour que le cabinet puisse refaire ses
@@ -350,6 +351,154 @@ export async function excelTva(
         verse: n.verse,
       }),
     );
+  }
+  return fichier(classeur);
+}
+
+/**
+ * Les états financiers en un classeur, pour le cabinet (liasse fiscale) : bilan, compte de résultat, flux de trésorerie,
+ * notes 3A et 3C, détail des postes, et la balance avec la rubrique de chaque compte.
+ */
+export async function excelEtatsFinanciers(
+  e: EtatsFinanciers,
+): Promise<Buffer> {
+  const classeur = new ExcelJS.Workbook();
+  const p = e.periode;
+  const prec = e.precedent ? `Net ${e.precedent.code}` : 'Exercice précédent';
+  const suffixe = e.definitif ? ' — états définitifs' : ' — états provisoires';
+
+  const actif = feuille(classeur, 'Bilan actif', `Bilan — actif${suffixe}`, p, [
+    { header: 'Réf.', key: 'code', width: 7 },
+    { header: 'Actif', key: 'libelle', width: 50 },
+    { header: 'Brut', key: 'brut', width: 17, montant: true },
+    {
+      header: 'Amort. et dépréc.',
+      key: 'amortissements',
+      width: 17,
+      montant: true,
+    },
+    { header: `Net ${p.exercice.code}`, key: 'net', width: 17, montant: true },
+    { header: prec, key: 'precedent', width: 17, montant: true },
+  ]);
+  for (const l of e.bilan.actif) {
+    const r = actif.addRow(l);
+    if (l.total) total(r);
+  }
+
+  const lignes = (
+    nom: string,
+    titre: string,
+    entete: string,
+    donnees: ReadonlyArray<{
+      code: string;
+      libelle: string;
+      total: boolean;
+      montant: number;
+      precedent: number | null;
+    }>,
+  ) => {
+    const f = feuille(classeur, nom, `${titre}${suffixe}`, p, [
+      { header: 'Réf.', key: 'code', width: 7 },
+      { header: entete, key: 'libelle', width: 60 },
+      { header: p.exercice.code, key: 'montant', width: 17, montant: true },
+      {
+        header: e.precedent?.code ?? 'Exercice précédent',
+        key: 'precedent',
+        width: 17,
+        montant: true,
+      },
+    ]);
+    for (const l of donnees) {
+      const r = f.addRow(l);
+      if (l.total) total(r);
+    }
+  };
+  lignes('Bilan passif', 'Bilan — passif', 'Passif', e.bilan.passif);
+  lignes('Compte de résultat', 'Compte de résultat', 'Libellé', e.resultat);
+  lignes(
+    'Flux de trésorerie',
+    'Tableau des flux de trésorerie',
+    'Libellé',
+    e.flux,
+  );
+
+  const note = (
+    nom: string,
+    titre: string,
+    donnees: typeof e.notes.immobilisations,
+    aug: string,
+    dim: string,
+  ) => {
+    const f = feuille(classeur, nom, titre, p, [
+      { header: 'Réf.', key: 'code', width: 7 },
+      { header: 'Poste', key: 'libelle', width: 46 },
+      { header: 'Ouverture', key: 'ouverture', width: 17, montant: true },
+      { header: aug, key: 'augmentations', width: 17, montant: true },
+      { header: dim, key: 'diminutions', width: 17, montant: true },
+      { header: 'Clôture', key: 'cloture', width: 17, montant: true },
+    ]);
+    for (const l of donnees) f.addRow(l);
+  };
+  note(
+    'Note 3A',
+    'Note 3A — Immobilisations brutes',
+    e.notes.immobilisations,
+    'Acquisitions',
+    'Cessions et sorties',
+  );
+  note(
+    'Note 3C',
+    'Note 3C — Amortissements',
+    e.notes.amortissements,
+    'Dotations',
+    'Reprises et sorties',
+  );
+
+  const postes = feuille(
+    classeur,
+    'Détail des postes',
+    'Détail des postes : les comptes de chaque rubrique',
+    p,
+    [
+      { header: 'Réf.', key: 'code', width: 7 },
+      { header: 'Compte', key: 'numero', width: 12 },
+      { header: 'Intitulé', key: 'intitule', width: 50 },
+      { header: 'Montant', key: 'montant', width: 17, montant: true },
+    ],
+  );
+  for (const poste of e.notes.postes) {
+    total(
+      postes.addRow({ code: poste.code, numero: '', intitule: poste.libelle }),
+    );
+    for (const c of poste.comptes) postes.addRow({ code: poste.code, ...c });
+  }
+
+  const balance = feuille(
+    classeur,
+    'Balance',
+    'Balance générale avec les rubriques des états',
+    p,
+    [
+      { header: 'Compte', key: 'numero', width: 12 },
+      { header: 'Intitulé', key: 'intitule', width: 40 },
+      { header: 'Rubrique', key: 'rubrique', width: 18 },
+      {
+        header: 'Ouverture (D − C)',
+        key: 'ouverture',
+        width: 17,
+        montant: true,
+      },
+      { header: 'Mouvements débit', key: 'debit', width: 17, montant: true },
+      { header: 'Mouvements crédit', key: 'credit', width: 17, montant: true },
+      { header: 'Solde (D − C)', key: 'solde', width: 17, montant: true },
+    ],
+  );
+  for (const b of e.balance) balance.addRow(b);
+  if (e.archive) {
+    balance.addRow([]);
+    balance.addRow([
+      `États archivés le ${e.archive.archiveLe.slice(0, 10).split('-').reverse().join('/')} — empreinte SHA-256 ${e.archive.empreinte}`,
+    ]);
   }
   return fichier(classeur);
 }

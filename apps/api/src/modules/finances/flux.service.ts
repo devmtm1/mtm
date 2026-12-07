@@ -345,7 +345,9 @@ export class FluxFinanciersService {
             : 'operation_depense'
           : o.nature === 'avance'
             ? 'operation_avance'
-            : 'operation_remboursement',
+            : o.nature === 'frais_proprietaire'
+              ? 'operation_frais_proprietaire'
+              : 'operation_remboursement',
         libelle: o.libelle,
         tiers: o.tiers,
         reference: o.reference,

@@ -101,8 +101,24 @@ import {
   PasserDotationsDto,
   SortieImmobilisationDto,
 } from './dto/immobilisations.dto';
+import { ClotureMoisService } from './cloture-mois.service';
+import { ClotureExerciceService } from './cloture-exercice.service';
+import {
+  AffecterResultatDto,
+  CreerRegularisationDto,
+} from './dto/cloture-exercice.dto';
 import { ImmobilisationsService } from './immobilisations.service';
-import { FiltreEtatDto } from './dto/etats.dto';
+import { FiltreEtatDto, FiltreEtatsFinanciersDto } from './dto/etats.dto';
+import { EtatsFinanciersService } from './etats-financiers.service';
+import { AnalytiqueService } from './analytique.service';
+import {
+  ComparerBalanceSageDto,
+  ExportBalanceSageDto,
+  ExportEcrituresSageDto,
+  FormatSageDto,
+  TableauSageDto,
+} from './dto/sage.dto';
+import { SageService } from './sage.service';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -121,6 +137,11 @@ export class ComptabiliteController {
     private readonly rapprochement: RapprochementComptableService,
     private readonly tva: TvaService,
     private readonly immobilisations: ImmobilisationsService,
+    private readonly clotureMois: ClotureMoisService,
+    private readonly clotureExercice: ClotureExerciceService,
+    private readonly etatsFinanciers: EtatsFinanciersService,
+    private readonly analytiqueService: AnalytiqueService,
+    private readonly sage: SageService,
   ) {}
 
   @Get('exercices')
@@ -151,13 +172,110 @@ export class ComptabiliteController {
     return this.exercices.creer(dto, user);
   }
 
+  /** La clôture d'un mois : ses contrôles (s'il est ouvert) et la liste des mois ; sans mois, le prochain à clôturer. */
+  @Get('cloture-mois')
+  @RequirePermissions('comptabilite:consulter')
+  clotureDuMois(@Query('periodeId') periodeId?: string) {
+    return this.clotureMois.situation(
+      periodeId && /^[0-9a-f-]{36}$/i.test(periodeId) ? periodeId : undefined,
+    );
+  }
+
+  /** La clôture d'un exercice : contrôles, résultat, régularisations ; sans exercice, le plus ancien encore ouvert. */
+  @Get('cloture-exercice')
+  @RequirePermissions('comptabilite:consulter')
+  clotureDeLExercice(@Query('exerciceId') exerciceId?: string) {
+    return this.clotureExercice.situation(
+      exerciceId && /^[0-9a-f-]{36}$/i.test(exerciceId)
+        ? exerciceId
+        : undefined,
+    );
+  }
+
+  /** Une régularisation de fin d'exercice, au brouillard au dernier jour de l'exercice. */
+  @Post('cloture-exercice/regularisations')
+  @RequirePermissions('comptabilite:creer')
+  creerRegularisation(
+    @Body() dto: CreerRegularisationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.clotureExercice.creerRegularisation(dto, user);
+  }
+
+  /** Clôture l'exercice : à-nouveaux de l'exercice suivant, extournes, résultat, verrouillage. */
+  @Post('exercices/:id/cloturer')
+  @RequirePermissions('comptabilite:administrer')
+  cloturerExercice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.clotureExercice.cloturer(id, user);
+  }
+
+  /** L'affectation du résultat d'un exercice clôturé, décidée par l'assemblée. */
+  @Post('exercices/:id/affectation')
+  @RequirePermissions('comptabilite:administrer')
+  affecterResultat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AffecterResultatDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.clotureExercice.affecter(id, dto, user);
+  }
+
+  // ---------------------------------------------------------------- analytique et tableau de bord
+
+  /** Le résultat par activité et par dossier, et les soldes de gestion mois par mois. */
+  @Get('analytique')
+  @RequirePermissions('comptabilite:consulter')
+  analytique(@Query() filtre: FiltreEtatDto) {
+    return this.analytiqueService.analytique(filtre);
+  }
+
+  /** La vue simplifiée de la comptabilité, pour la Direction. */
+  @Get('tableau-de-bord')
+  @RequirePermissions('comptabilite:consulter')
+  tableauDeBord(@Query() filtre: FiltreEtatsFinanciersDto) {
+    return this.analytiqueService.tableauDeBord(filtre);
+  }
+
+  // ---------------------------------------------------------------- états financiers
+
+  /** Bilan, compte de résultat, flux de trésorerie et notes, avec l'exercice précédent. */
+  @Get('etats-financiers')
+  @RequirePermissions('comptabilite:consulter')
+  lireEtatsFinanciers(@Query() filtre: FiltreEtatsFinanciersDto) {
+    return this.etatsFinanciers.etatsFinanciers(filtre);
+  }
+
+  @Get('etats-financiers/export')
+  @RequirePermissions('comptabilite:exporter')
+  exporterEtatsFinanciers(
+    @Query() filtre: FiltreEtatsFinanciersDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.etatsFinanciers.exporter(filtre, user), reponse);
+  }
+
+  /** Fige les états définitifs d'un exercice clôturé, avec leur empreinte. */
+  @Post('exercices/:id/etats-financiers/archiver')
+  @RequirePermissions('comptabilite:administrer')
+  archiverEtatsFinanciers(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.etatsFinanciers.archiver(id, user);
+  }
+
+  /** Ferme un mois : refusé tant qu'un contrôle de la clôture est rouge. */
   @Post('periodes/:id/cloturer')
   @RequirePermissions('comptabilite:valider')
   cloturer(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.exercices.cloturerPeriode(id, user);
+    return this.clotureMois.fermer(id, user);
   }
 
   @Post('periodes/:id/rouvrir')
@@ -700,6 +818,79 @@ export class ComptabiliteController {
     reponse.setHeader('Content-Type', f.type);
     reponse.setHeader('Content-Disposition', `attachment; filename="${f.nom}"`);
     return new StreamableFile(f.contenu);
+  }
+
+  // ---------------------------------------------------------------- échanges avec Sage
+
+  /** Pour un exercice : les journaux, les exports déjà faits et la comparaison de chaque mois. */
+  @Get('sage')
+  @RequirePermissions('comptabilite:consulter')
+  tableauSage(@Query() { exerciceId }: TableauSageDto) {
+    return this.sage.tableau(exerciceId);
+  }
+
+  @Get('sage/format')
+  @RequirePermissions('comptabilite:consulter')
+  formatSage() {
+    return this.sage.lireFormat();
+  }
+
+  @Put('sage/format')
+  @RequirePermissions('comptabilite:administrer')
+  enregistrerFormatSage(
+    @Body() dto: FormatSageDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.sage.enregistrerFormat(
+      { ...dto, longueurCompte: dto.longueurCompte ?? null },
+      user,
+    );
+  }
+
+  /** Le fichier des écritures validées d'une période, à importer dans Sage. */
+  @Get('sage/ecritures/export')
+  @RequirePermissions('comptabilite:exporter')
+  exporterEcrituresSage(
+    @Query() dto: ExportEcrituresSageDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.sage.exporterEcritures(dto, user), reponse);
+  }
+
+  @Get('sage/balance/export')
+  @RequirePermissions('comptabilite:exporter')
+  exporterBalanceSage(
+    @Query() dto: ExportBalanceSageDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) reponse: Response,
+  ) {
+    return this.envoyer(this.sage.exporterBalance(dto, user), reponse);
+  }
+
+  /** Compare la balance de Sage à la fin d'un mois avec celle de l'ERP. */
+  @Post('sage/comparaisons')
+  @RequirePermissions('comptabilite:administrer')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_TAILLE_IMPORT } }),
+  )
+  comparerBalanceSage(
+    @Body() dto: ComparerBalanceSageDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (!file) throw new BadRequestException('Un fichier est obligatoire');
+    return this.sage.comparer(
+      file,
+      { exerciceId: dto.exerciceId, mois: dto.mois },
+      user,
+    );
+  }
+
+  @Get('sage/comparaisons/:id')
+  @RequirePermissions('comptabilite:consulter')
+  comparaisonSage(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sage.comparaison(id);
   }
 
   // ---------------------------------------------------------------- reprise à la date de bascule
