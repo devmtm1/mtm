@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatMenuModule } from '@angular/material/menu';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { LucideArrowLeft, LucideCheck, LucideChevronDown, LucideChevronsUpDown } from '@lucide/angular';
+import { LucideArrowLeft, LucideCheck, LucideChevronDown, LucideChevronsUpDown, LucideLandmark } from '@lucide/angular';
 import { filter } from 'rxjs';
 import { SessionService } from '../../core/services/session.service';
 import { NavCompteursService, texteCompteur } from '../nav-compteurs.service';
@@ -53,6 +53,7 @@ function lireEtat(): Record<string, boolean> {
     LucideCheck,
     LucideChevronDown,
     LucideChevronsUpDown,
+    LucideLandmark,
   ],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',

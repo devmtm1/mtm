@@ -67,6 +67,8 @@ import {
 
 /** Ce que le serveur sait compter pour la personne connectée (pastilles du menu). */
 export type CompteurNavigation =
+  | 'aComptabiliser'
+  | 'piecesBrouillard'
   | 'demandesWeb'
   | 'paiementsAValider'
   | 'relancesLocatives'
@@ -313,8 +315,8 @@ export const ESPACE_COMPTABILITE: NavSection[] = [
   {
     title: 'Saisie et contrôle',
     items: [
-      { label: 'À comptabiliser', route: '/comptabilite/a-comptabiliser', icon: LucideInbox, permission: 'comptabilite:consulter' },
-      { label: 'Saisie des pièces', route: '/comptabilite/pieces', icon: LucideNotebookPen, permission: 'comptabilite:consulter' },
+      { label: 'À comptabiliser', route: '/comptabilite/a-comptabiliser', icon: LucideInbox, permission: 'comptabilite:consulter', compteur: 'aComptabiliser' },
+      { label: 'Saisie des pièces', route: '/comptabilite/pieces', icon: LucideNotebookPen, permission: 'comptabilite:consulter', compteur: 'piecesBrouillard' },
       { label: 'Lettrage', route: '/comptabilite/lettrage', icon: LucideLink2, permission: 'comptabilite:consulter' },
       { label: 'Pointage bancaire', route: '/comptabilite/rapprochement', icon: LucideBanknote, permission: 'comptabilite:consulter' },
     ],

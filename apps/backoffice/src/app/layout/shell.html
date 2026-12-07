@@ -1,6 +1,21 @@
 <app-barre-progression />
 <app-bandeau-connexion />
-<mat-sidenav-container class="shell" autosize [class.shell--collapsed]="collapsed()">
+@if (passage(); as cible) {
+  <div class="passage" [class.passage--comptabilite]="cible === 'comptabilite'" aria-hidden="true">
+    <div class="passage__contenu">
+      @if (cible === 'comptabilite') {
+        <span class="passage__pastille passage__pastille--compta"><svg lucideLandmark class="passage__icone"></svg></span>
+        <strong class="passage__nom">COMPTABILITÉ</strong>
+        <span class="passage__aide">MTM Immobilier</span>
+      } @else {
+        <span class="passage__pastille"><img src="/logomtm.jpeg" alt="" class="passage__logo" /></span>
+        <strong class="passage__nom">MTM IMMOBILIER</strong>
+        <span class="passage__aide">ERP & Gestion immobilière</span>
+      }
+    </div>
+  </div>
+}
+<mat-sidenav-container class="shell" autosize [class.shell--collapsed]="collapsed()" [class.shell--comptabilite]="espace() === 'comptabilite'">
   <mat-sidenav
     class="shell__sidenav"
     [mode]="sidenavMode()"

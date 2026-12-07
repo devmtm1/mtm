@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { espaceDe } from '../layout/navigation-config';
 
 export const TITRE_PAR_DEFAUT = 'MTM Immobilier — Back-Office';
 
@@ -11,6 +12,12 @@ export class TitrePage extends TitleStrategy {
 
   override updateTitle(etat: RouterStateSnapshot): void {
     const titre = this.buildTitle(etat);
-    this.title.setTitle(titre ? `${titre} — MTM Immobilier` : TITRE_PAR_DEFAUT);
+    if (!titre) {
+      this.title.setTitle(TITRE_PAR_DEFAUT);
+      return;
+    }
+    // Dans l'espace Comptabilité, l'onglet le dit : « Comptabilité · Plan comptable ».
+    const espace = espaceDe(etat.url) === 'comptabilite' && !titre.startsWith('Comptabilité') ? 'Comptabilité · ' : '';
+    this.title.setTitle(`${espace}${titre} — MTM Immobilier`);
   }
 }

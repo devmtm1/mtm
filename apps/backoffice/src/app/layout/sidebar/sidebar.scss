@@ -218,20 +218,24 @@
   color: var(--mtm-sb-icon);
 }
 
-/* Dans l'espace Comptabilité, le nom de l'application ressort : on sait où l'on est. */
-.sidebar__brand-subtext--espace {
-  color: var(--mtm-sb-marqueur);
-  font-weight: 700;
-  font-size: var(--mtm-fs-sm);
+/* Dans l'espace Comptabilité, la marque change : pastille rouge de la charte et icône, plus le logo. */
+.sidebar__logo--compta {
+  background-color: var(--mtm-accent);
+}
+
+.sidebar__logo-icone {
+  width: 22px;
+  height: 22px;
+  color: #fff;
 }
 
 /* --------------------------------------------------------------------------
    Pied de l'espace Comptabilité : le retour vers l'ERP, toujours au même endroit
    -------------------------------------------------------------------------- */
-.sidebar__pied {
+.sidebar__retour-zone {
   flex-shrink: 0;
-  padding: 10px 12px 14px;
-  border-top: 1px solid var(--mtm-sb-sep);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--mtm-sb-sep);
 }
 
 .sidebar__retour {

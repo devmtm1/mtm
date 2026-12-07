@@ -88,3 +88,16 @@
     display: none;
   }
 }
+
+/* Peu de place dans l'en-tête : le point vert dit déjà « ouvert », puis le mot « Exercice » s'efface. */
+@media (max-width: 1440px) {
+  .exercice__statut {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .exercice__etiquette {
+    display: none;
+  }
+}

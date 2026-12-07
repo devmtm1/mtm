@@ -35,18 +35,46 @@
   }
 
   <ng-template #marque>
-    <div class="sidebar__logo">
-      <img src="/logomtm.jpeg" alt="Logo MTM Immobilier" class="sidebar__logo-image" />
-    </div>
-    @if (!collapsed()) {
-      <div class="sidebar__brand-text">
-        <span class="sidebar__brand-name">MTM IMMOBILIER</span>
-        <span class="sidebar__brand-subtext" [class.sidebar__brand-subtext--espace]="espace() === 'comptabilite'">
-          {{ espace() === 'comptabilite' ? 'Comptabilité' : 'ERP & Gestion immobilière' }}
-        </span>
+    @if (espace() === 'comptabilite') {
+      <div class="sidebar__logo sidebar__logo--compta" aria-hidden="true">
+        <svg lucideLandmark class="sidebar__logo-icone"></svg>
       </div>
+      @if (!collapsed()) {
+        <div class="sidebar__brand-text">
+          <span class="sidebar__brand-name">COMPTABILITÉ</span>
+          <span class="sidebar__brand-subtext">MTM Immobilier</span>
+        </div>
+      }
+    } @else {
+      <div class="sidebar__logo">
+        <img src="/logomtm.jpeg" alt="Logo MTM Immobilier" class="sidebar__logo-image" />
+      </div>
+      @if (!collapsed()) {
+        <div class="sidebar__brand-text">
+          <span class="sidebar__brand-name">MTM IMMOBILIER</span>
+          <span class="sidebar__brand-subtext">ERP & Gestion immobilière</span>
+        </div>
+      }
     }
   </ng-template>
+
+  <!-- Dans l'espace, le retour vers l'ERP est la première chose du menu : on sait d'où l'on vient. -->
+  @if (espace() === 'comptabilite') {
+    <div class="sidebar__retour-zone">
+      <a
+        class="sidebar__retour"
+        routerLink="/dashboard"
+        [attr.aria-label]="collapsed() ? 'Retour à l’ERP' : null"
+        [attr.title]="collapsed() ? 'Retour à l’ERP' : null"
+        (click)="navigate.emit()"
+      >
+        <svg lucideArrowLeft class="sidebar__retour-icone" aria-hidden="true"></svg>
+        @if (!collapsed()) {
+          <span>Retour à l’ERP</span>
+        }
+      </a>
+    </div>
+  }
 
   <!-- Navigation -->
   <nav class="sidebar__nav" [attr.aria-label]="espace() === 'comptabilite' ? 'Navigation de la comptabilité' : 'Navigation principale'">
@@ -91,20 +119,4 @@
     }
   </nav>
 
-  @if (espace() === 'comptabilite') {
-    <div class="sidebar__pied">
-      <a
-        class="sidebar__retour"
-        routerLink="/dashboard"
-        [attr.aria-label]="collapsed() ? 'Retour à l’ERP' : null"
-        [attr.title]="collapsed() ? 'Retour à l’ERP' : null"
-        (click)="navigate.emit()"
-      >
-        <svg lucideArrowLeft class="sidebar__retour-icone" aria-hidden="true"></svg>
-        @if (!collapsed()) {
-          <span>Retour à l’ERP</span>
-        }
-      </a>
-    </div>
-  }
 </div>

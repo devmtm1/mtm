@@ -1,4 +1,4 @@
-<header class="header">
+<header class="header" [class.header--comptabilite]="espace() === 'comptabilite'">
   <div class="header__left">
     <button
       mat-icon-button
@@ -15,13 +15,19 @@
       }
     </button>
 
+    @if (espace() === 'comptabilite') {
+      <span class="header__espace"><svg lucideLandmark class="header__espace-icone" aria-hidden="true"></svg>Comptabilité</span>
+    }
+
     <!-- Fil d'Ariane : section › module (dérivé de la configuration de navigation) -->
     @if (breadcrumb(); as bc) {
-      <nav class="header__breadcrumb" aria-label="Fil d'Ariane">
-        <span class="header__breadcrumb-section">{{ bc.section }}</span>
-        <svg lucideChevronRight class="header__breadcrumb-sep" aria-hidden="true"></svg>
-        <span class="header__breadcrumb-current">{{ bc.label }}</span>
-      </nav>
+      @if (espace() !== 'comptabilite') {
+        <nav class="header__breadcrumb" aria-label="Fil d'Ariane">
+          <span class="header__breadcrumb-section">{{ bc.section }}</span>
+          <svg lucideChevronRight class="header__breadcrumb-sep" aria-hidden="true"></svg>
+          <span class="header__breadcrumb-current">{{ bc.label }}</span>
+        </nav>
+      }
     }
   </div>
 
@@ -38,7 +44,7 @@
           #searchInput
           type="text"
           class="header__search-input"
-          placeholder="Rechercher un dossier, un contact ou une page…"
+          [placeholder]="espace() === 'comptabilite' ? 'Rechercher une page ou un dossier…' : 'Rechercher un dossier, un contact ou une page…'"
           aria-label="Recherche globale"
           autocomplete="off"
           role="combobox"
