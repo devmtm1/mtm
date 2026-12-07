@@ -143,3 +143,25 @@ tr.is-refusee td {
     font: inherit;
   }
 }
+
+.lien-regles {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mtm-primary);
+  font: inherit;
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.col-montant {
+  white-space: nowrap;
+}
+
+.col-actions .actions-ligne {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}

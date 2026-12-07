@@ -155,7 +155,7 @@
                           }}</a>
                         }
                       </td>
-                      <td class="col-montant">{{ montant(p.montant, false) }}</td>
+                      <td class="col-montant">{{ montant(p.montant, false) }} F</td>
                     </tr>
                   }
                 </tbody>
@@ -224,6 +224,11 @@
                           <span class="message-evenement is-erreur">
                             <svg lucideCircleAlert aria-hidden="true"></svg>{{ e.erreur }}
                           </span>
+                          @if (e.erreur?.includes('Règles')) {
+                            <button type="button" class="lien-regles" (click)="choisir('regles')">
+                              Ouvrir les règles
+                            </button>
+                          }
                         }
                         @if (aIgnorer() === e.id) {
                           <div class="ignorer-form">
@@ -250,7 +255,7 @@
                           </div>
                         }
                       </td>
-                      <td class="col-montant">{{ montant(e.montant, false) }}</td>
+                      <td class="col-montant">{{ montant(e.montant, false) }} F</td>
                       @if (peutValider) {
                         <td class="col-actions">
                           <div class="actions-ligne">
@@ -320,7 +325,7 @@
                         {{ e.libelle }}
                         <span class="message-evenement">{{ e.erreur }}</span>
                       </td>
-                      <td class="col-montant">{{ montant(e.montant, false) }}</td>
+                      <td class="col-montant">{{ montant(e.montant, false) }} F</td>
                       @if (peutValider) {
                         <td class="col-actions">
                           <button
