@@ -72,7 +72,7 @@ Un **mouvement de fonds** (`type` : `transfert`, `remise_fonds`, `avance`, `remb
 
 La clôture est **obligatoire chaque jour d'activité, même sans opération**. Elle calcule le solde initial du jour, les encaissements, les décaissements et le **solde théorique** ; la comptable saisit le **montant réellement compté** ; l'**écart** est calculé. En cas d'écart, une explication est obligatoire, une pièce peut être jointe, et la **Direction décide** (accepter, ou renvoyer pour correction) : aucun écart n'est régularisé en silence. Les jours oubliés (15 derniers jours, hors dimanche) sont signalés au tableau de bord.
 
-### Rapprochement bancaire (Finances › Rapprochement bancaire)
+### Contrôle des relevés (Suivi financier › Contrôle des relevés)
 
 On importe le **relevé** de la banque (ou l'historique Wave / Orange Money) en **CSV** : séparateur `;`, `,` ou tabulation, une ligne d'en-tête avec `date`, `libellé`, `référence` (facultative) et soit `montant` (négatif pour une sortie), soit `débit` / `crédit`. Réimporter le même relevé ne crée aucun doublon ; une ligne illisible est signalée, jamais perdue. Chaque ligne est mise en face du mouvement du logiciel qu'elle confirme (même sens, **même montant**, date à moins de 5 jours) :
 
@@ -103,7 +103,7 @@ Chaque chantier a sa **fiche financière** : prix (devis), budget prévisionnel,
 
 À la période choisie (filtres : **activité**, **moyen de paiement**) : encaissements, revenu, dépenses, résultat avec comparaison. À la date du jour : **soldes** de chaque compte et consolidé, **créances clients**, **sommes à reverser aux propriétaires** (et exigibles), **reversements en attente d'autorisation**, **résultats des chantiers**, et les **points d'attention** : dépenses à autoriser, dépenses sans justificatif, écarts de caisse sans décision, jours de caisse non clôturés, lignes de relevé non rapprochées, remboursements hors délai, mouvements de fonds à confirmer, et les **anomalies du journal d'audit** (30 jours). Les filtres par chantier, lotissement et propriétaire ne sont pas proposés (voir « Hors périmètre »).
 
-## États à la demande (Finances › États financiers)
+## États à la demande (Suivi financier › Tableaux de gestion)
 
 Lisibles à l'écran et téléchargeables en CSV : journal de caisse, journal des banques et portefeuilles mobiles, dépenses par catégorie, recettes par activité, ventes au comptant et à moratoire, créances clients et impayés, commissions et revenus de MTM, sommes dues et reversées aux propriétaires, rentabilité de chaque chantier, opérations sans justificatif, journal des corrections, validations et annulations.
 

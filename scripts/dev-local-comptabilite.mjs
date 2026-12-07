@@ -1,7 +1,7 @@
 /**
  * Comptabilité de démonstration (environnement local jetable de `npm run dev:local`).
  *
- * Étape 1 : deux exercices, 2025 (tous les mois clôturés) et 2026 (janvier à octobre clôturés, novembre prêt à l'être,
+ * Étape 1 : deux exercices, 2025 (janvier à novembre clôturés, décembre ouvert pour l'étape 16) et 2026 (janvier à octobre clôturés, novembre prêt à l'être,
  * décembre en cours). Étape 2 : le plan SYSCOHADA de référence est chargé par le seed ; on vérifie seulement qu'il est là.
  * Étape 3 : les journaux et sections usuels, un code taxe d'exemple (TVA à 18 %, à confirmer par l'expert-comptable), la
  * caisse rattachée à 5711 avec son journal CA1. Le reste (banque, Wave, Orange Money, catégories) est laissé à rattacher,
@@ -26,7 +26,7 @@
  * dans la balance âgée. Le loyer de décembre encaissé d'avance (étape 8) attend son appel du 5 décembre.
  * Étape 12 : une banque fictive « Banque d'essai — rapprochement » rattachée à 5211, avec son journal BQE ; trois
  * pièces validées en novembre (deux remises d'espèces, un chèque Senelec) et son relevé de novembre et début décembre
- * (dont des frais et des agios sans écriture). Le relevé de fin novembre finit à 1 343 250 F.
+ * (dont des frais et des agios sans écriture). Le relevé de fin novembre finit à 1 493 250 F avec le virement de loyer de l'étape 15.
  * Écrit directement dans la base fictive.
  *
  * Les rôles réels « comptable » et « direction » exigent la double authentification : pour essayer sans téléphone, le
@@ -562,7 +562,7 @@ async function peuplerRapprochement(bd, auteur) {
        VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7)`,
       [banque, date, libelle, reference, montant, `essai-rapprochement-${i}`, auteur],
     );
-  return 'banque d’essai 5211 (journal BQE) : 3 écritures de novembre, relevé de 5 lignes ; solde du relevé au 30/11 : 1 343 250 F';
+  return 'banque d’essai 5211 (journal BQE) : 3 écritures de novembre, relevé de 5 lignes ; solde du relevé au 30/11 : 1 493 250 F avec le loyer de novembre';
 }
 
 /**
@@ -629,7 +629,7 @@ async function peuplerTva(bd, auteur) {
   ];
   for (const [journal, date, libelle, valider, lignes] of pieces)
     await ecrirePiece(bd, { journal, date, libelle, reference: null, lignes, valider, auteur });
-  return 'novembre 2026 (fictif) : TVA collectée 54 000, déductible 27 000 (dont 18 000 sur immobilisation), TVA due 27 000 ; retenue de 5 000 sur le prestataire d’essai ; 1 pièce au brouillard';
+  return 'novembre 2026 (fictif) : TVA collectée 56 700 avec le loyer de novembre, déductible 27 000 (dont 18 000 sur immobilisation), TVA due 29 700 ; retenue de 5 000 sur le prestataire d’essai ; 1 pièce au brouillard';
 }
 
 /**
@@ -665,6 +665,116 @@ async function peuplerImmobilisations(bd, auteur) {
   return `véhicule 14 500 000 F sur 5 ans (${vehicule ? 'relié à MTM ' + String(vehicule.numero).padStart(4, '0') : 'non relié'}), mars à octobre déjà dans les comptes ; ordinateurs 600 000 F sur 3 ans ; dotations de novembre à passer (fictif, comptes à confirmer par l’expert-comptable)`;
 }
 
+/**
+ * Étape 16 : un peu d'activité fictive en 2025 (honoraires, TVA payée, loyer du bureau), décembre 2025 encore ouvert :
+ * de quoi passer une régularisation, clôturer décembre puis l'exercice 2025, et voir ses à-nouveaux arriver en 2026.
+ * Tant que 2025 est ouvert, les états de 2026 en reprennent des à-nouveaux provisoires.
+ */
+async function peuplerExercice2025(bd, auteur) {
+  if (!auteur) return null;
+  const requis = ['5711', '7061', '4432', '4441', '6222'];
+  const presents = (await bd.query('SELECT numero FROM compta_comptes WHERE numero = ANY($1)', [requis])).rowCount;
+  if (presents < requis.length) return null;
+  const pieces = [
+    ['VT', '2025-03-10', 'Honoraires de gestion encaissés (fictif)', [
+      { compte: '5711', debit: 1180000 },
+      { compte: '7061', section: 'LOC', credit: 1000000 },
+      { compte: '4432', credit: 180000 },
+    ]],
+    ['OD', '2025-04-15', 'Liquidation de la TVA de mars 2025 (fictif)', [
+      { compte: '4432', debit: 180000 },
+      { compte: '4441', credit: 180000 },
+    ]],
+    ['CA1', '2025-04-20', 'Paiement de la TVA de mars 2025 (fictif)', [
+      { compte: '4441', debit: 180000 },
+      { compte: '5711', credit: 180000 },
+    ]],
+    ['HA', '2025-06-15', 'Loyer du bureau, premier semestre (fictif)', [
+      { compte: '6222', section: 'STR', debit: 600000 },
+      { compte: '5711', credit: 600000 },
+    ]],
+  ];
+  for (const [journal, date, libelle, lignes] of pieces)
+    await ecrirePiece(bd, { journal, date, libelle, reference: null, lignes, valider: true, auteur });
+  return 'exercice 2025 (fictif) : honoraires 1 000 000, loyer du bureau 600 000, bénéfice 400 000 ; décembre 2025 ouvert, pour essayer la clôture de l’exercice dans Comptabilité › Clôture de l’exercice';
+}
+
+/**
+ * Étape 15 : les loyers encaissés avant le branchement de la comptabilité (données de démonstration d'octobre et de
+ * novembre 2026) n'ont pas d'écriture, et le contrôle des propriétaires le verrait. Ceux d'avant novembre entrent dans
+ * une reprise fictive au 01/11 (journal AN, contrepartie caisse 5711) ; ceux de novembre passent sur la banque
+ * d'essai (journal BQE), avec leur ligne de relevé. Mêmes honoraires et même TVA que le moteur.
+ */
+async function peuplerMandants(bd, auteur) {
+  if (!auteur) return null;
+  const requis = ['471100', '7061', '4432', '5711', '5211'];
+  const presents = (await bd.query('SELECT numero FROM compta_comptes WHERE numero = ANY($1)', [requis])).rowCount;
+  const banque = (await bd.query(`SELECT id FROM comptes_tresorerie WHERE code = 'BQ-ESSAI'`)).rows[0]?.id;
+  if (presents < requis.length || !banque) return null;
+  const reglage = (await bd.query(`SELECT value FROM system_settings WHERE key = 'finances.tauxGestionDefaut'`)).rows[0];
+  const tauxDefaut = Number(String(reglage?.value ?? '10').replaceAll('"', '')) || 10;
+  const paiements = (
+    await bd.query(
+      `SELECT p.id, to_char(p."datePaiement", 'YYYY-MM-DD') AS date, p.montant::float AS montant,
+              bl."tauxGestion"::float AS taux, t.code AS tiers, b."referenceInterne" AS reference
+         FROM paiements_loyer p
+         JOIN baux_locatifs b ON b.id = p."bailLocatifId"
+         JOIN biens_locatifs bl ON bl.id = b."bienLocatifId"
+         JOIN compta_tiers t ON t."proprietaireId" = bl."proprietaireId"
+        WHERE p.statut = 'valide' AND p."datePaiement" < '2026-12-01'
+          AND NOT EXISTS (SELECT 1 FROM compta_evenements e WHERE e.source = 'paiement_loyer' AND e."sourceId" = p.id)
+        ORDER BY p."datePaiement"`,
+    )
+  ).rows;
+  const decoupe = (p) => {
+    const ht = Math.round((p.montant * (p.taux ?? tauxDefaut)) / 100);
+    const tva = Math.round((ht * 18) / 100);
+    return { ht, tva, net: p.montant - ht - tva };
+  };
+  const avant = paiements.filter((p) => p.date < '2026-11-01');
+  const novembre = paiements.filter((p) => p.date >= '2026-11-01');
+  if (avant.length > 0) {
+    const parTiers = new Map();
+    for (const p of avant) parTiers.set(p.tiers, (parTiers.get(p.tiers) ?? 0) + decoupe(p).net);
+    const total = [...parTiers.values()].reduce((t, n) => t + n, 0);
+    await ecrirePiece(bd, {
+      journal: 'AN',
+      date: '2026-11-01',
+      libelle: 'Reprise : loyers d’octobre dus aux propriétaires (fictif)',
+      reference: null,
+      lignes: [
+        { compte: '5711', debit: total },
+        ...[...parTiers].map(([tiers, net]) => ({ compte: '471100', tiers, credit: net })),
+      ],
+      valider: true,
+      auteur,
+    });
+  }
+  for (const [i, p] of novembre.entries()) {
+    const { ht, tva, net } = decoupe(p);
+    await ecrirePiece(bd, {
+      journal: 'BQE',
+      date: p.date,
+      libelle: `Virement du loyer ${p.reference} (fictif)`,
+      reference: p.reference,
+      lignes: [
+        { compte: '5211', debit: p.montant },
+        { compte: '471100', tiers: p.tiers, credit: net },
+        { compte: '7061', credit: ht },
+        { compte: '4432', credit: tva },
+      ],
+      valider: true,
+      auteur,
+    });
+    await bd.query(
+      `INSERT INTO releve_lignes (id, "compteId", date, libelle, reference, montant, empreinte, "importeParId")
+       VALUES (gen_random_uuid(), $1, $2, 'VIREMENT RECU LOYER', $3, $4, $5, $6)`,
+      [banque, p.date, p.reference, p.montant, `essai-mandants-${i}`, auteur],
+    );
+  }
+  return `${avant.length} loyer(s) d’avant novembre repris au 01/11 (AN, fictif) ; ${novembre.length} loyer(s) de novembre sur la banque d’essai, avec leur ligne de relevé`;
+}
+
 /** Ce que fait la validation dans l'API (deposerEvenement) : même clé, même contenu. */
 async function deposer(bd, source, sourceId, type, date, libelle, montant) {
   await bd.query(
@@ -697,7 +807,7 @@ export async function peuplerComptabilite({ urlBase }) {
     await bd.query('DELETE FROM compta_exercices');
 
     const cloturePar = (await bd.query('SELECT id FROM users WHERE email = $1', [COMPTE_CLOTURE])).rows[0]?.id ?? null;
-    await creerExercice(bd, 2025, 12, cloturePar);
+    await creerExercice(bd, 2025, 11, cloturePar);
     await creerExercice(bd, 2026, 10, cloturePar);
 
     // Rôle d'essai, base jetable seulement : les droits de la comptabilité sans double authentification.
@@ -729,10 +839,12 @@ export async function peuplerComptabilite({ urlBase }) {
     const rapprochement = await peuplerRapprochement(bd, awa ?? null);
     const tva = await peuplerTva(bd, awa ?? null);
     const immobilisations = await peuplerImmobilisations(bd, awa ?? null);
+    const mandants = await peuplerMandants(bd, awa ?? null);
+    const exercice2025 = await peuplerExercice2025(bd, awa ?? null);
     const tiers = Number((await bd.query('SELECT count(*) FROM compta_tiers')).rows[0].count);
     const comptes = Number((await bd.query('SELECT count(*) FROM compta_comptes')).rows[0].count);
     return {
-      exercices: '2025 (12 mois clôturés), 2026 (10 mois clôturés)',
+      exercices: '2025 (11 mois clôturés, décembre ouvert), 2026 (10 mois clôturés)',
       'plan comptable': `${comptes} comptes`,
       paramètres: 'journaux et sections usuels, TVA18 (exemple), caisse rattachée à 5711 (CA1)',
       'plan tiers': `${tiers} comptes`,
@@ -752,6 +864,12 @@ export async function peuplerComptabilite({ urlBase }) {
       rapprochement: rapprochement ?? 'non préparé (compte 5211 ou compte d’essai absent)',
       tva: tva ?? 'non préparée (comptes ou compte d’essai absents)',
       immobilisations: immobilisations ?? 'non préparées (comptes 2451, 2845, 6813, 2442 ou 2844 absents)',
+      propriétaires: mandants ?? 'non préparés (comptes ou banque d’essai absents)',
+      'clôture du mois':
+        'novembre 2026 refuse de se fermer (pièce au brouillard, dotations, TVA, banque à rapprocher) ; se ferme une fois les 7 contrôles au vert, dans Comptabilité › Clôture du mois',
+      'clôture de l’exercice': exercice2025 ?? 'non préparée (comptes ou compte d’essai absents)',
+      sage:
+        'format d’export par défaut (à confirmer par l’expert-comptable) ; pour essayer la comparaison, exportez la balance de novembre puis rechargez-la sur novembre, dans Comptabilité › Échanges avec Sage',
       essai: awa ? COMPTE_ESSAI : 'compte d’essai absent',
     };
   } finally {

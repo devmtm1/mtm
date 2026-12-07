@@ -81,6 +81,50 @@
       </div>
     </section>
 
+    @if (d.comptabilite; as c) {
+      <section class="page-card" aria-label="Comptabilité validée">
+        <div class="titre-ligne">
+          <h2>Comptabilité validée — exercice {{ c.exercice }}, au {{ jour(c.au) }}</h2>
+          @if (voitComptabilite) {
+            <a routerLink="/comptabilite/tableau-de-bord" class="lien-discret">Tableau de bord comptable</a>
+          }
+        </div>
+        <dl class="faits">
+          <div>
+            <dt>Chiffre d’affaires</dt>
+            <dd>{{ fcfa(c.chiffreAffaires) }}</dd>
+          </div>
+          <div>
+            <dt>Résultat</dt>
+            <dd [class.negatif]="c.resultat < 0">{{ fcfa(c.resultat) }}</dd>
+          </div>
+          <div>
+            <dt>Trésorerie</dt>
+            <dd [class.negatif]="c.tresorerie < 0">{{ fcfa(c.tresorerie) }}</dd>
+          </div>
+          <div>
+            <dt>À vérifier par la comptable</dt>
+            <dd [class.negatif]="c.aVerifier > 0">{{ c.aVerifier }}</dd>
+          </div>
+        </dl>
+        @if (c.parActivite.length > 0) {
+          <h3 class="sous-titre">Résultat par activité</h3>
+          <dl class="faits">
+            @for (a of c.parActivite; track a.code) {
+              <div>
+                <dt>{{ a.intitule }}</dt>
+                <dd [class.negatif]="a.resultat < 0">{{ fcfa(a.resultat) }}</dd>
+              </div>
+            }
+          </dl>
+        }
+        <p class="vide">
+          Ces chiffres viennent des écritures validées par la comptable : ils peuvent différer des
+          encaissements ci-dessus, qui suivent la trésorerie.
+        </p>
+      </section>
+    }
+
     <div class="deux">
       <section class="page-card">
         <h2>Revenu et dépenses sur 12 mois</h2>

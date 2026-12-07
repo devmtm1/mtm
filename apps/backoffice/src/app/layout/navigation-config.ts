@@ -1,5 +1,22 @@
 import type { LucideIcon } from '@lucide/angular';
 import {
+  LucideArrowLeftRight,
+  LucideBanknote,
+  LucideBuilding2,
+  LucideCalendarCheck,
+  LucideCalendarRange,
+  LucideChartPie,
+  LucideFileSpreadsheet,
+  LucideHistory,
+  LucideHourglass,
+  LucideLink2,
+  LucideListTree,
+  LucideLock,
+  LucideNotebookPen,
+  LucidePercent,
+  LucideScale,
+  LucideSlidersHorizontal,
+  LucideUsers,
   LucideCalendarDays,
   LucideChartColumn,
   LucideChartLine,
@@ -29,7 +46,7 @@ import {
  * Le menu est rangé par **ce que fait la personne** (mon travail, commercial,
  * biens, location, finances…), et non par module technique. Il tient en
  * une vingtaine de lignes : un sujet qui compte plusieurs pages (les dossiers
- * de vente, la gestion locative, la comptabilité, les réglages…) n'occupe
+ * de vente, la gestion locative, les réglages…) n'occupe
  * qu'**une seule ligne** du menu ; ses pages s'affichent en **onglets** en haut
  * de l'écran, sous l'en-tête (voir `layout/sous-navigation`).
  *
@@ -44,6 +61,8 @@ import {
  *
  * Un sujet à plusieurs pages se déclare avec `children` : une ligne dans le
  * menu (qui ouvre la première page autorisée), des onglets dans la page.
+ *
+ * La comptabilité, elle, a son propre espace (ESPACE_COMPTABILITE, plus bas) : son menu et son en-tête.
  */
 
 /** Ce que le serveur sait compter pour la personne connectée (pastilles du menu). */
@@ -213,31 +232,27 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
           { label: 'Rapport du soir', route: '/finances/rapport-quotidien', permission: 'finances:consulter' },
         ],
       },
-      // Le travail du comptable : écritures, contrôle, états et clôtures.
+      // Le suivi des finances, au-delà du jour : le journal, le contrôle des relevés, les tableaux de gestion, les chantiers,
+      // le verrouillage des mois. Les noms diffèrent exprès de ceux de la comptabilité (pointage, bilan, clôture du mois).
       {
-        label: 'Comptabilité',
+        label: 'Suivi financier',
         route: '/finances/journal',
-        icon: LucideLandmark,
+        icon: LucideScale,
         children: [
           { label: 'Journal financier', route: '/finances/journal', permission: 'finances:consulter' },
-          { label: 'Rapprochement bancaire', route: '/finances/rapprochement', permission: 'finances:consulter' },
-          { label: 'États financiers', route: '/finances/etats', permission: 'finances:consulter' },
+          { label: 'Contrôle des relevés', route: '/finances/rapprochement', permission: 'finances:consulter' },
+          { label: 'Tableaux de gestion', route: '/finances/etats', permission: 'finances:consulter' },
           { label: 'Rentabilité des chantiers', route: '/finances/chantiers', permission: 'finances:consulter' },
-          { label: 'Clôtures mensuelles', route: '/finances/clotures', permission: 'finances:consulter' },
-          { label: 'À comptabiliser', route: '/comptabilite/a-comptabiliser', permission: 'comptabilite:consulter' },
-          { label: 'Saisie des pièces', route: '/comptabilite/pieces', permission: 'comptabilite:consulter' },
-          { label: 'États comptables', route: '/comptabilite/etats', permission: 'comptabilite:consulter' },
-          { label: 'Lettrage', route: '/comptabilite/lettrage', permission: 'comptabilite:consulter' },
-          { label: 'Balance âgée', route: '/comptabilite/balance-agee', permission: 'comptabilite:consulter' },
-          { label: 'Pointage bancaire', route: '/comptabilite/rapprochement', permission: 'comptabilite:consulter' },
-          { label: 'TVA et retenues', route: '/comptabilite/tva', permission: 'comptabilite:consulter' },
-          { label: 'Immobilisations', route: '/comptabilite/immobilisations', permission: 'comptabilite:consulter' },
-          { label: 'Plan comptable', route: '/comptabilite/plan', permission: 'comptabilite:consulter' },
-          { label: 'Plan tiers', route: '/comptabilite/tiers', permission: 'comptabilite:consulter' },
-          { label: 'Exercices comptables', route: '/comptabilite/exercices', permission: 'comptabilite:consulter' },
-          { label: 'Paramètres comptables', route: '/comptabilite/parametres', permission: 'comptabilite:consulter' },
-          { label: 'Reprise à la bascule', route: '/comptabilite/reprise', permission: 'comptabilite:consulter' },
+          { label: 'Verrouillage des mois', route: '/finances/clotures', permission: 'finances:consulter' },
         ],
+      },
+      // La comptabilité a son propre espace (menu et en-tête à elle) : une seule ligne ici pour y entrer.
+      {
+        label: 'Comptabilité',
+        route: '/comptabilite/tableau-de-bord',
+        icon: LucideLandmark,
+        permission: 'comptabilite:consulter',
+        racines: ['/comptabilite'],
       },
     ],
   },
@@ -284,6 +299,65 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
     ],
   },
 ];
+
+/**
+ * L'espace Comptabilité : une application dans l'application. Ses pages ne sont pas des onglets ; elles ont leur
+ * propre menu latéral, rangé par ce que fait la comptable (saisir et contrôler, sortir les états, clôturer, paramétrer).
+ * Le menu de l'ERP n'y a qu'une ligne, « Comptabilité », pour y entrer.
+ */
+export const ESPACE_COMPTABILITE: NavSection[] = [
+  {
+    title: '',
+    items: [{ label: 'Tableau de bord', route: '/comptabilite/tableau-de-bord', icon: LucideLayoutDashboard, permission: 'comptabilite:consulter' }],
+  },
+  {
+    title: 'Saisie et contrôle',
+    items: [
+      { label: 'À comptabiliser', route: '/comptabilite/a-comptabiliser', icon: LucideInbox, permission: 'comptabilite:consulter' },
+      { label: 'Saisie des pièces', route: '/comptabilite/pieces', icon: LucideNotebookPen, permission: 'comptabilite:consulter' },
+      { label: 'Lettrage', route: '/comptabilite/lettrage', icon: LucideLink2, permission: 'comptabilite:consulter' },
+      { label: 'Pointage bancaire', route: '/comptabilite/rapprochement', icon: LucideBanknote, permission: 'comptabilite:consulter' },
+    ],
+  },
+  {
+    title: 'États',
+    items: [
+      { label: 'États comptables', route: '/comptabilite/etats', icon: LucideFileSpreadsheet, permission: 'comptabilite:consulter' },
+      { label: 'Bilan et résultat', route: '/comptabilite/etats-financiers', icon: LucideScale, permission: 'comptabilite:consulter' },
+      { label: 'Analytique', route: '/comptabilite/analytique', icon: LucideChartPie, permission: 'comptabilite:consulter' },
+      { label: 'Balance âgée', route: '/comptabilite/balance-agee', icon: LucideHourglass, permission: 'comptabilite:consulter' },
+      { label: 'TVA et retenues', route: '/comptabilite/tva', icon: LucidePercent, permission: 'comptabilite:consulter' },
+    ],
+  },
+  {
+    title: 'Clôtures',
+    items: [
+      { label: 'Clôture du mois', route: '/comptabilite/cloture-mois', icon: LucideCalendarCheck, permission: 'comptabilite:consulter' },
+      { label: 'Clôture de l’exercice', route: '/comptabilite/cloture-exercice', icon: LucideLock, permission: 'comptabilite:consulter' },
+      { label: 'Immobilisations', route: '/comptabilite/immobilisations', icon: LucideBuilding2, permission: 'comptabilite:consulter' },
+    ],
+  },
+  {
+    title: 'Paramétrage',
+    items: [
+      { label: 'Plan comptable', route: '/comptabilite/plan', icon: LucideListTree, permission: 'comptabilite:consulter' },
+      { label: 'Plan tiers', route: '/comptabilite/tiers', icon: LucideUsers, permission: 'comptabilite:consulter' },
+      { label: 'Exercices comptables', libelleMenu: 'Exercices', route: '/comptabilite/exercices', icon: LucideCalendarRange, permission: 'comptabilite:consulter' },
+      { label: 'Paramètres comptables', libelleMenu: 'Paramètres', route: '/comptabilite/parametres', icon: LucideSlidersHorizontal, permission: 'comptabilite:consulter' },
+      { label: 'Reprise à la bascule', route: '/comptabilite/reprise', icon: LucideHistory, permission: 'comptabilite:consulter' },
+      { label: 'Échanges avec Sage', route: '/comptabilite/sage', icon: LucideArrowLeftRight, permission: 'comptabilite:consulter' },
+    ],
+  },
+];
+
+/** Les deux applications : l'ERP et l'espace Comptabilité. */
+export type Espace = 'erp' | 'comptabilite';
+
+/** L'espace d'une adresse : tout ce qui vit sous /comptabilite s'affiche dans l'espace Comptabilité. */
+export function espaceDe(url: string): Espace {
+  const chemin = url.split('?')[0].split('#')[0];
+  return chemin === '/comptabilite' || chemin.startsWith('/comptabilite/') ? 'comptabilite' : 'erp';
+}
 
 /**
  * Pages personnelles : elles ne sont plus dans le menu mais dans le menu du
@@ -335,6 +409,13 @@ export function pagesNavigables(): PageNavigable[] {
       } else {
         pages.push({ label: item.label, route: item.route, section: rubrique, permission: item.permission, href: item.href });
       }
+    }
+  }
+  for (const section of ESPACE_COMPTABILITE) {
+    const ou = section.title ? `Comptabilité · ${section.title}` : 'Comptabilité';
+    for (const item of section.items) {
+      if (item.route === '/comptabilite/tableau-de-bord') continue; // déjà là : la ligne « Comptabilité » du menu
+      pages.push({ label: item.label, route: item.route, section: ou, permission: item.permission });
     }
   }
   return [...pages, ...PAGES_COMPTE];

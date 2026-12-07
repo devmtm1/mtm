@@ -35,7 +35,7 @@ Les comptes qui touchent à des données sensibles — **direction, administrate
 
 | Zone | À quoi elle sert |
 | --- | --- |
-| **Menu à gauche** | Aller d’un module à l’autre. Il ne montre que ce que votre rôle permet. Il est rangé par rubriques (Mon travail, Commercial, Biens, Services…) et tient en une vingtaine de lignes. Un sujet qui compte plusieurs pages (**Dossiers de vente**, **Gestion locative**, **Finances**, **Comptabilité**…) n’a **qu’une ligne** : ses pages sont les **onglets** affichés en haut de l’écran. **Administration** est repliée au départ. |
+| **Menu à gauche** | Aller d’un module à l’autre. Il ne montre que ce que votre rôle permet. Il est rangé par rubriques (Mon travail, Commercial, Biens, Services…) et tient en une vingtaine de lignes. Un sujet qui compte plusieurs pages (**Dossiers de vente**, **Gestion locative**, **Finances**…) n’a **qu’une ligne** : ses pages sont les **onglets** affichés en haut de l’écran. La **Comptabilité** a son propre espace, avec son menu : on y entre par sa ligne, ou par le nom **MTM Immobilier** en haut à gauche. **Administration** est repliée au départ. |
 | **Barre de recherche** | Retrouver un prospect, un bien, un dossier, **ou aller directement à une page** en tapant son nom (« trésorerie », « locataires »…). Raccourci : <kbd>Ctrl</kbd> + <kbd>K</kbd>. |
 | **Point d’interrogation** | Ouvre ce guide d’utilisation dans un nouvel onglet. |
 | **Lune** | Passer du thème clair au thème sombre. |

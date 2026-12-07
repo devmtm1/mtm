@@ -3,12 +3,13 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { filter, map } from 'rxjs';
+import { filter, map, startWith } from 'rxjs';
 import { Sidebar } from './sidebar/sidebar';
 import { Header } from './header/header';
 import { SousNavigation } from './sous-navigation/sous-navigation';
 import { BarreProgression } from './barre-progression/barre-progression';
 import { BandeauConnexion } from './bandeau-connexion/bandeau-connexion';
+import { espaceDe } from './navigation-config';
 import { RenouvellementSessionService } from '../core/services/renouvellement-session.service';
 
 const SIDEBAR_COLLAPSED_KEY = 'mtm.sidebar-collapsed';
@@ -41,6 +42,16 @@ export class Shell {
   private readonly isMobile = toSignal(
     this.breakpointObserver.observe('(max-width: 1023px)').pipe(map((state) => state.matches)),
     { initialValue: false },
+  );
+
+  /** L'application affichée : l'ERP, ou l'espace Comptabilité (son menu, son en-tête), selon l'adresse. */
+  protected readonly espace = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => espaceDe(this.router.url)),
+    ),
+    { initialValue: espaceDe(this.router.url) },
   );
 
   protected readonly sidenavMode = computed(() => (this.isMobile() ? 'over' : 'side'));

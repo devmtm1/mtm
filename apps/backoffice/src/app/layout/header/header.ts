@@ -18,6 +18,10 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+  LucideBuilding2,
+  LucideListTree,
+  LucideNotebookPen,
+  LucideTruck,
   LucideBell,
   LucideBellOff,
   LucideBookOpen,
@@ -56,7 +60,8 @@ import {
   NotificationsFeedService,
   type FeedItem,
 } from '../../core/services/notifications-feed.service';
-import { entreeCorrespond, pagesNavigables } from '../navigation-config';
+import { entreeCorrespond, espaceDe, pagesNavigables, type Espace } from '../navigation-config';
+import { ExerciceCourant } from '../exercice-courant/exercice-courant';
 
 /** Sans accents ni majuscules : « Tresorerie » trouve « Trésorerie et caisse ». */
 function normaliser(texte: string): string {
@@ -67,6 +72,23 @@ function normaliser(texte: string): string {
 }
 
 const PAGES_PAR_RECHERCHE = 4;
+
+interface Creation {
+  libelle: string;
+  aide: string;
+  route: string;
+  query?: Record<string, string>;
+  permission: string;
+  icone: string;
+}
+
+/** « + Nouveau » dans l'espace Comptabilité : les créations de la comptable. */
+const CREATIONS_COMPTABLES: Creation[] = [
+  { libelle: 'Pièce comptable', aide: 'Une écriture à saisir', route: '/comptabilite/pieces/nouvelle', permission: 'comptabilite:creer', icone: 'piece' },
+  { libelle: 'Fournisseur', aide: 'Un compte tiers fournisseur', route: '/comptabilite/tiers/nouveau-fournisseur', permission: 'comptabilite:creer', icone: 'fournisseur' },
+  { libelle: 'Immobilisation', aide: 'Un bien amorti sur plusieurs années', route: '/comptabilite/immobilisations/nouvelle', permission: 'comptabilite:creer', icone: 'immobilisation' },
+  { libelle: 'Compte', aide: 'Un compte du plan comptable', route: '/comptabilite/plan/nouveau', permission: 'comptabilite:administrer', icone: 'compte' },
+];
 
 interface Breadcrumb {
   section: string;
@@ -83,6 +105,11 @@ interface Breadcrumb {
   selector: 'app-header',
   imports: [
     RouterLink,
+    ExerciceCourant,
+    LucideBuilding2,
+    LucideListTree,
+    LucideNotebookPen,
+    LucideTruck,
     MatButtonModule,
     MatDividerModule,
     MatMenuModule,
@@ -146,9 +173,12 @@ export class Header {
   /** Ce qu'écrit la pastille de la cloche : le nombre, « 9+ » au-delà. */
   protected readonly notificationBadge = computed(() => (this.notificationCount() > 9 ? '9+' : String(this.notificationCount())));
 
+  /** L'application affichée : dans l'espace Comptabilité, l'en-tête montre l'exercice et propose ses créations. */
+  readonly espace = input<Espace>('erp');
+
   /** « + Nouveau » : les créations les plus fréquentes, limitées à ce que la personne a le droit de faire. */
   protected readonly creations = computed(() =>
-    [
+    (this.espace() === 'comptabilite' ? CREATIONS_COMPTABLES : [
       { libelle: 'Prospect', aide: 'Une personne à suivre', route: '/crm/prospects/nouveau', permission: 'crm:creer', icone: 'prospect' },
       { libelle: 'Tâche', aide: 'Quelque chose à faire, pour qui et pour quand', route: '/taches', query: { nouvelle: '1' }, permission: 'taches:creer', icone: 'tache' },
       { libelle: 'Bien à vendre', aide: 'Terrain, villa ou appartement', route: '/terrains/nouveau', permission: 'terrains:creer', icone: 'bien' },
@@ -159,7 +189,7 @@ export class Header {
       { libelle: 'Matériel', aide: 'Un objet du parc de l’entreprise', route: '/materiel/nouveau', permission: 'materiel:creer', icone: 'materiel' },
       { libelle: 'Mission de vérification', aide: 'Vérification d’un terrain ou démarche', route: '/demarches/missions/nouvelle', permission: 'demarches:creer', icone: 'mission' },
       { libelle: 'Chantier', aide: 'Un projet de construction', route: '/construction/chantiers/nouveau', permission: 'construction:creer', icone: 'chantier' },
-    ].filter((entree) => this.sessionService.hasPermission(entree.permission)),
+    ] as Creation[]).filter((entree) => this.sessionService.hasPermission(entree.permission)),
   );
 
   // Recherche globale
@@ -373,7 +403,14 @@ export class Header {
       pagesNavigables()
         .filter((page) => entreeCorrespond(page, url))
         .sort((a, b) => b.route.length - a.route.length)[0] ?? null;
-    // Sur le tableau de bord, « Accueil › Tableau de bord » répète le grand titre de la page : on n'affiche rien.
-    this.breadcrumb.set(match && match.route !== '/dashboard' ? { section: match.section, label: match.label } : null);
+    // Sur un tableau de bord, « Accueil › Tableau de bord » répète le grand titre de la page : on n'affiche rien.
+    if (!match || match.route === '/dashboard' || match.route === '/comptabilite/tableau-de-bord') {
+      this.breadcrumb.set(null);
+      return;
+    }
+    // Dans l'espace Comptabilité, le menu dit déjà l'application : le fil commence à la rubrique (« États › Analytique »).
+    const section =
+      espaceDe(url) === 'comptabilite' ? match.section.replace(/^Comptabilité · /, '') : match.section;
+    this.breadcrumb.set({ section, label: match.label });
   }
 }

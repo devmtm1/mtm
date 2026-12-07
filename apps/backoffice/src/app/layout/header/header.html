@@ -26,6 +26,10 @@
   </div>
 
   <div class="header__right">
+    @if (espace() === 'comptabilite') {
+      <app-exercice-courant />
+    }
+
     <!-- Recherche globale ERP — raccourci Ctrl+K / Cmd+K -->
     <div class="header__search-wrap" (focusout)="onSearchBlur($event)">
       <div class="header__search" role="search">
@@ -129,6 +133,18 @@
               }
               @case ('chantier') {
                 <svg class="menu-icone" lucideHardHat aria-hidden="true"></svg>
+              }
+              @case ('piece') {
+                <svg class="menu-icone" lucideNotebookPen aria-hidden="true"></svg>
+              }
+              @case ('fournisseur') {
+                <svg class="menu-icone" lucideTruck aria-hidden="true"></svg>
+              }
+              @case ('immobilisation') {
+                <svg class="menu-icone" lucideBuilding2 aria-hidden="true"></svg>
+              }
+              @case ('compte') {
+                <svg class="menu-icone" lucideListTree aria-hidden="true"></svg>
               }
             }
             <span class="menu-line">

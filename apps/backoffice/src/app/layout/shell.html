@@ -7,11 +7,11 @@
     [opened]="sidenavOpened()"
     [fixedInViewport]="false"
   >
-    <app-sidebar [collapsed]="collapsed()" />
+    <app-sidebar [collapsed]="collapsed()" [espace]="espace()" />
   </mat-sidenav>
 
   <mat-sidenav-content class="shell__content">
-    <app-header [collapsed]="collapsed()" (toggleSidenav)="toggleSidenav()" />
+    <app-header [collapsed]="collapsed()" [espace]="espace()" (toggleSidenav)="toggleSidenav()" />
 
     <main class="shell__main">
       <app-sous-navigation />

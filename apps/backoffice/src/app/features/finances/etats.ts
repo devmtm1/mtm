@@ -25,11 +25,11 @@ import { nombreFr } from '../../core/utils/format';
     <div class="page-grille">
       <header class="page-header">
         <div>
-          <p class="eyebrow">Comptabilité</p>
-          <h1 class="page-header__title">États financiers</h1>
+          <p class="eyebrow">Suivi financier</p>
+          <h1 class="page-header__title">Tableaux de gestion</h1>
           <p class="page-header__subtitle">
             Les états que la Direction demande à la comptable : chacun se lit à l’écran et se télécharge en CSV, ouvrable
-            dans Excel. Les rapports mensuels et la comptabilité générale détaillée viendront dans une phase ultérieure.
+            dans Excel. Le bilan et le compte de résultat officiels sont dans l’espace Comptabilité.
           </p>
         </div>
       </header>

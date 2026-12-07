@@ -8,7 +8,7 @@ import { NAVIGATION_SECTIONS, entreeCorrespond, type CompteurNavigation } from '
 
 /**
  * Onglets d'un sujet à plusieurs pages (les dossiers de vente, la gestion
- * locative, la comptabilité, les réglages…).
+ * locative, les réglages…).
  *
  * Le menu latéral n'a qu'une ligne par sujet ; c'est ici que l'on passe d'une
  * page à l'autre du même sujet, sans retourner chercher dans le menu. Les
@@ -40,12 +40,20 @@ export class SousNavigation {
   private readonly hote = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
-    // Sur petit écran la barre défile : on amène l'onglet de la page ouverte en vue, au lieu de le laisser coupé au bord.
+    // Quand les onglets dépassent, la barre défile : on amène l'onglet de la page ouverte en vue, au lieu de le laisser
+    // coupé au bord. Seule la barre défile (scrollIntoView ferait aussi glisser la page de quelques pixels).
     afterRenderEffect(() => {
       this.url();
-      this.hote.nativeElement
-        .querySelector('.onglet--actif')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      this.sujet();
+      requestAnimationFrame(() => {
+        const barre = this.hote.nativeElement.querySelector<HTMLElement>('.onglets');
+        const actif = barre?.querySelector<HTMLElement>('.onglet--actif');
+        if (!barre || !actif) return;
+        const a = actif.getBoundingClientRect();
+        const b = barre.getBoundingClientRect();
+        if (a.left < b.left) barre.scrollLeft -= b.left - a.left;
+        else if (a.right > b.right) barre.scrollLeft += a.right - b.right;
+      });
     });
   }
 

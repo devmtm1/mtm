@@ -66,6 +66,16 @@ export interface TableauDirection {
     chiffreAffaires: SeriePoint[];
     finances: PointSerie[];
   };
+  /** La comptabilité validée de l'exercice en cours, à ce jour ; null sans exercice. */
+  comptabilite: {
+    exercice: string;
+    au: string;
+    resultat: number;
+    chiffreAffaires: number;
+    tresorerie: number;
+    parActivite: { code: string; intitule: string; resultat: number }[];
+    aVerifier: number;
+  } | null;
 }
 
 // ------------------------------------------------------------------- manager

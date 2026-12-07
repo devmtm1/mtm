@@ -31,7 +31,7 @@ function ilYaJours(n: number): string {
 }
 
 /**
- * Rapprochement bancaire : le relevé de la banque (ou l'historique Wave et
+ * Contrôle des relevés (rapprochement bancaire) : le relevé de la banque (ou l'historique Wave et
  * Orange Money) est importé en CSV, puis chaque ligne est mise en face du
  * mouvement du logiciel qu'elle confirme. Une transaction ne se tient pas
  * pour confirmée sur la seule foi d'une capture d'écran : ce qui n'est pas
@@ -46,8 +46,8 @@ function ilYaJours(n: number): string {
     <div class="page-grille">
       <header class="page-header">
         <div>
-          <p class="eyebrow">Comptabilité</p>
-          <h1 class="page-header__title">Rapprochement bancaire</h1>
+          <p class="eyebrow">Suivi financier</p>
+          <h1 class="page-header__title">Contrôle des relevés</h1>
           <p class="page-header__subtitle">
             Comparez le relevé de la banque, de Wave ou d’Orange Money aux mouvements du logiciel. Un virement ou un paiement
             mobile n’est confirmé que lorsqu’il apparaît sur le relevé : une capture d’écran ne suffit pas.
