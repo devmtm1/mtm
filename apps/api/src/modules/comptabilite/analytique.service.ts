@@ -442,6 +442,7 @@ export class AnalytiqueService {
       const verts = s.controles.filter((c) => c.etat !== 'bloquant').length;
       return {
         libelle: s.periode.libelle,
+        exercice: s.exercice.code,
         statut: s.periode.statut,
         verts,
         total: s.controles.length,

@@ -189,3 +189,171 @@ export function donutLibelles(items: { label: string; valeur: number }[]): EChar
     ],
   };
 }
+
+export interface PointEvolutionCompta {
+  periode: string;
+  produits: number;
+  charges: number;
+}
+
+const ENCRE = '#1F2937';
+
+/**
+ * Évolution de l'exercice : produits et charges mois par mois (barres fines), et le résultat cumulé (ligne) qui dit
+ * où l'on en est. Une seule échelle (les trois sont des francs). Les mois après `dernierMois` ne sont pas dessinés :
+ * l'avenir n'est pas à zéro, il n'existe pas encore.
+ */
+export function evolutionComptaChart(points: PointEvolutionCompta[], dernierMois: string): EChartsCoreOption {
+  const format = (value: number) => `${nombreFr(Math.round(value))} F`;
+  let cumul = 0;
+  let commence = false;
+  const lignes = points.map((p) => {
+    const connu = p.periode <= dernierMois;
+    cumul += p.produits - p.charges;
+    // La ligne ne part qu'au premier mois où il se passe quelque chose : pas de plateau à zéro avant.
+    if (p.produits !== 0 || p.charges !== 0) commence = true;
+    return {
+      periode: p.periode,
+      produits: connu ? p.produits : null,
+      charges: connu ? p.charges : null,
+      mois: connu ? p.produits - p.charges : null,
+      cumul: connu && commence ? cumul : null,
+      connu,
+    };
+  });
+  const dernier = lignes.reduce((n, l, i) => (l.cumul === null ? n : i), -1);
+  return {
+    color: ['#1A4974', '#B52C36', ENCRE],
+    textStyle: { fontFamily: FONT },
+    grid: { left: 8, right: 56, top: 40, bottom: 8, containLabel: true },
+    legend: {
+      top: 0,
+      left: 0,
+      icon: 'roundRect',
+      itemWidth: 12,
+      itemHeight: 8,
+      textStyle: { color: TEXT_COLOR, fontSize: 12 },
+      data: ['Produits', 'Charges', 'Résultat cumulé'],
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'line', lineStyle: { color: GRID_LINE, width: 1.5 } },
+      formatter: (params: unknown) => {
+        const premier = (Array.isArray(params) ? params[0] : params) as { dataIndex: number };
+        const l = lignes[premier.dataIndex];
+        if (!l || !l.connu) return '';
+        const couleur = (c: string) => `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${c};margin-right:6px"></span>`;
+        return [
+          `<strong>${periodeLabel(l.periode)}</strong>`,
+          `${couleur('#1A4974')}Produits : <strong>${format(l.produits ?? 0)}</strong>`,
+          `${couleur('#B52C36')}Charges : <strong>${format(l.charges ?? 0)}</strong>`,
+          `Résultat du mois : <strong>${format(l.mois ?? 0)}</strong>`,
+          `${couleur(ENCRE)}Résultat cumulé : <strong>${format(l.cumul ?? 0)}</strong>`,
+        ].join('<br/>');
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: lignes.map((l, i) => axisLabel(l.periode, i === 0)),
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#9CA3AF', width: 1 } },
+      axisLabel: { color: TEXT_COLOR, fontSize: 11, interval: 0, hideOverlap: true },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: GRID_LINE, type: 'dashed' } },
+      axisLabel: { color: TEXT_COLOR, fontSize: 11, formatter: (value: number) => compactNumber(value) },
+    },
+    series: [
+      {
+        name: 'Produits',
+        type: 'bar',
+        data: lignes.map((l) => l.produits),
+        barMaxWidth: 16,
+        barGap: '15%',
+        itemStyle: { borderRadius: [4, 4, 0, 0] },
+      },
+      {
+        name: 'Charges',
+        type: 'bar',
+        data: lignes.map((l) => l.charges),
+        barMaxWidth: 16,
+        itemStyle: { borderRadius: [4, 4, 0, 0] },
+      },
+      {
+        name: 'Résultat cumulé',
+        type: 'line',
+        data: lignes.map((l, i) =>
+          i === dernier
+            ? {
+                value: l.cumul,
+                label: {
+                  show: true,
+                  position: 'right',
+                  color: ENCRE,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  formatter: () => compactNumber(l.cumul ?? 0),
+                },
+              }
+            : l.cumul,
+        ),
+        lineStyle: { width: 2 },
+        symbol: 'circle',
+        // Un seul repère : le point d'aujourd'hui, avec sa valeur. Le reste se lit au survol.
+        symbolSize: (_valeur: unknown, p: { dataIndex: number }) => (p.dataIndex === dernier ? 9 : 0),
+        itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+        z: 5,
+      },
+    ],
+  };
+}
+
+export interface PointActivite {
+  intitule: string;
+  resultat: number;
+}
+
+/**
+ * Ce que rapporte chaque activité : barres horizontales classées, bleu pour un gain et rouge pour une perte, avec
+ * la valeur au bout de chaque barre. L'axe est caché : les chiffres sont écrits, pas à deviner.
+ */
+export function activitesChart(points: PointActivite[]): EChartsCoreOption {
+  const tri = [...points].sort((a, b) => b.resultat - a.resultat);
+  const format = (value: number) => `${nombreFr(Math.round(value))} F`;
+  return {
+    textStyle: { fontFamily: FONT },
+    grid: { left: 8, right: 96, top: 4, bottom: 4, containLabel: true },
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: unknown) => {
+        const p = params as { name: string; value: number };
+        return `${p.name}<br/><strong>${format(p.value)}</strong>`;
+      },
+    },
+    xAxis: { type: 'value', show: false },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: tri.map((p) => p.intitule),
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#9CA3AF' } },
+      axisLabel: { color: ENCRE, fontSize: 12, width: 190, overflow: 'truncate' },
+    },
+    series: [
+      {
+        type: 'bar',
+        barMaxWidth: 20,
+        data: tri.map((p) => ({
+          value: p.resultat,
+          itemStyle: {
+            color: p.resultat < 0 ? '#B52C36' : '#1A4974',
+            borderRadius: p.resultat < 0 ? [4, 0, 0, 4] : [0, 4, 4, 0],
+          },
+          label: { position: p.resultat < 0 ? 'left' : 'right' },
+        })),
+        label: { show: true, color: ENCRE, fontSize: 12, fontWeight: 600, formatter: (p: { value: number }) => format(p.value) },
+      },
+    ],
+  };
+}

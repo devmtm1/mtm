@@ -53,6 +53,9 @@
             <div class="resume-analytique__resultat" [class.is-perte]="d.accueil.resultat < 0">
               <dt>{{ d.accueil.resultat < 0 ? 'Perte' : 'Ce que MTM a gagné' }}</dt>
               <dd>{{ f(d.accueil.resultat) }}</dd>
+              @if (marge() !== null) {
+                <small>{{ marge() }} % du chiffre d’affaires</small>
+              }
               @if (d.accueil.precedent; as pr) {
                 <small>Exercice {{ pr.code }} entier : {{ f(pr.resultat) }}</small>
               }
@@ -69,28 +72,41 @@
               <dd>{{ f(d.accueil.tresorerie) }}</dd>
             </div>
           </dl>
-          <h2 class="etat__titre">Produits et charges, mois par mois</h2>
+          <h2 class="etat__titre">Produits, charges et résultat, mois par mois</h2>
           @if (graphique(); as options) {
             <div
               echarts
               [options]="options"
               class="graphique-compta"
               role="img"
-              aria-label="Produits et charges par mois"
+              aria-label="Produits, charges et résultat cumulé par mois"
             ></div>
           } @else {
             <p class="etat-vide">Aucune écriture validée sur l’exercice.</p>
           }
           @if (d.accueil.parActivite.length > 0) {
             <h2 class="etat__titre">Ce que rapporte chaque activité</h2>
-            <ul class="liste-simple">
-              @for (a of d.accueil.parActivite; track a.code) {
-                <li>
-                  <span>{{ a.intitule }}</span>
-                  <strong [class.negatif]="a.resultat < 0">{{ f(a.resultat) }}</strong>
-                </li>
-              }
-            </ul>
+            @if (graphiqueActivites(); as options) {
+              <div
+                echarts
+                [options]="options"
+                class="graphique-compta"
+                [style.height.px]="hauteurActivites()"
+                role="img"
+                aria-label="Résultat de chaque activité"
+              ></div>
+            }
+            <details class="voir-tableau">
+              <summary>Voir en tableau</summary>
+              <ul class="liste-simple">
+                @for (a of d.accueil.parActivite; track a.code) {
+                  <li>
+                    <span>{{ a.intitule }}</span>
+                    <strong [class.negatif]="a.resultat < 0">{{ f(a.resultat) }}</strong>
+                  </li>
+                }
+              </ul>
+            </details>
             <a class="lien-suite" routerLink="/comptabilite/analytique"
               >Voir le détail par activité et par dossier<svg
                 lucideChevronRight
@@ -206,10 +222,10 @@
               @if (m.statut === 'cloturee') {
                 {{ m.libelle }} est clôturé.
               } @else if (m.peutFermer) {
-                Prochain mois à clôturer : {{ m.libelle }}. Il est prêt, les {{ m.total }} contrôles
+                Prochain mois à clôturer : {{ m.libelle }} (exercice {{ m.exercice }}). Il est prêt, les {{ m.total }} contrôles
                 sont au vert.
               } @else {
-                Prochain mois à clôturer : {{ m.libelle }}. {{ m.verts }} contrôle{{
+                Prochain mois à clôturer : {{ m.libelle }} (exercice {{ m.exercice }}). {{ m.verts }} contrôle{{
                   m.verts > 1 ? 's' : ''
                 }}
                 sur {{ m.total }} au vert.
@@ -248,7 +264,7 @@
               {{ d.bilan.moisTotal }}. Les chiffres bougeront jusqu’à la clôture.
             }
           </p>
-          <dl class="resume-analytique">
+          <dl class="resume-analytique resume-analytique--trois">
             <div class="resume-analytique__resultat" [class.is-perte]="d.bilan.resultat < 0">
               <dt>Résultat</dt>
               <dd>{{ f(d.bilan.resultat) }}</dd>

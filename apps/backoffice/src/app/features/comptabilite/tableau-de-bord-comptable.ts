@@ -11,7 +11,7 @@ import {
   type ExerciceResume,
   type TableauDeBordComptable,
 } from '../../core/services/api/comptabilite-api.service';
-import { revenuDepensesChart } from '../../shared/charts/mtm-charts';
+import { activitesChart, evolutionComptaChart } from '../../shared/charts/mtm-charts';
 import { NotificationService } from '../../shared/services/notification.service';
 import { montantEtat } from './etats.regles';
 
@@ -73,11 +73,26 @@ export class TableauDeBordComptablePage implements OnInit {
 
   protected readonly graphique = computed(() => {
     const serie = this.donnees()?.accueil.mensuel ?? [];
+    const au = this.donnees()?.periode.au ?? '';
     return serie.some((m) => m.produits !== 0 || m.charges !== 0)
-      ? revenuDepensesChart(
-          serie.map((m) => ({ periode: m.periode, revenu: m.produits, depenses: m.charges })),
+      ? evolutionComptaChart(
+          serie.map((m) => ({ periode: m.periode, produits: m.produits, charges: m.charges })),
+          au.slice(0, 7),
         )
       : null;
+  });
+
+  /** Ce que rapporte chaque activité, en barres classées. */
+  protected readonly graphiqueActivites = computed(() => {
+    const activites = this.donnees()?.accueil.parActivite ?? [];
+    return activites.length > 0 ? activitesChart(activites.map((a) => ({ intitule: a.intitule, resultat: a.resultat }))) : null;
+  });
+  protected readonly hauteurActivites = computed(() => 24 + (this.donnees()?.accueil.parActivite.length ?? 0) * 40);
+
+  /** Part du chiffre d'affaires qui reste en résultat, en % (rien sans chiffre d'affaires). */
+  protected readonly marge = computed(() => {
+    const a = this.donnees()?.accueil;
+    return a && a.chiffreAffaires > 0 ? Math.round((a.resultat / a.chiffreAffaires) * 100) : null;
   });
 
   /** Le nombre de points qui attendent la comptable, pour la pastille de l'onglet. */

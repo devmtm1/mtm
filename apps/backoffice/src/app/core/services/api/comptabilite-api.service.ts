@@ -1206,6 +1206,8 @@ export interface TableauDeBordComptable {
   };
   finDeMois: {
     libelle: string;
+    /** Code de l'exercice du mois : le plus ancien mois ouvert, même s'il n'est pas celui du sélecteur. */
+    exercice: string;
     statut: StatutPeriode;
     verts: number;
     total: number;

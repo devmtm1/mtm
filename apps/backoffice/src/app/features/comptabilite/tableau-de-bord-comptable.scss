@@ -21,6 +21,32 @@
   font-size: var(--mtm-fs-xs);
 }
 
+/* Six chiffres du bilan : deux rangées de trois, pas cinq et un orphelin. */
+.resume-analytique--trois {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .resume-analytique--trois {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+.voir-tableau {
+  margin-top: 8px;
+
+  summary {
+    cursor: pointer;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+    font-weight: 600;
+  }
+
+  .liste-simple {
+    margin-top: 8px;
+  }
+}
+
 .graphique-compta {
   width: 100%;
   height: 300px;
