@@ -71,13 +71,16 @@ export class SejoursApiService {
     return this.http.delete<SejourDetail>(`${this.baseUrl}/sejours/${id}/paiements/${paiementId}`);
   }
 
-  verserCaution(id: string, payload: { montant?: number; date?: string } = {}): Observable<SejourDetail> {
+  verserCaution(
+    id: string,
+    payload: { montant?: number; date?: string; mode?: string } = {},
+  ): Observable<SejourDetail> {
     return this.http.post<SejourDetail>(`${this.baseUrl}/sejours/${id}/caution/verser`, payload);
   }
 
   restituerCaution(
     id: string,
-    payload: { retenue?: number; justification?: string; date?: string },
+    payload: { retenue?: number; justification?: string; date?: string; mode?: string },
   ): Observable<SejourDetail> {
     return this.http.post<SejourDetail>(`${this.baseUrl}/sejours/${id}/caution/restituer`, payload);
   }

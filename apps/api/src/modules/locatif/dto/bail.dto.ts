@@ -33,6 +33,8 @@ export class CreateBailDto {
    * que l'argent est encaissé.
    */
   @IsOptional() @IsDateString() cautionDate?: string;
+  /** Mode de paiement de la caution encaissée : désigne la caisse ou la banque en comptabilité. */
+  @IsOptional() @IsString() @MaxLength(40) cautionModePaiement?: string;
   @IsOptional() @IsString() @MaxLength(2000) etatLieuxEntree?: string;
 }
 
@@ -77,6 +79,8 @@ export class SortieBailDto {
   @IsNumber()
   @Min(0)
   cautionRembourseeMontant?: number;
+  /** Mode de paiement de la caution rendue : désigne la caisse ou la banque en comptabilité. */
+  @IsOptional() @IsString() @MaxLength(40) cautionModePaiement?: string;
   @IsOptional() @IsString() @MaxLength(2000) motifCloture?: string;
 }
 

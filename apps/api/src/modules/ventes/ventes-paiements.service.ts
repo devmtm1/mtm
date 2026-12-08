@@ -12,6 +12,10 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  deposerAnnulation,
+  deposerVersion,
+} from '../comptabilite/evenements.depot';
 import { PrismaService } from '../../database/prisma.service';
 import {
   applyPaymentToEcheances,
@@ -316,6 +320,17 @@ export class VentesPaiementsService {
                 .join('\n'),
             },
           });
+          await deposerAnnulation(
+            transaction,
+            {
+              source: 'paiement_vente',
+              sourceId: paymentId,
+              date: new Date(),
+              libelle: `Paiement contre-passé : ${motif}`,
+              montant: payment.montant,
+            },
+            'validation',
+          );
           await reversePaymentFromEcheances(
             transaction,
             id,
@@ -449,6 +464,18 @@ export class VentesPaiementsService {
             where: { id: paymentId },
             data: { statut: 'valide' },
           });
+          // L'événement comptable, dans la même transaction : le paiement validé deviendra une pièce.
+          await deposerVersion(
+            transaction,
+            {
+              source: 'paiement_vente',
+              sourceId: paymentId,
+              date: payment.datePaiement,
+              libelle: `Paiement d’un acheteur (${payment.mode})`,
+              montant: payment.montant,
+            },
+            'validation',
+          );
           await applyPaymentToEcheances(
             transaction,
             id,

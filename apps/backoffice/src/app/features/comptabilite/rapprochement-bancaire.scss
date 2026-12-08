@@ -1,0 +1,227 @@
+/* Rapprochement bancaire : état de fin de mois, relevé et écritures en suspens, pointages. */
+
+.reste {
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-sm);
+}
+
+.champ-mois,
+.champ-libelle {
+  display: grid;
+  gap: 4px;
+  font-size: var(--mtm-fs-sm);
+  color: var(--mtm-text-muted);
+
+  input {
+    padding: 8px 10px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+    color: var(--mtm-text);
+    font: inherit;
+    font-size: var(--mtm-fs-md);
+  }
+}
+
+.champ-libelle {
+  min-width: 260px;
+}
+
+.etat h2 {
+  margin: 0;
+  font-size: var(--mtm-fs-md);
+}
+
+.bloc-etat {
+  .equation {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin: 0;
+
+    div {
+      padding: 10px 12px;
+      border: 1px solid var(--mtm-border);
+      border-radius: var(--mtm-radius-md);
+    }
+
+    dt {
+      color: var(--mtm-text-muted);
+      font-size: var(--mtm-fs-sm);
+    }
+
+    dd {
+      margin: 4px 0 0;
+      font-size: var(--mtm-fs-lg, 1.125rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &__total {
+      background: var(--mtm-primary-subtle);
+      border-color: transparent !important;
+    }
+  }
+
+  .saisie-solde {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+
+    label {
+      display: grid;
+      gap: 4px;
+      font-size: var(--mtm-fs-sm);
+      color: var(--mtm-text-muted);
+    }
+
+    input {
+      width: 220px;
+      padding: 8px 10px;
+      border: 1px solid var(--mtm-border);
+      border-radius: var(--mtm-radius-md);
+      background: var(--mtm-bg-surface);
+      color: var(--mtm-text);
+      font: inherit;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}
+
+.ecart {
+  padding: 6px 10px;
+  border-radius: var(--mtm-radius-md);
+
+  &.is-ok {
+    background: var(--mtm-success-bg);
+    color: var(--mtm-success);
+  }
+
+  &.is-ecart {
+    background: var(--mtm-error-bg);
+    color: var(--mtm-error);
+  }
+}
+
+td.is-ecart {
+  color: var(--mtm-error);
+  font-weight: 700;
+}
+
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+  gap: 16px;
+  align-items: start;
+  transition: opacity 0.15s;
+
+  &.is-chargement {
+    opacity: 0.55;
+  }
+}
+
+.table-pointage {
+  tbody tr {
+    cursor: pointer;
+  }
+
+  tr.is-choisie td {
+    background: var(--mtm-primary-subtle);
+  }
+
+  tr.ligne-saisie {
+    cursor: default;
+
+    td {
+      background: var(--mtm-bg-surface);
+    }
+  }
+}
+
+.sous-texte {
+  display: block;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs, 0.75rem);
+}
+
+.saisie-comptabilisation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 8px 0;
+
+  mat-form-field {
+    width: 200px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .aide {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.barre-pointage {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  font-size: var(--mtm-fs-sm);
+}
+
+.col-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.bouton-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mtm-text-muted);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--mtm-error-bg);
+    color: var(--mtm-error);
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.col-montant {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

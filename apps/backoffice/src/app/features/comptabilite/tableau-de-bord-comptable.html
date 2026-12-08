@@ -1,0 +1,340 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideGauge></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Tableau de bord comptable</h1>
+      <p class="page-header__subtitle">
+        L’essentiel de la comptabilité, en clair : ce que MTM a gagné, ce qui attend une
+        vérification, ce que l’on doit et ce qu’on nous doit. Tout vient des écritures validées par
+        la comptable.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (exercices().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun exercice comptable pour l’instant :
+        <a routerLink="/comptabilite/exercices">créez-le d’abord</a>.
+      </p>
+    </section>
+  } @else if (donnees(); as d) {
+    <div class="onglets" role="tablist" aria-label="Tableau de bord comptable">
+      @for (v of vues; track v.cle) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="vue() === v.cle"
+          [attr.aria-selected]="vue() === v.cle"
+          (click)="choisirVue(v.cle)"
+        >
+          {{ v.libelle }}
+          @if (v.cle === 'verifier' && aVerifier() > 0) {
+            <span class="pastille-onglet">{{ aVerifier() }}</span>
+          }
+        </button>
+      }
+    </div>
+
+    <div class="page-card filtres-etat">
+      <p class="etat__periode">
+        Chiffres au {{ d.periode.au | date: 'dd/MM/yyyy' }}, pièces validées seulement.
+      </p>
+    </div>
+
+    <section class="page-section etat" [class.is-chargement]="lecture()">
+      @switch (vue()) {
+        @case ('accueil') {
+          <dl class="resume-analytique">
+            <div class="resume-analytique__resultat" [class.is-perte]="d.accueil.resultat < 0">
+              <dt>{{ d.accueil.resultat < 0 ? 'Perte' : 'Ce que MTM a gagné' }}</dt>
+              <dd>{{ f(d.accueil.resultat) }}</dd>
+              @if (marge() !== null) {
+                <small>{{ marge() }} % du chiffre d’affaires</small>
+              }
+              @if (d.accueil.precedent; as pr) {
+                <small>Exercice {{ pr.code }} entier : {{ f(pr.resultat) }}</small>
+              }
+            </div>
+            <div>
+              <dt>Chiffre d’affaires</dt>
+              <dd>{{ f(d.accueil.chiffreAffaires) }}</dd>
+              @if (d.accueil.precedent; as pr) {
+                <small>Exercice {{ pr.code }} entier : {{ f(pr.chiffreAffaires) }}</small>
+              }
+            </div>
+            <div>
+              <dt>Argent disponible (banques et caisses)</dt>
+              <dd>{{ f(d.accueil.tresorerie) }}</dd>
+            </div>
+          </dl>
+          <h2 class="etat__titre">Produits, charges et résultat, mois par mois</h2>
+          @if (graphique(); as options) {
+            <div
+              echarts
+              [options]="options"
+              class="graphique-compta"
+              role="img"
+              aria-label="Produits, charges et résultat cumulé par mois"
+            ></div>
+          } @else {
+            <p class="etat-vide">Aucune écriture validée sur l’exercice.</p>
+          }
+          @if (d.accueil.parActivite.length > 0) {
+            <h2 class="etat__titre">Ce que rapporte chaque activité</h2>
+            @if (graphiqueActivites(); as options) {
+              <div
+                echarts
+                [options]="options"
+                class="graphique-compta"
+                [style.height.px]="hauteurActivites()"
+                role="img"
+                aria-label="Résultat de chaque activité"
+              ></div>
+            }
+            <details class="voir-tableau">
+              <summary>Voir en tableau</summary>
+              <ul class="liste-simple">
+                @for (a of d.accueil.parActivite; track a.code) {
+                  <li>
+                    <span>{{ a.intitule }}</span>
+                    <strong [class.negatif]="a.resultat < 0">{{ f(a.resultat) }}</strong>
+                  </li>
+                }
+              </ul>
+            </details>
+            <a class="lien-suite" routerLink="/comptabilite/analytique"
+              >Voir le détail par activité et par dossier<svg
+                lucideChevronRight
+                aria-hidden="true"
+              ></svg
+            ></a>
+          }
+        }
+        @case ('verifier') {
+          <ul class="points">
+            <li [class.is-ok]="d.aVerifier.brouillard.nombre === 0">
+              <ng-container
+                *ngTemplateOutlet="icone; context: { ok: d.aVerifier.brouillard.nombre === 0 }"
+              />
+              <span>
+                @if (d.aVerifier.brouillard.nombre === 0) {
+                  Toutes les pièces sont validées.
+                } @else {
+                  {{ d.aVerifier.brouillard.nombre }} pièce{{
+                    d.aVerifier.brouillard.nombre > 1 ? 's' : ''
+                  }}
+                  au brouillard ({{ f(d.aVerifier.brouillard.montant) }}) : elles ne comptent pas
+                  encore.
+                }
+              </span>
+              <a routerLink="/comptabilite/pieces" [queryParams]="{ statut: 'brouillard' }">Voir</a>
+            </li>
+            <li [class.is-ok]="d.aVerifier.evenementsEnErreur === 0">
+              <ng-container
+                *ngTemplateOutlet="icone; context: { ok: d.aVerifier.evenementsEnErreur === 0 }"
+              />
+              <span>
+                @if (d.aVerifier.evenementsEnErreur === 0) {
+                  Toutes les opérations de l’ERP passent en comptabilité.
+                } @else {
+                  {{ d.aVerifier.evenementsEnErreur }} opération{{
+                    d.aVerifier.evenementsEnErreur > 1 ? 's' : ''
+                  }}
+                  de l’ERP ne passe{{ d.aVerifier.evenementsEnErreur > 1 ? 'nt' : '' }} pas en
+                  comptabilité.
+                }
+                @if (d.aVerifier.evenementsATraiter > 0) {
+                  {{ d.aVerifier.evenementsATraiter }} autre{{
+                    d.aVerifier.evenementsATraiter > 1 ? 's' : ''
+                  }}
+                  en attente.
+                }
+              </span>
+              <a routerLink="/comptabilite/a-comptabiliser">Voir</a>
+            </li>
+            <li [class.is-ok]="d.aVerifier.etatsJustes && d.aVerifier.comptesSansRubrique === 0">
+              <ng-container
+                *ngTemplateOutlet="
+                  icone;
+                  context: { ok: d.aVerifier.etatsJustes && d.aVerifier.comptesSansRubrique === 0 }
+                "
+              />
+              <span>
+                @if (d.aVerifier.etatsJustes && d.aVerifier.comptesSansRubrique === 0) {
+                  Le bilan et le compte de résultat tombent juste.
+                } @else {
+                  Le bilan ou le compte de résultat ne tombe pas juste : à regarder avec la
+                  comptable.
+                }
+              </span>
+              <a routerLink="/comptabilite/etats-financiers">Voir</a>
+            </li>
+          </ul>
+        }
+        @case ('tiers') {
+          <div class="trois-colonnes">
+            <ng-container
+              *ngTemplateOutlet="
+                tiers;
+                context: {
+                  titre: 'Ce que l’on doit aux propriétaires',
+                  aide: 'Loyers et ventes encaissés pour eux, pas encore reversés.',
+                  bloc: d.tiers.proprietaires,
+                }
+              "
+            />
+            <ng-container
+              *ngTemplateOutlet="
+                tiers;
+                context: {
+                  titre: 'Ce que nous doivent les clients et locataires',
+                  aide: 'Factures et loyers appelés, pas encore payés.',
+                  bloc: d.tiers.clients,
+                }
+              "
+            />
+            <ng-container
+              *ngTemplateOutlet="
+                tiers;
+                context: {
+                  titre: 'Ce que l’on doit aux fournisseurs',
+                  aide: 'Factures reçues, pas encore réglées.',
+                  bloc: d.tiers.fournisseurs,
+                }
+              "
+            />
+          </div>
+          <a class="lien-suite" routerLink="/comptabilite/balance-agee"
+            >Voir depuis quand c’est dû (balance âgée)<svg
+              lucideChevronRight
+              aria-hidden="true"
+            ></svg
+          ></a>
+        }
+        @case ('mois') {
+          @if (d.finDeMois; as m) {
+            <p class="phrase-clef">
+              @if (m.statut === 'cloturee') {
+                {{ m.libelle }} est clôturé.
+              } @else if (m.peutFermer) {
+                Prochain mois à clôturer : {{ m.libelle }} (exercice {{ m.exercice }}). Il est prêt, les {{ m.total }} contrôles
+                sont au vert.
+              } @else {
+                Prochain mois à clôturer : {{ m.libelle }} (exercice {{ m.exercice }}). {{ m.verts }} contrôle{{
+                  m.verts > 1 ? 's' : ''
+                }}
+                sur {{ m.total }} au vert.
+              }
+            </p>
+            @if (m.attente) {
+              <p class="aide">{{ m.attente }}</p>
+            }
+            @if (m.aRegler.length > 0) {
+              <h2 class="etat__titre">Ce qu’il reste à régler</h2>
+              <ul class="points">
+                @for (r of m.aRegler; track r.libelle) {
+                  <li>
+                    <ng-container *ngTemplateOutlet="icone; context: { ok: false }" />
+                    <span
+                      ><strong>{{ r.libelle }}</strong> — {{ r.resume }}</span
+                    >
+                  </li>
+                }
+              </ul>
+            }
+            <a class="lien-suite" routerLink="/comptabilite/cloture-mois"
+              >Ouvrir la clôture du mois<svg lucideChevronRight aria-hidden="true"></svg
+            ></a>
+          } @else {
+            <p class="etat-vide">Aucun mois à clôturer pour l’instant.</p>
+          }
+        }
+        @case ('annee') {
+          <p class="phrase-clef">
+            Exercice {{ d.periode.exercice.code }} :
+            @if (d.bilan.statut === 'cloture') {
+              clôturé, les comptes sont arrêtés.
+            } @else {
+              {{ d.bilan.moisClotures }} mois clôturé{{ d.bilan.moisClotures > 1 ? 's' : '' }} sur
+              {{ d.bilan.moisTotal }}. Les chiffres bougeront jusqu’à la clôture.
+            }
+          </p>
+          <dl class="resume-analytique resume-analytique--trois">
+            <div class="resume-analytique__resultat" [class.is-perte]="d.bilan.resultat < 0">
+              <dt>Résultat</dt>
+              <dd>{{ f(d.bilan.resultat) }}</dd>
+              @if (d.bilan.precedent; as pr) {
+                <small>{{ pr.code }} : {{ f(pr.resultat) }}</small>
+              }
+            </div>
+            <div>
+              <dt>Chiffre d’affaires</dt>
+              <dd>{{ f(d.bilan.chiffreAffaires) }}</dd>
+              @if (d.bilan.precedent; as pr) {
+                <small>{{ pr.code }} : {{ f(pr.chiffreAffaires) }}</small>
+              }
+            </div>
+            <div>
+              <dt>Ce que possède MTM (total du bilan)</dt>
+              <dd>{{ f(d.bilan.totalBilan) }}</dd>
+            </div>
+            <div>
+              <dt>Capitaux propres</dt>
+              <dd>{{ f(d.bilan.capitauxPropres) }}</dd>
+            </div>
+            <div>
+              <dt>Dettes</dt>
+              <dd>{{ f(d.bilan.dettes) }}</dd>
+            </div>
+            <div>
+              <dt>Argent disponible</dt>
+              <dd>{{ f(d.bilan.tresorerie) }}</dd>
+            </div>
+          </dl>
+          <a class="lien-suite" routerLink="/comptabilite/etats-financiers"
+            >Voir le bilan et le compte de résultat complets<svg
+              lucideChevronRight
+              aria-hidden="true"
+            ></svg
+          ></a>
+        }
+      }
+    </section>
+
+    <ng-template #icone let-ok="ok">
+      @if (ok) {
+        <svg class="points__icone" lucideCircleCheck aria-label="En ordre"></svg>
+      } @else {
+        <svg class="points__icone" lucideCircleX aria-label="À voir"></svg>
+      }
+    </ng-template>
+
+    <ng-template #tiers let-titre="titre" let-aide="aide" let-bloc="bloc">
+      <section class="bloc-tiers">
+        <h2>{{ titre }}</h2>
+        <p class="bloc-tiers__total">{{ f(bloc.total) }}</p>
+        <p class="aide">
+          {{ aide }}
+          @if (bloc.nombre > 0) {
+            {{ bloc.nombre }} compte{{ bloc.nombre > 1 ? 's' : '' }}.
+          }
+        </p>
+        @if (bloc.premiers.length > 0) {
+          <ul class="liste-simple">
+            @for (t of bloc.premiers; track t.code) {
+              <li>
+                <span>{{ t.intitule }}</span>
+                <strong>{{ f(t.montant) }}</strong>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </ng-template>
+  }
+</div>

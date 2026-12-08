@@ -22,6 +22,7 @@ import {
   variationDite,
   type PeriodePreset,
 } from '../finances/finances-utils';
+import { SessionService } from '../../core/services/session.service';
 import { nombreFr } from '../../core/utils/format';
 
 /**
@@ -46,6 +47,8 @@ import { nombreFr } from '../../core/utils/format';
 export class VueDirection implements OnInit {
   private readonly api = inject(PilotageApiService);
   private readonly notify = inject(NotificationService);
+  /** Le lien vers le tableau de bord comptable ne s'affiche qu'à qui peut l'ouvrir. */
+  protected readonly voitComptabilite = inject(SessionService).hasPermission('comptabilite:consulter');
 
   protected readonly periodes = presets();
   protected readonly choix = signal<PeriodePreset>(this.periodes[0]);
@@ -133,6 +136,8 @@ export class VueDirection implements OnInit {
   protected readonly nbAlertes = computed(() => this.alertes().filter((a) => a.n > 0).length);
 
   protected fcfa = fcfa;
+  /** AAAA-MM-JJ → JJ/MM/AAAA */
+  protected jour = (iso: string) => iso.split('-').reverse().join('/');
   protected variation = variationDite;
 
   /** Une période précédente vide n'est ni une hausse ni une baisse : on le dit court, sans couleur. */

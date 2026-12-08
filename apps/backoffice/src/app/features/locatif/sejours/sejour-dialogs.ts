@@ -117,6 +117,8 @@ export class PaiementSejourDialog {
 
 export interface RestitutionCautionData {
   caution: number;
+  /** Les modes de paiement proposés : ils désignent la caisse ou la banque en comptabilité. */
+  modes: string[];
   /** Pièces dégradées entre l'entrée et la sortie : le motif de retenue le plus courant. */
   degradations: number;
 }
@@ -124,6 +126,7 @@ export interface RestitutionCautionData {
 export interface RestitutionCautionResultat {
   retenue?: number;
   justification?: string;
+  mode?: string;
 }
 
 /**
@@ -133,7 +136,15 @@ export interface RestitutionCautionResultat {
 @Component({
   selector: 'app-caution-sejour-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MoneyPipe],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+    MoneyPipe,
+  ],
   template: `
     <h2 mat-dialog-title>Restituer la caution</h2>
     <mat-dialog-content [formGroup]="form" class="caution-sejour">
@@ -152,6 +163,17 @@ export interface RestitutionCautionResultat {
         <mat-hint>0 : la caution est rendue en totalité.</mat-hint>
       </mat-form-field>
       <p class="caution-sejour__rendu">À rendre au client : <strong>{{ aRendre() | mtmMoney }}</strong></p>
+      @if (aRendre() > 0) {
+        <mat-form-field appearance="outline">
+          <mat-label>Rendue en</mat-label>
+          <mat-select formControlName="mode">
+            @for (mode of data.modes; track mode) {
+              <mat-option [value]="mode">{{ libellesModes[mode] }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>La caisse ou la banque, pour la comptabilité</mat-hint>
+        </mat-form-field>
+      }
       @if (retient()) {
         <mat-form-field appearance="outline">
           <mat-label>Justification de la retenue</mat-label>
@@ -178,9 +200,11 @@ export class CautionSejourDialog {
   private readonly formBuilder = inject(FormBuilder);
   protected readonly data = inject<RestitutionCautionData>(MAT_DIALOG_DATA);
 
+  protected readonly libellesModes = MODES_PAIEMENT;
   protected readonly form = this.formBuilder.nonNullable.group({
     retenue: [0 as number | null, [Validators.min(0), Validators.max(this.data.caution)]],
     justification: [''],
+    mode: [this.data.modes.includes('especes') ? 'especes' : (this.data.modes[0] ?? '')],
   });
 
   protected retient(): boolean {
@@ -192,7 +216,7 @@ export class CautionSejourDialog {
   }
 
   protected valider(): void {
-    const { retenue, justification } = this.form.getRawValue();
+    const { retenue, justification, mode } = this.form.getRawValue();
     const montant = Number(retenue ?? 0);
     if (this.form.invalid || montant > this.data.caution) {
       this.form.markAllAsTouched();
@@ -206,11 +230,73 @@ export class CautionSejourDialog {
     this.dialogRef.close({
       retenue: montant > 0 ? montant : undefined,
       justification: montant > 0 ? justification.trim() : undefined,
+      mode: montant < this.data.caution ? mode || undefined : undefined,
     });
   }
 
   static open(dialog: MatDialog, data: RestitutionCautionData): Observable<RestitutionCautionResultat | undefined> {
     return dialog.open(CautionSejourDialog, { width: '520px', maxWidth: 'calc(100vw - 32px)', data }).afterClosed();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Versement de la caution
+// ---------------------------------------------------------------------------
+
+export interface VersementCautionData {
+  caution: number;
+  modes: string[];
+}
+
+/** La caution reçue du voyageur : son mode de paiement désigne la caisse ou la banque en comptabilité. */
+@Component({
+  selector: 'app-versement-caution-sejour-dialog',
+  standalone: true,
+  imports: [ReactiveFormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatSelectModule, MoneyPipe],
+  template: `
+    <h2 mat-dialog-title>Caution reçue</h2>
+    <mat-dialog-content [formGroup]="form" class="caution-sejour">
+      <p class="caution-sejour__info">
+        Caution du séjour : <strong>{{ data.caution | mtmMoney }}</strong>.
+      </p>
+      <mat-form-field appearance="outline">
+        <mat-label>Reçue en</mat-label>
+        <mat-select formControlName="mode">
+          @for (mode of data.modes; track mode) {
+            <mat-option [value]="mode">{{ libellesModes[mode] }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>La caisse ou la banque, pour la comptabilité</mat-hint>
+      </mat-form-field>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-stroked-button type="button" mat-dialog-close>Annuler</button>
+      <button mat-flat-button color="primary" type="button" (click)="valider()" [disabled]="form.invalid">
+        Enregistrer
+      </button>
+    </mat-dialog-actions>
+  `,
+  styles: `
+    .caution-sejour { display: grid; gap: 4px; min-width: min(400px, calc(100vw - 96px)); }
+    .caution-sejour__info { margin: 0 0 8px; font-size: var(--mtm-fs-md); }
+  `,
+})
+export class VersementCautionSejourDialog {
+  private readonly dialogRef = inject(MatDialogRef<VersementCautionSejourDialog, { mode: string }>);
+  private readonly formBuilder = inject(FormBuilder);
+  protected readonly data = inject<VersementCautionData>(MAT_DIALOG_DATA);
+  protected readonly libellesModes = MODES_PAIEMENT;
+  protected readonly form = this.formBuilder.nonNullable.group({
+    mode: [this.data.modes.includes('especes') ? 'especes' : (this.data.modes[0] ?? ''), Validators.required],
+  });
+
+  protected valider(): void {
+    if (this.form.invalid) return;
+    this.dialogRef.close({ mode: this.form.getRawValue().mode });
+  }
+
+  static open(dialog: MatDialog, data: VersementCautionData): Observable<{ mode: string } | undefined> {
+    return dialog.open(VersementCautionSejourDialog, { width: '440px', maxWidth: 'calc(100vw - 32px)', data }).afterClosed();
   }
 }
 

@@ -21,6 +21,7 @@ export const NATURES_OPERATION = [
   'definitive',
   'avance',
   'remboursement',
+  'frais_proprietaire',
 ] as const;
 
 export class QueryPeriodeDto {
@@ -132,6 +133,11 @@ export class CreateOperationDto {
   @IsOptional()
   @IsUUID()
   compteId?: string;
+
+  /** Frais avancés pour un propriétaire (nature « frais_proprietaire ») : celui qui les rembourse. */
+  @IsOptional()
+  @IsUUID()
+  proprietaireId?: string;
 }
 
 export class UpdateOperationDto {
@@ -188,6 +194,10 @@ export class UpdateOperationDto {
   @IsOptional()
   @IsUUID()
   compteId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  proprietaireId?: string;
 }
 
 export class QueryOperationsDto {

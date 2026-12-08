@@ -1,0 +1,204 @@
+/* Paramètres de la comptabilité : rattachements, journaux, taxes, analytique, articles. Le reste vient de comptabilite.scss. */
+
+.tete-plan__chiffres .is-alerte {
+  border-color: var(--mtm-warning);
+  background: var(--mtm-warning-bg);
+
+  dd {
+    color: var(--mtm-warning);
+  }
+}
+
+.onglet-compteur {
+  margin-left: 2px;
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-warning);
+
+  .is-actif & {
+    background: var(--mtm-warning);
+    color: #fff;
+  }
+}
+
+/* Bandeau d'état des rattachements : orange s'il manque des comptes, vert sinon. */
+.alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  > svg {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: var(--mtm-warning);
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--mtm-fs-md);
+    line-height: 1.5;
+  }
+
+  &--success {
+    border-color: var(--mtm-success);
+    background: var(--mtm-success-bg);
+
+    > svg {
+      color: var(--mtm-success);
+    }
+  }
+}
+
+.filtre-rattacher {
+  justify-self: start;
+}
+
+.liste-aide {
+  max-width: 900px;
+  padding: 12px 20px 4px;
+}
+
+/* Texte d'aide et boutons au-dessus d'une liste. */
+.barre-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+
+  .aide {
+    flex: 1 1 420px;
+    max-width: 760px;
+  }
+
+  @media (max-width: 720px) {
+    .actions-ligne,
+    .actions-ligne button {
+      width: 100%;
+    }
+  }
+}
+
+/* Formulaire posé au-dessus de la liste, sans fenêtre. */
+.formulaire-parametre {
+  display: grid;
+  gap: 14px;
+  border-left: 4px solid var(--mtm-primary);
+
+  h2 {
+    margin: 0;
+    font-family: var(--mtm-font-display);
+    font-size: var(--mtm-fs-lg);
+  }
+
+  &__champs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 6px 14px;
+    align-items: start;
+
+    .large {
+      grid-column: span 2;
+    }
+
+    @media (max-width: 560px) {
+      grid-template-columns: minmax(0, 1fr);
+
+      .large {
+        grid-column: auto;
+      }
+    }
+  }
+}
+
+.table-parametres {
+  tbody td {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .sous-texte {
+    display: block;
+    margin-top: 1px;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+    font-weight: 400;
+  }
+
+  .code {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--mtm-primary-subtle);
+    color: var(--mtm-primary);
+    font-size: var(--mtm-fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compte-lie strong,
+  .proposition strong {
+    margin-right: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .proposition {
+    color: var(--mtm-text-muted);
+    font-style: italic;
+
+    strong {
+      color: var(--mtm-primary);
+      font-style: normal;
+    }
+  }
+
+  .col-court {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .col-nombre {
+    text-align: right;
+  }
+
+  .col-action {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  tr.is-inactif td {
+    color: var(--mtm-text-muted);
+  }
+
+  tr.is-sommeil .code {
+    background: var(--mtm-bg-hover);
+    color: var(--mtm-text-muted);
+  }
+}
+
+.actions-ligne--serre {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+/* Ligne en cours de rattachement : le choix du compte prend la place des colonnes. */
+.edition-ligne {
+  display: grid;
+  grid-template-columns: minmax(260px, 520px);
+  gap: 10px;
+  padding: 4px 0;
+
+  &--double {
+    grid-template-columns: minmax(260px, 420px) minmax(180px, 240px);
+  }
+
+  @media (max-width: 720px) {
+    &,
+    &--double {
+      grid-template-columns: minmax(220px, 1fr);
+    }
+  }
+}

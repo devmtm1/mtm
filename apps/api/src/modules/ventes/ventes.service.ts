@@ -22,6 +22,7 @@ import { UpdateDossierVenteDto } from './dto/update-dossier-vente.dto';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { CreatePublicReservationRequestDto } from './dto/create-public-reservation-request.dto';
 import { ConvertReservationRequestDto } from './dto/convert-reservation-request.dto';
+import { TiersService } from '../comptabilite/tiers.service';
 
 const ACTIVE_RESERVATION_STATUSES = ['active', 'prolongee'];
 
@@ -40,6 +41,7 @@ export class VentesService {
     private readonly notifications: InternalNotificationService,
     private readonly workflow: VentesWorkflowService,
     @Optional() private readonly alertes?: NotificationsService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   private async assertMandatExclusivity(
@@ -222,6 +224,8 @@ export class VentesService {
       });
       return created;
     });
+    // L'acheteur devient un client : son compte tiers (CLI…) est créé s'il n'en a pas.
+    await this.tiers?.assurerSansBloquer('client', dossier.prospectId);
     return this.findOne(dossier.id, {
       id: 'system',
       roles: ['administrateur'],
@@ -426,6 +430,7 @@ export class VentesService {
         referenceInterne: `DV-${randomUUID().slice(0, 8).toUpperCase()}`,
       },
     });
+    await this.tiers?.assurerSansBloquer('client', dossier.prospectId, user.id);
 
     if (dossier.prixVente !== null && Number(dossier.prixVente) > 0) {
       const echeanceCount = await this.workflow.getDefaultEcheanceCount();

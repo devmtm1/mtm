@@ -1,0 +1,103 @@
+/* L'exercice en cours, dans l'en-tête de l'espace Comptabilité. */
+:host {
+  display: contents;
+}
+
+.exercice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-card-bg);
+  color: var(--mtm-text-dark);
+  font-family: inherit;
+  font-size: var(--mtm-fs-sm);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--mtm-primary-medium);
+    background: var(--mtm-bg-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mtm-primary);
+    outline-offset: 2px;
+  }
+
+  &--vide {
+    color: var(--mtm-warning);
+    font-weight: 600;
+  }
+}
+
+.exercice__point {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mtm-success);
+  flex-shrink: 0;
+
+  &--cloture {
+    background: var(--mtm-text-muted);
+  }
+}
+
+.exercice__texte {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+
+  strong {
+    font-weight: 700;
+    color: var(--mtm-primary);
+  }
+}
+
+.exercice__etiquette {
+  color: var(--mtm-text-muted);
+}
+
+.exercice__statut {
+  padding: 1px 8px;
+  border-radius: var(--mtm-radius-pill);
+  background: var(--mtm-bg-surface);
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+}
+
+.exercice__chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--mtm-text-muted);
+}
+
+/* Écran étroit : l'essentiel seulement, l'année. */
+@media (max-width: 720px) {
+  .exercice__etiquette,
+  .exercice__statut {
+    display: none;
+  }
+}
+
+/* Peu de place dans l'en-tête : le point vert dit déjà « ouvert », puis le mot « Exercice » s'efface. */
+@media (max-width: 1440px) {
+  .exercice__statut {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .exercice__etiquette {
+    display: none;
+  }
+}

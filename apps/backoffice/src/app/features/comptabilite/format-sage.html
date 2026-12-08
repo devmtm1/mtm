@@ -1,0 +1,172 @@
+<div class="compta-page">
+  <header class="page-header">
+    <div>
+      <a class="back-link" routerLink="/comptabilite/sage"
+        ><svg lucideArrowLeft aria-hidden="true"></svg>Retour aux échanges avec Sage</a
+      >
+      <h1 class="page-header__title">Format du fichier pour Sage</h1>
+      <p class="page-header__subtitle">
+        Le fichier d’écritures suit ces réglages. Dans Sage, l’expert-comptable crée un format
+        d’import paramétrable avec les mêmes colonnes, dans le même ordre.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 520px"></div>
+  } @else if (lu(); as l) {
+    <form class="page-card formulaire-compte" [formGroup]="form" (ngSubmit)="enregistrer()">
+      <div class="formulaire-compte__entete">
+        <h2>Les colonnes, dans l’ordre</h2>
+        <p class="aide">
+          @if (l.parDefaut) {
+            Réglages par défaut, à confirmer avec l’expert-comptable sur sa version de Sage.
+          } @else if (l.modifieLe) {
+            Modifié le {{ l.modifieLe | date: 'dd/MM/yyyy à HH:mm' }}.
+          }
+        </p>
+      </div>
+
+      <ol class="colonnes-sage">
+        @for (c of colonnes(); track c; let i = $index, premier = $first, dernier = $last) {
+          <li>
+            <span class="colonnes-sage__rang">{{ i + 1 }}</span>
+            <span class="colonnes-sage__nom">{{ libelle(c) }}</span>
+            @if (peutParametrer) {
+              <button
+                mat-icon-button
+                type="button"
+                [disabled]="premier"
+                (click)="deplacer(i, -1)"
+                [attr.aria-label]="'Monter ' + libelle(c)"
+              >
+                <svg lucideArrowUp aria-hidden="true"></svg>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                [disabled]="dernier"
+                (click)="deplacer(i, 1)"
+                [attr.aria-label]="'Descendre ' + libelle(c)"
+              >
+                <svg lucideArrowDown aria-hidden="true"></svg>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                (click)="retirer(i)"
+                [attr.aria-label]="'Retirer ' + libelle(c)"
+              >
+                <svg lucideX aria-hidden="true"></svg>
+              </button>
+            }
+          </li>
+        }
+      </ol>
+      @if (peutParametrer && restantes().length > 0) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ajout-colonne">
+          <mat-label>Ajouter une colonne</mat-label>
+          <mat-select
+            [value]="null"
+            (selectionChange)="ajouter($event.value); $event.source.value = null"
+          >
+            @for (c of restantes(); track c.code) {
+              <mat-option [value]="c.code">{{ c.libelle }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (probleme(); as p) {
+        <p class="alerte-format" role="alert">{{ p }}</p>
+      }
+
+      <div class="formulaire-compte__grille">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Séparateur des colonnes</mat-label>
+          <mat-select formControlName="separateur">
+            @for (s of l.choix.separateurs; track s) {
+              <mat-option [value]="s">{{ separateurs[s] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Dates</mat-label>
+          <mat-select formControlName="formatDate">
+            @for (d of l.choix.formatsDate; track d) {
+              <mat-option [value]="d">{{ formatsDate[d] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Décimales des montants</mat-label>
+          <mat-select formControlName="separateurDecimal">
+            <mat-option value=",">Virgule (1250,50)</mat-option>
+            <mat-option value=".">Point (1250.50)</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Longueur des numéros de compte</mat-label>
+          <input matInput formControlName="longueurCompte" inputmode="numeric" maxlength="2" />
+          @if (form.controls.longueurCompte.invalid) {
+            <mat-error>Un nombre de 4 à 13, ou vide</mat-error>
+          } @else {
+            <mat-hint>Vide : tels quels. 8 : 4011 devient 40110000</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Encodage</mat-label>
+          <mat-select formControlName="encodage">
+            <mat-option value="windows-1252"
+              >ANSI (Windows-1252), le plus courant pour Sage</mat-option
+            >
+            <mat-option value="utf-8">UTF-8</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <fieldset class="options-compte">
+        <legend>Options</legend>
+        <label class="option-compte">
+          <input type="checkbox" formControlName="entete" />
+          <span>
+            <strong>Première ligne avec le nom des colonnes</strong>
+            <small>À cocher seulement si le format de Sage saute la première ligne.</small>
+          </span>
+        </label>
+        <label class="option-compte">
+          <input type="checkbox" formControlName="tronquerTextes" />
+          <span>
+            <strong>Couper les textes trop longs</strong>
+            <small
+              >Libellé à {{ l.longueurs.libelle }} caractères, référence à
+              {{ l.longueurs.reference }} : les longueurs usuelles de Sage 100, à vérifier.</small
+            >
+          </span>
+        </label>
+      </fieldset>
+
+      @if (peutParametrer) {
+        <div class="formulaire-compte__pied">
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="occupe() || form.pristine || !!probleme() || form.invalid"
+          >
+            Enregistrer
+          </button>
+          <div class="formulaire-compte__secondaires">
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="occupe()"
+              (click)="revenirAuxReglagesParDefaut()"
+            >
+              Revenir aux réglages par défaut
+            </button>
+          </div>
+        </div>
+      }
+    </form>
+  }
+</div>

@@ -78,6 +78,7 @@ model User {
   prospectsCommercial      Prospect[]             @relation("ProspectCommercial")
   clientProspectId         String?                @unique
   clientProspect           Prospect?              @relation("ProspectClientUser", fields: [clientProspectId], references: [id], onDelete: SetNull)
+  compteTiers              CompteTiers?           @relation("CompteTiersSalarie")
   dossiersVenteResponsable DossierVente[]         @relation("DossierVenteCommercial")
   protocolesCrees          ProtocoleDossier[]     @relation("ProtocoleCreator")
   protocolesFichiers       ProtocoleFichier[]     @relation("ProtocoleFichierCreator")
@@ -143,6 +144,9 @@ model User {
   reversementsCrees            ReversementProprietaire[] @relation("ReversementCreePar")
   reversementsAutorises        ReversementProprietaire[] @relation("ReversementAutorisePar")
   reversementsPayes            ReversementProprietaire[] @relation("ReversementPayePar")
+  reversementsLoyersCrees      ReversementLoyer[]        @relation("ReversementLoyerCreePar")
+  reversementsLoyersAutorises  ReversementLoyer[]        @relation("ReversementLoyerAutorisePar")
+  reversementsLoyersPayes      ReversementLoyer[]        @relation("ReversementLoyerPayePar")
   remboursementsCrees          DemandeRemboursement[]    @relation("RemboursementCreePar")
   remboursementsDecides        DemandeRemboursement[]    @relation("RemboursementDecidePar")
   paiementsChantierEnregistres PaiementChantier[]        @relation("PaiementChantierEnregistrePar")
@@ -195,6 +199,8 @@ model Proprietaire {
   immeubles     ImmeubleLocatif[]
   clientUser    User?                     @relation("ProprietaireClientUser")
   reversements  ReversementProprietaire[]
+  reversementsLoyers ReversementLoyer[]
+  compteTiers   CompteTiers?
 
   @@index([lastName, firstName])
   @@map("proprietaires")
@@ -737,6 +743,7 @@ model ReservationRequest {
 
 model Prospect {
   id                            String    @id @default(uuid())
+  compteTiers                   CompteTiers?
   /**
    * Référence lisible attribuée à la création : P-2026-0007.
    */
@@ -1673,9 +1680,10 @@ model Locataire {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  baux       BailLocatif[]
-  sejours    SejourLocatif[]
-  clientUser User?           @relation("LocataireClientUser")
+  baux        BailLocatif[]
+  sejours     SejourLocatif[]
+  clientUser  User?           @relation("LocataireClientUser")
+  compteTiers CompteTiers?
 
   @@index([lastName, firstName])
   @@map("locataires")
@@ -1983,6 +1991,8 @@ model MouvementCaution {
   montant       Decimal  @db.Decimal(15, 2)
   date          DateTime @default(now())
   justification String?
+  /// Mode de paiement d'un versement ou d'un remboursement : il désigne la caisse ou la banque en comptabilité.
+  modePaiement  String?
 
   recordedById String?
   recordedBy   User?    @relation("MouvementCautionRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
@@ -2096,6 +2106,9 @@ model SejourLocatif {
    */
   cautionStatut        String    @default("non_versee")
   cautionVerseeLe      DateTime?
+  /// Modes de paiement du versement et de la restitution : ils désignent la caisse ou la banque en comptabilité.
+  cautionVerseeMode    String?
+  cautionRestitueeMode String?
   cautionRetenue       Decimal?  @db.Decimal(15, 2)
   cautionJustification String?
   cautionRestitueeLe   DateTime?
@@ -2564,6 +2577,9 @@ model IntervenantChantier {
    */
   statut         String    @default("engage")
   notes          String?
+  /// La fiche fournisseur, et donc le compte tiers FRS, de ce prestataire : partagée d'un chantier à l'autre.
+  fournisseurId  String?
+  fournisseur    Fournisseur? @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2571,6 +2587,7 @@ model IntervenantChantier {
   depenses DepenseChantier[]
 
   @@index([projetId, statut])
+  @@index([fournisseurId])
   @@map("intervenants_chantier")
 }
 
@@ -2981,14 +2998,19 @@ model CompteTresorerie {
   /// Les mouvements antérieurs ne comptent pas dans le solde.
   dateSoldeInitial DateTime @default(now()) @db.Date
   actif            Boolean  @default(true)
+  /// Son compte de classe 5 dans le plan comptable (rattachement fait par la comptabilité).
+  compteGeneralNumero String?        @unique
+  compteGeneral    CompteGeneral?    @relation(fields: [compteGeneralNumero], references: [numero], onDelete: Restrict)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  journal          JournalComptable?
   operations       OperationFinanciere[]
   mouvementsSortie MouvementFonds[]      @relation("MouvementFondsSource")
   mouvementsEntree MouvementFonds[]      @relation("MouvementFondsDestination")
   cloturesCaisse   ClotureCaisse[]
   releves          ReleveLigne[]
+  etatsRapprochement EtatRapprochementBancaire[]
 
   @@map("comptes_tresorerie")
 }
@@ -3106,6 +3128,40 @@ model ReversementProprietaire {
   @@index([statut])
   @@index([datePaiement])
   @@map("reversements_proprietaire")
+}
+
+/// Reversement des loyers à un propriétaire : MTM encaisse les loyers et les séjours de ses biens, retient ses honoraires
+/// de gestion (et leur TVA), puis lui reverse le reste. Même cycle que pour les ventes : demandé, autorisé, payé avec sa
+/// preuve. Le paiement devient une pièce comptable qui solde le compte du propriétaire.
+model ReversementLoyer {
+  id                String       @id @default(uuid())
+  numeroSeq         Int          @unique @default(autoincrement())
+  proprietaireId    String
+  proprietaire      Proprietaire @relation(fields: [proprietaireId], references: [id], onDelete: Restrict)
+  montant           Decimal      @db.Decimal(15, 2)
+  motif             String
+  /// en_attente | autorise | paye | rejete
+  statut            String       @default("en_attente")
+  modePaiement      String?
+  reference         String?
+  datePaiement      DateTime?    @db.Date
+  justificatifKey   String?
+  justificatifType  String?
+  motifRejet        String?
+  createdById       String
+  createdBy         User         @relation("ReversementLoyerCreePar", fields: [createdById], references: [id], onDelete: Restrict)
+  autoriseParId     String?
+  autorisePar       User?        @relation("ReversementLoyerAutorisePar", fields: [autoriseParId], references: [id], onDelete: SetNull)
+  autoriseLe        DateTime?
+  motifAutorisation String?
+  payeParId         String?
+  payePar           User?        @relation("ReversementLoyerPayePar", fields: [payeParId], references: [id], onDelete: SetNull)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([proprietaireId])
+  @@index([statut])
+  @@map("reversements_loyers")
 }
 
 /// Désistement d'un client : retenue sur l'avance, remboursement du solde dans un délai.
@@ -3243,6 +3299,7 @@ model ReleveLigne {
   rapprocheParId   String?
   rapprochePar     User?            @relation("ReleveRapprochePar", fields: [rapprocheParId], references: [id], onDelete: SetNull)
   rapprocheLe      DateTime?
+  pointage         PointageBancaire?
 
   @@unique([compteId, empreinte])
   @@index([compteId, date])
@@ -3543,6 +3600,8 @@ model Materiel {
   entretiens MaterielEntretien[]
   fichiers   MaterielFichier[]
   lignesInventaire MaterielInventaireLigne[]
+  /// Sa fiche d'immobilisation en comptabilité, s'il est amorti.
+  immobilisation   Immobilisation?
 
   @@index([categorie])
   @@index([statut])
@@ -3708,4 +3767,762 @@ model VisiteTerrainFichier {
 
   @@index([visiteId, role])
   @@map("visites_terrain_fichiers")
+}
+
+// ============================================================================
+// Comptabilité générale SYSCOHADA révisé — étape 1 : exercices et périodes
+// ============================================================================
+
+/// Un exercice comptable (en principe l'année civile, du 1er janvier au 31 décembre).
+/// Découpé en périodes mensuelles ; une écriture ne peut être passée que dans un mois ouvert.
+model ExerciceComptable {
+  id           String    @id @default(uuid())
+  /// Code court, unique : « 2026 », ou « 2026-2027 » pour un exercice à cheval.
+  code         String    @unique
+  libelle      String
+  debut        DateTime  @db.Date
+  fin          DateTime  @db.Date
+  /// ouvert | cloture : clôturé, l'exercice refuse toute écriture (étape 16)
+  statut       String    @default("ouvert")
+  clotureLe    DateTime?
+  clotureParId String?
+  /// Le résultat arrêté à la clôture (produits moins charges, classes 6 à 8) : positif, un bénéfice.
+  resultat     Decimal?  @db.Decimal(15, 2)
+  /// La pièce des à-nouveaux écrite dans l'exercice suivant à la clôture.
+  aNouveauxPieceId   String?
+  /// La pièce d'affectation du résultat, passée après l'assemblée.
+  affectationPieceId String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  periodes  PeriodeComptable[]
+  compteurs CompteurJournal[]
+  pieces    PieceComptable[]
+  archiveEtats EtatsFinanciersArchive?
+  exportsSage       ExportSage[]
+  comparaisonsSage  ComparaisonSage[]
+
+  @@index([debut])
+  @@map("compta_exercices")
+}
+
+/// Les états financiers définitifs d’un exercice clôturé (étape 17), figés tels qu’ils ont été arrêtés : le contenu
+/// (texte JSON, gardé à l’octet près) et son empreinte SHA-256, recalculée à chaque lecture pour prouver qu’il n’a pas bougé.
+model EtatsFinanciersArchive {
+  id           String            @id @default(uuid())
+  exerciceId   String            @unique
+  exercice     ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  contenu      String            @db.Text
+  empreinte    String
+  archiveParId String?
+  createdAt    DateTime          @default(now())
+
+  @@map("compta_etats_archives")
+}
+
+/// Le format du fichier d'écritures pour Sage 100 (étape 19) : une seule ligne, « principal ». Sage lit ce fichier
+/// avec un format d'import paramétrable qui reprend les mêmes colonnes, dans le même ordre.
+model FormatExportSage {
+  id                String   @id @default("principal")
+  /// Les colonnes, dans l'ordre, séparées par des virgules : journal, date, piece, reference, compte, tiers…
+  colonnes          String
+  /// Le séparateur des colonnes : « ; », « , », ou « tab ».
+  separateur        String   @default(";")
+  /// JJMMAA | JJMMAAAA | JJ/MM/AAAA | AAAA-MM-JJ
+  formatDate        String   @default("JJ/MM/AAAA")
+  /// « , » ou « . »
+  separateurDecimal String   @default(",")
+  /// Une première ligne avec le nom des colonnes.
+  entete            Boolean  @default(false)
+  /// Les numéros de compte complétés par des zéros à droite jusqu'à cette longueur (plan Sage à longueur fixe), ou null.
+  longueurCompte    Int?
+  /// windows-1252 (ANSI, ce que lit Sage en général) ou utf-8.
+  encodage          String   @default("windows-1252")
+  /// Couper le libellé et la référence aux longueurs usuelles de Sage 100.
+  tronquerTextes    Boolean  @default(true)
+  modifieParId      String?
+  updatedAt         DateTime @updatedAt
+
+  @@map("compta_format_sage")
+}
+
+/// Un fichier d'écritures sorti pour Sage (étape 19) : la période, les journaux, ce qu'il contient et son empreinte,
+/// pour ne pas importer deux fois la même période dans Sage pendant la marche en parallèle.
+model ExportSage {
+  id            String            @id @default(uuid())
+  exerciceId    String
+  exercice      ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  du            DateTime          @db.Date
+  au            DateTime          @db.Date
+  /// Les codes des journaux exportés, séparés par des virgules ; null : tous.
+  journaux      String?
+  aNouveaux     Boolean           @default(false)
+  nombrePieces  Int
+  nombreLignes  Int
+  totalDebit    Decimal           @db.Decimal(15, 2)
+  totalCredit   Decimal           @db.Decimal(15, 2)
+  nomFichier    String
+  empreinte     String
+  creeParId     String?
+  createdAt     DateTime          @default(now())
+
+  @@index([exerciceId, du])
+  @@map("compta_exports_sage")
+}
+
+/// La comparaison de la balance de l'ERP avec celle de Sage à la fin d'un mois (étape 19). On garde chaque essai ; le
+/// dernier d'un mois fait foi.
+model ComparaisonSage {
+  id               String            @id @default(uuid())
+  exerciceId       String
+  exercice         ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  /// AAAA-MM
+  mois             String
+  nomFichier       String
+  comptesCompares  Int
+  ecarts           Int
+  /// La somme des écarts, en valeur absolue.
+  totalEcart       Decimal           @db.Decimal(15, 2)
+  /// Le détail, en JSON : les comptes en écart, les lignes refusées du fichier.
+  detail           String            @db.Text
+  creeParId        String?
+  createdAt        DateTime          @default(now())
+
+  @@index([exerciceId, mois])
+  @@map("compta_comparaisons_sage")
+}
+
+/// Les soldes d'un mois clôturé, par compte et par tiers (étape 15) : les écritures validées du mois, additionnées une
+/// fois pour toutes à la clôture et effacées à la réouverture. Les états les reprennent au lieu de relire chaque ligne.
+model SoldeMensuel {
+  id           String           @id @default(uuid())
+  periodeId    String
+  periode      PeriodeComptable @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  compteNumero String
+  /// Le compte tiers de la ligne (vide sur un compte sans tiers).
+  tiersId      String?
+  debit        Decimal          @db.Decimal(15, 2)
+  credit       Decimal          @db.Decimal(15, 2)
+  createdAt    DateTime         @default(now())
+
+  @@index([periodeId])
+  @@index([compteNumero])
+  @@map("compta_soldes_mensuels")
+}
+
+/// Un mois de l'exercice. Clôturé : plus aucune écriture ne peut y être passée ni modifiée.
+model PeriodeComptable {
+  id               String            @id @default(uuid())
+  exerciceId       String
+  exercice         ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Cascade)
+  /// 1 pour le premier mois de l'exercice.
+  numero           Int
+  /// « Janvier 2026 »
+  libelle          String
+  debut            DateTime          @db.Date
+  fin              DateTime          @db.Date
+  /// ouverte | cloturee
+  statut           String            @default("ouverte")
+  clotureeLe       DateTime?
+  clotureeParId    String?
+  /// Motif de la dernière réouverture, consigné aussi dans l'historique des actions.
+  motifReouverture String?
+  /// Quand les soldes du mois ont été gardés (à la clôture) ; vide sinon : les états relisent alors ses écritures.
+  soldesGardesLe   DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  pieces PieceComptable[]
+  soldes SoldeMensuel[]
+
+  @@unique([exerciceId, numero])
+  @@index([debut, fin])
+  @@map("compta_periodes")
+}
+
+/// Un compte du plan comptable général (SYSCOHADA révisé). Le numéro porte la classe et la place dans le plan ; un compte
+/// qui a des sous-comptes est un compte de total. Un compte mouvementé ne se supprime pas : il se met en sommeil.
+model CompteGeneral {
+  id                    String   @id @default(uuid())
+  /// « 4731 », « 521100 » : des chiffres seulement, le premier est la classe.
+  numero                String   @unique
+  intitule              String
+  classe                Int
+  /// capitaux | immobilisation | amortissement | stock | fournisseur | client | salarie | tiers | banque | caisse | tresorerie | charge | produit | hors_bilan | aucune
+  nature                String
+  /// Regroupe des comptes de tiers (clients, fournisseurs, mandants…).
+  collectif             Boolean  @default(false)
+  /// Ses lignes se rapprochent une à une (lettrage).
+  lettrable             Boolean  @default(false)
+  /// aucun | solde | detail : ce qui passe à l'exercice suivant.
+  reportANouveau        String   @default("solde")
+  /// Une section analytique est exigée à la saisie (classes 6 et 7, à partir de l'étape des sections).
+  analytiqueObligatoire Boolean  @default(false)
+  /// Rubrique des états financiers imposée par la fiche (« BJ », ou « BJ/DK » : débiteur / créditeur). Vide : celle
+  /// du référentiel SYSCOHADA, déduite du numéro (étape 17).
+  rubrique              String?
+  /// actif | sommeil
+  statut                String   @default("actif")
+  /// syscohada (plan de référence) | import (plan du cabinet) | saisie (créé dans l'ERP)
+  origine               String   @default("saisie")
+  createdById           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  journaux         JournalComptable[]
+  tiers            CompteTiers[]
+  collectifsTiers  CollectifTiers[]
+  taxes            CodeTaxe[]
+  articles         ArticleComptable[]
+  rattachements    RattachementCategorie[]
+  comptesTresorerie CompteTresorerie[]
+  lignes            LigneEcriture[]
+  regles            RegleComptabilisation[]
+  lettrages         LettrageComptable[]
+
+  @@index([classe])
+  @@map("compta_comptes")
+}
+
+/// Un journal : VT, HA, BQ1, CA1, OD… Un journal de trésorerie suit un compte de classe 5, et le compte de trésorerie
+/// de l'ERP (caisse, banque, Wave) qui l'alimente. Les pièces s'y numérotent sans trou, exercice par exercice.
+model JournalComptable {
+  id                 String            @id @default(uuid())
+  /// « BQ1 » : lettres majuscules et chiffres, 6 au plus.
+  code               String            @unique
+  intitule           String
+  /// achats | ventes | tresorerie | operations_diverses | a_nouveaux
+  type               String
+  /// Compte de classe 5 du journal de trésorerie.
+  compteNumero       String?
+  compte             CompteGeneral?    @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  compteTresorerieId String?           @unique
+  compteTresorerie   CompteTresorerie? @relation(fields: [compteTresorerieId], references: [id], onDelete: SetNull)
+  /// actif | sommeil
+  statut             String            @default("actif")
+  createdById        String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  compteurs CompteurJournal[]
+  pieces    PieceComptable[]
+  modeles   ModeleSaisie[]
+  regles    RegleComptabilisation[]
+
+  @@map("compta_journaux")
+}
+
+/// Le dernier numéro de pièce attribué dans un journal pour un exercice.
+model CompteurJournal {
+  journalId  String
+  journal    JournalComptable  @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  exerciceId String
+  exercice   ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  dernier    Int               @default(0)
+  updatedAt  DateTime          @updatedAt
+
+  @@id([journalId, exerciceId])
+  @@map("compta_compteurs_journaux")
+}
+
+/// Un code taxe : son taux et le compte de classe 4 où elle s'enregistre. La loi change le taux, pas le logiciel.
+model CodeTaxe {
+  id           String             @id @default(uuid())
+  code         String             @unique
+  intitule     String
+  /// tva_collectee | tva_deductible | retenue
+  type         String
+  /// En pour cent : 18.00
+  taux         Decimal            @db.Decimal(5, 2)
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  /// actif | sommeil
+  statut       String             @default("actif")
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  articles ArticleComptable[]
+  regles   RegleComptabilisation[]
+
+  @@map("compta_taxes")
+}
+
+/// Une section analytique : l'activité de MTM à laquelle une charge ou un produit se rapporte.
+model SectionAnalytique {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  intitule    String
+  /// Activité de l'ERP qui l'alimente : vente | locatif | demarches | construction | general.
+  activite    String?
+  /// actif | sommeil
+  statut      String   @default("actif")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rattachements RattachementCategorie[]
+  articles      ArticleComptable[]
+  lignes        LigneEcriture[]
+  regles        RegleComptabilisation[]
+  immobilisations Immobilisation[]
+
+  @@map("compta_sections")
+}
+
+/// Le compte comptable d'une catégorie de dépense (classe 6) ou de recette (classe 7) du module Finances.
+model RattachementCategorie {
+  id           String             @id @default(uuid())
+  /// depense | recette
+  sens         String
+  /// Le code de la catégorie dans Finances : « loyer_bureaux ».
+  categorie    String
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  modifieParId String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([sens, categorie])
+  @@map("compta_rattachements_categories")
+}
+
+/// Une prestation facturée (honoraires de gestion, mission, commission…) : son compte de produit, sa taxe et sa
+/// section. Personne ne choisit un compte en facturant.
+model ArticleComptable {
+  id           String             @id @default(uuid())
+  code         String             @unique
+  intitule     String
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  taxeId       String?
+  taxe         CodeTaxe?          @relation(fields: [taxeId], references: [id], onDelete: Restrict)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  /// actif | sommeil
+  statut       String             @default("actif")
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@map("compta_articles")
+}
+
+/// Le compte d'un tiers (client, locataire, propriétaire, fournisseur, salarié) : un code stable, CLI00001, LOC00012…,
+/// attribué une fois pour toutes, et le lien vers sa fiche dans l'ERP. Ses écritures passent sur le compte collectif
+/// de son type (411, 4731, 401…), sauf s'il en a un en propre.
+model CompteTiers {
+  id                    String         @id @default(uuid())
+  code                  String         @unique
+  /// client | locataire | proprietaire | fournisseur | salarie
+  type                  String
+  /// Le nom à la création, tenu à jour par la synchronisation : sert à la recherche, et reste si la fiche disparaît.
+  intitule              String
+  /// Compte collectif propre à ce tiers ; sinon, celui de son type.
+  compteCollectifNumero String?
+  compteCollectif       CompteGeneral? @relation(fields: [compteCollectifNumero], references: [numero], onDelete: Restrict)
+  proprietaireId        String?        @unique
+  proprietaire          Proprietaire?  @relation(fields: [proprietaireId], references: [id], onDelete: SetNull)
+  locataireId           String?        @unique
+  locataire             Locataire?     @relation(fields: [locataireId], references: [id], onDelete: SetNull)
+  prospectId            String?        @unique
+  prospect              Prospect?      @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  userId                String?        @unique
+  user                  User?          @relation("CompteTiersSalarie", fields: [userId], references: [id], onDelete: SetNull)
+  fournisseurId         String?        @unique
+  fournisseur           Fournisseur?   @relation(fields: [fournisseurId], references: [id], onDelete: SetNull)
+  /// Conditions de règlement : délai en jours et mode habituel.
+  delaiReglementJours   Int?
+  modeReglement         String?
+  /// actif | sommeil
+  statut                String         @default("actif")
+  createdById           String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  lignes    LigneEcriture[]
+  regles    RegleComptabilisation[]
+  lettrages LettrageComptable[]
+
+  @@index([type])
+  @@index([intitule])
+  @@map("compta_tiers")
+}
+
+/// Le dernier numéro attribué pour un type de tiers : les codes ne se réutilisent jamais.
+model CompteurTiers {
+  type      String   @id
+  dernier   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("compta_compteurs_tiers")
+}
+
+/// Le compte collectif d'un type de tiers : 4111 pour les clients, 4731 pour les propriétaires…
+model CollectifTiers {
+  type         String        @id
+  compteNumero String
+  compte       CompteGeneral @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  modifieParId String?
+  updatedAt    DateTime      @updatedAt
+
+  @@map("compta_collectifs_tiers")
+}
+
+/// Un fournisseur de MTM : jusqu'ici, un simple nom tapé dans les dépenses.
+model Fournisseur {
+  id          String       @id @default(uuid())
+  nom         String
+  /// Numéro d'identification nationale des entreprises et associations (Sénégal).
+  ninea       String?
+  rccm        String?
+  telephone   String?
+  email       String?
+  adresse     String?
+  notes       String?
+  /// actif | sommeil
+  statut      String       @default("actif")
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  compteTiers  CompteTiers?
+  /// Les prestataires de chantier rattachés à cette fiche (un même maçon sur plusieurs chantiers).
+  intervenants IntervenantChantier[]
+
+  @@index([nom])
+  @@index([ninea])
+  @@map("fournisseurs")
+}
+
+/// Une pièce comptable : une opération passée dans un journal, à une date, en lignes de débit et de crédit qui
+/// s'équilibrent. Au brouillard, elle se corrige librement ; validée, elle reçoit son numéro et ne se modifie plus (la
+/// base elle-même le refuse) : une erreur se corrige par une contre-passation.
+model PieceComptable {
+  id                   String            @id @default(uuid())
+  journalId            String
+  journal              JournalComptable  @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  exerciceId           String
+  exercice             ExerciceComptable @relation(fields: [exerciceId], references: [id], onDelete: Restrict)
+  periodeId            String
+  periode              PeriodeComptable  @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  date                 DateTime          @db.Date
+  /// Attribué à la validation : 1, 2, 3… sans trou, par journal et par exercice.
+  numero               Int?
+  /// brouillard | validee
+  statut               String            @default("brouillard")
+  libelle              String
+  /// La référence du document d'origine : numéro de facture, de chèque, de reçu.
+  reference            String?
+  totalDebit           Decimal           @default(0) @db.Decimal(15, 2)
+  totalCredit          Decimal           @default(0) @db.Decimal(15, 2)
+  justificatifKey      String?
+  justificatifType     String?
+  justificatifNom      String?
+  /// La pièce que celle-ci contre-passe : une pièce ne se contre-passe qu'une fois.
+  contrePasseDeId      String?           @unique
+  contrePasseDe        PieceComptable?   @relation("ContrePassation", fields: [contrePasseDeId], references: [id], onDelete: Restrict)
+  contrePassePar       PieceComptable?   @relation("ContrePassation")
+  motifContrePassation String?
+  /// Une régularisation de fin d'exercice (charge à payer, produit constaté d'avance…) à extourner au premier jour
+  /// de l'exercice suivant, à la clôture.
+  aExtourner           Boolean           @default(false)
+  /// La pièce que celle-ci extourne : une régularisation ne s'extourne qu'une fois.
+  extourneDeId         String?           @unique
+  extourneDe           PieceComptable?   @relation("Extourne", fields: [extourneDeId], references: [id], onDelete: Restrict)
+  extournePar          PieceComptable?   @relation("Extourne")
+  /// saisie (à la main) | evenement (proposée par le moteur de comptabilisation, depuis une opération de l'ERP) |
+  /// regularisation | a_nouveaux | extourne | affectation (clôture de l'exercice) | …
+  origine              String            @default("saisie")
+  createdById          String?
+  valideeLe            DateTime?
+  valideeParId         String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  lignes    LigneEcriture[]
+  evenement EvenementComptable?
+  liquidationTva LiquidationTva?
+  sortieImmobilisation Immobilisation? @relation("SortieImmobilisation")
+  dotations DotationAmortissement[]
+
+  @@unique([journalId, exerciceId, numero])
+  @@index([statut, date])
+  @@index([exerciceId, date])
+  @@map("compta_pieces")
+}
+
+/// Une ligne d'écriture : un compte, au débit ou au crédit, avec son tiers sur un compte collectif et sa section
+/// analytique sur une charge ou un produit.
+model LigneEcriture {
+  id           String             @id @default(uuid())
+  pieceId      String
+  piece        PieceComptable     @relation(fields: [pieceId], references: [id], onDelete: Cascade)
+  /// 1 pour la première ligne de la pièce.
+  ordre        Int
+  compteNumero String
+  compte       CompteGeneral      @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  tiersId      String?
+  tiers        CompteTiers?       @relation(fields: [tiersId], references: [id], onDelete: Restrict)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  libelle      String
+  debit        Decimal            @default(0) @db.Decimal(15, 2)
+  credit       Decimal            @default(0) @db.Decimal(15, 2)
+  /// Quand la somme est due (une facture fournisseur à régler le 30).
+  echeance     DateTime?          @db.Date
+  createdAt    DateTime           @default(now())
+
+  lettrage     LigneLettree?
+  pointage     PointageBancaire?
+
+  @@unique([pieceId, ordre])
+  @@index([compteNumero])
+  @@index([tiersId])
+  @@index([sectionId])
+  @@map("compta_lignes")
+}
+
+/// Un lettrage : des lignes validées d'un même compte (et d'un même tiers) rapprochées, une facture et son règlement.
+/// Complet quand la sélection est soldée (débit = crédit), partiel sinon. Il est rangé à part des lignes, qui restent
+/// intouchables une fois validées : délettrer supprime le lettrage, jamais une écriture.
+model LettrageComptable {
+  id           String         @id @default(uuid())
+  compteNumero String
+  compte       CompteGeneral  @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  tiersId      String?
+  tiers        CompteTiers?   @relation(fields: [tiersId], references: [id], onDelete: Restrict)
+  /// 1, 2, 3… par compte et par tiers ; affiché « A », « B »… « AA » (en minuscules s'il est partiel).
+  numero       Int
+  complet      Boolean
+  /// automatique | manuel
+  mode         String
+  createdById  String?
+  createdAt    DateTime       @default(now())
+
+  lignes LigneLettree[]
+
+  @@index([compteNumero, tiersId])
+  @@map("compta_lettrages")
+}
+
+/// Une ligne lettrée : une ligne n'appartient qu'à un lettrage.
+model LigneLettree {
+  ligneId    String            @id
+  ligne      LigneEcriture     @relation(fields: [ligneId], references: [id], onDelete: Cascade)
+  lettrageId String
+  lettrage   LettrageComptable @relation(fields: [lettrageId], references: [id], onDelete: Cascade)
+
+  @@index([lettrageId])
+  @@map("compta_lignes_lettrees")
+}
+
+/// Le pointage d'une ligne du relevé bancaire (importé dans Finances) sur l'écriture validée qui lui répond, sur le
+/// compte 52x ou 55x rattaché à la banque. Une ligne du relevé, une écriture, une seule fois. Les écritures ne bougent
+/// pas : dépointer supprime le pointage.
+model PointageBancaire {
+  releveLigneId String        @id
+  releveLigne   ReleveLigne   @relation(fields: [releveLigneId], references: [id], onDelete: Cascade)
+  ligneId       String        @unique
+  ligne         LigneEcriture @relation(fields: [ligneId], references: [id], onDelete: Cascade)
+  /// automatique | manuel | comptabilise (la pièce a été créée depuis la ligne du relevé)
+  mode          String
+  createdById   String?
+  createdAt     DateTime      @default(now())
+
+  @@map("compta_pointages_bancaires")
+}
+
+/// L'état de rapprochement d'un compte bancaire à une date (la fin d'un mois), conservé tel qu'il a été arrêté : le solde
+/// du relevé saisi, le solde comptable, ce qui n'est pas encore passé de part et d'autre, et l'écart.
+model EtatRapprochementBancaire {
+  id                    String           @id @default(uuid())
+  compteTresorerieId    String
+  compteTresorerie      CompteTresorerie @relation(fields: [compteTresorerieId], references: [id], onDelete: Restrict)
+  compteNumero          String
+  au                    DateTime         @db.Date
+  soldeReleve           Decimal          @db.Decimal(15, 2)
+  soldeComptable        Decimal          @db.Decimal(15, 2)
+  /// Écritures du compte pas encore passées en banque : débit moins crédit.
+  ecrituresEnAttente    Decimal          @db.Decimal(15, 2)
+  /// Lignes du relevé pas encore en comptabilité : entrées moins sorties.
+  releveNonComptabilise Decimal          @db.Decimal(15, 2)
+  ecart                 Decimal          @db.Decimal(15, 2)
+  /// Le détail des lignes en suspens, figé à l'enregistrement.
+  detail                Json
+  createdById           String?
+  createdAt             DateTime         @default(now())
+
+  @@unique([compteTresorerieId, au])
+  @@map("compta_etats_rapprochement")
+}
+
+/// La liquidation de la TVA d'un mois : la pièce validée qui solde la TVA collectée (443) et déductible (445) du mois
+/// sur la TVA due ou le crédit de TVA à reporter (444). Une par mois ; elle ne se refait qu'après contre-passation de
+/// sa pièce, et la ligne pointe alors sur la nouvelle (l'audit garde la trace de l'ancienne).
+model LiquidationTva {
+  id              String         @id @default(uuid())
+  /// Le premier jour du mois liquidé.
+  mois            DateTime       @unique @db.Date
+  pieceId         String         @unique
+  piece           PieceComptable @relation(fields: [pieceId], references: [id], onDelete: Restrict)
+  tvaCollectee    Decimal        @db.Decimal(15, 2)
+  tvaDeductible   Decimal        @db.Decimal(15, 2)
+  creditAnterieur Decimal        @db.Decimal(15, 2)
+  tvaDue          Decimal        @db.Decimal(15, 2)
+  creditAReporter Decimal        @db.Decimal(15, 2)
+  /// Le détail par compte de taxe, tel qu'il a été liquidé.
+  detail          Json
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@map("compta_liquidations_tva")
+}
+
+/// Une immobilisation : un bien durable de MTM inscrit en classe 2 et amorti linéairement, par mois entiers, depuis sa
+/// mise en service. Elle peut se rattacher à un objet du patrimoine matériel (« MTM 0003 ») et se décomposer en
+/// composants, chacun avec sa durée. Les comptes sont des numéros du plan, vérifiés à chaque écriture.
+model Immobilisation {
+  id                        String             @id @default(uuid())
+  /// 1, 2, 3… affiché « IMM-0001 ».
+  numero                    Int                @unique
+  designation               String
+  /// Le compte de classe 2 : 2451 Matériel de transport…
+  compteNumero              String
+  /// 28… : null pour un bien qui ne s'amortit pas (un terrain).
+  compteAmortissementNumero String?
+  /// 681…
+  compteDotationNumero      String?
+  sectionId                 String?
+  section                   SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  materielId                String?            @unique
+  materiel                  Materiel?          @relation(fields: [materielId], references: [id], onDelete: SetNull)
+  /// L'immobilisation dont celle-ci est un composant (la toiture d'un bâtiment).
+  parentId                  String?
+  parent                    Immobilisation?    @relation("Composants", fields: [parentId], references: [id], onDelete: Restrict)
+  composants                Immobilisation[]   @relation("Composants")
+  dateAcquisition           DateTime           @db.Date
+  dateMiseEnService         DateTime           @db.Date
+  valeurOrigine             Decimal            @db.Decimal(15, 2)
+  valeurResiduelle          Decimal            @default(0) @db.Decimal(15, 2)
+  /// null : ne s'amortit pas.
+  dureeMois                 Int?
+  /// Le premier mois (1er du mois) dont la dotation se passe ici ; ceux d'avant sont déjà dans les comptes (reprise).
+  comptabiliseDepuis        DateTime           @db.Date
+  fournisseur               String?
+  /// La facture d'achat.
+  reference                 String?
+  notes                     String?
+  /// en_service | cedee | rebut
+  statut                    String             @default("en_service")
+  dateSortie                DateTime?          @db.Date
+  prixCession               Decimal?           @db.Decimal(15, 2)
+  motifSortie               String?
+  pieceSortieId             String?            @unique
+  pieceSortie               PieceComptable?    @relation("SortieImmobilisation", fields: [pieceSortieId], references: [id], onDelete: Restrict)
+  createdById               String?
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  dotations DotationAmortissement[]
+
+  @@index([compteNumero])
+  @@index([statut])
+  @@map("compta_immobilisations")
+}
+
+/// La dotation d'un mois passée pour une immobilisation, avec sa pièce : rien ne se passe deux fois. Une dotation dont
+/// la pièce a été contre-passée ne compte plus, et le mois peut être repassé.
+model DotationAmortissement {
+  id               String         @id @default(uuid())
+  immobilisationId String
+  immobilisation   Immobilisation @relation(fields: [immobilisationId], references: [id], onDelete: Restrict)
+  /// Le 1er du mois.
+  mois             DateTime       @db.Date
+  montant          Decimal        @db.Decimal(15, 2)
+  pieceId          String
+  piece            PieceComptable @relation(fields: [pieceId], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now())
+
+  @@unique([immobilisationId, mois])
+  @@index([pieceId])
+  @@map("compta_dotations_amortissement")
+}
+
+/// Un modèle de saisie, comme dans Sage : les lignes d'une pièce qui revient (loyer des bureaux, facture d'électricité),
+/// à compléter des montants.
+model ModeleSaisie {
+  id          String            @id @default(uuid())
+  intitule    String            @unique
+  journalId   String?
+  journal     JournalComptable? @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  libelle     String?
+  /// [{ compteNumero, tiersCode, sectionCode, libelle, sens: debit | credit, montant: centimes ou null }]
+  lignes      Json
+  createdById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@map("compta_modeles_saisie")
+}
+
+/// Un événement comptable : une opération de l'ERP (opération financière validée, mouvement de fonds confirmé…) l'écrit
+/// dans la même transaction qu'elle-même, donc rien ne se perd. Le moteur de comptabilisation en fait une pièce au
+/// brouillard. La clé (source, opération, nature) est unique : une opération ne se comptabilise jamais deux fois.
+model EvenementComptable {
+  id         String          @id @default(uuid())
+  /// operation_financiere | mouvement_fonds | paiement_loyer | paiement_sejour | caution_bail | caution_sejour | reversement_loyer
+  source     String
+  sourceId   String
+  /// validation (opération financière validée) | confirmation (mouvement de fonds confirmé)
+  type       String
+  cle        String          @unique
+  date       DateTime        @db.Date
+  libelle    String
+  montant    Decimal         @db.Decimal(15, 2)
+  /// a_traiter | comptabilise | erreur | ignore
+  statut     String          @default("a_traiter")
+  /// Pourquoi l'événement n'a pas pu devenir une pièce (compte manquant, mois clôturé…), ou pourquoi il est ignoré.
+  erreur     String?
+  tentatives Int             @default(0)
+  pieceId    String?         @unique
+  piece      PieceComptable? @relation(fields: [pieceId], references: [id], onDelete: SetNull)
+  traiteLe   DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([statut, createdAt])
+  @@index([source, sourceId])
+  @@map("compta_evenements")
+}
+
+/// Une règle de comptabilisation, l'équivalent des modèles de saisie de Sage pour les opérations de l'ERP : le journal
+/// (sinon celui du compte de trésorerie), et pour ce que l'opération ne dit pas elle-même, le compte de contrepartie,
+/// son tiers et sa section. Les comptes des catégories et des caisses viennent des rattachements.
+model RegleComptabilisation {
+  id           String             @id @default(uuid())
+  /// depense, recette, depense_avance, transfert, remise_fonds, avance, remboursement…
+  code         String             @unique
+  journalId    String?
+  journal      JournalComptable?  @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  compteNumero String?
+  compte       CompteGeneral?     @relation(fields: [compteNumero], references: [numero], onDelete: Restrict)
+  tiersId      String?
+  tiers        CompteTiers?       @relation(fields: [tiersId], references: [id], onDelete: SetNull)
+  sectionId    String?
+  section      SectionAnalytique? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  /// La taxe ajoutée au montant (la TVA sur les honoraires de gestion).
+  taxeId       String?
+  taxe         CodeTaxe?          @relation(fields: [taxeId], references: [id], onDelete: SetNull)
+  /// L'appel des loyers : les échéances à partir de cette date sont appelées (locataire débité à l'échéance).
+  depuis       DateTime?          @db.Date
+  modifieParId String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@map("compta_regles")
 }

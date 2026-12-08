@@ -17,7 +17,7 @@ import type {
   LocatifOptions,
 } from '../../../core/models/locatif.model';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
-import { TYPES_MOUVEMENT_CAUTION, simpleLabel } from '../locatif-status';
+import { MODES_PAIEMENT, TYPES_MOUVEMENT_CAUTION, simpleLabel } from '../locatif-status';
 
 export interface CautionDialogData {
   options: Partial<LocatifOptions>;
@@ -68,6 +68,17 @@ export interface CautionDialogData {
         <mat-label>Date</mat-label>
         <input matInput type="date" formControlName="date" />
       </mat-form-field>
+      @if (form.controls.type.value !== 'retenue') {
+        <mat-form-field appearance="outline">
+          <mat-label>Mode de paiement</mat-label>
+          <mat-select formControlName="modePaiement">
+            @for (mode of data.options.modesPaiement ?? []; track mode) {
+              <mat-option [value]="mode">{{ modeLabel(mode) }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>La caisse ou la banque, pour la comptabilité</mat-hint>
+        </mat-form-field>
+      }
       <mat-form-field appearance="outline" class="wide">
         <mat-label>Justification (obligatoire pour une retenue)</mat-label>
         <textarea matInput rows="2" formControlName="justification"></textarea>
@@ -96,6 +107,7 @@ export class CautionDialog {
     montant: [null as number | null, [Validators.required, Validators.min(1)]],
     date: [new Date().toISOString().slice(0, 10)],
     justification: [''],
+    modePaiement: ['especes'],
   });
 
   protected typesDisponibles(): string[] {
@@ -108,6 +120,10 @@ export class CautionDialog {
     // Sans la permission « payer », le remboursement n'est pas proposé plutôt
     // que refusé après coup.
     return this.data.peutPayer ? tous : tous.filter((type) => type !== 'remboursement');
+  }
+
+  protected modeLabel(mode: string): string {
+    return simpleLabel(MODES_PAIEMENT, mode);
   }
 
   protected typeLabel(type: string): string {
@@ -125,6 +141,7 @@ export class CautionDialog {
       montant: Number(valeur.montant),
       date: valeur.date || undefined,
       justification: valeur.justification.trim() || undefined,
+      modePaiement: valeur.type === 'retenue' ? undefined : valeur.modePaiement || undefined,
     });
   }
 

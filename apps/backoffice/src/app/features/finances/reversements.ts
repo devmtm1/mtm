@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import type { Observable } from 'rxjs';
@@ -26,8 +27,11 @@ import {
 } from './finances-outils';
 import { FormDialog } from './form-dialog';
 import { Pagination } from '../../shared/components/pagination/pagination';
+import { ReversementsLoyers } from './reversements-loyers';
 
-type Onglet = 'situation' | 'reversements';
+type Onglet = 'situation' | 'reversements' | 'loyers';
+
+const ONGLETS: Onglet[] = ['situation', 'reversements', 'loyers'];
 
 const STATUTS: Record<string, { label: string; ton: string }> = {
   en_attente: { label: 'À autoriser', ton: 'warning' },
@@ -45,7 +49,7 @@ const STATUTS: Record<string, { label: string; ton: string }> = {
 @Component({
   selector: 'app-reversements',
   standalone: true,
-  imports: [Pagination, MatButtonModule],
+  imports: [Pagination, MatButtonModule, ReversementsLoyers],
   styleUrl: './finances-pages.scss',
   template: `
     <div class="page-grille">
@@ -55,21 +59,27 @@ const STATUTS: Record<string, { label: string; ton: string }> = {
           <h1 class="page-header__title">Reversements aux propriétaires</h1>
           <p class="page-header__subtitle">
             L’argent encaissé pour le compte des propriétaires n’est pas celui de MTM. Ici : ce que MTM a encaissé, sa
-            commission, ce qu’elle doit encore reverser, et chaque reversement, de la demande à la preuve de paiement.
+            commission, ce qu’elle doit encore reverser, et chaque reversement, de la demande à la preuve de paiement,
+            pour les terrains vendus comme pour les loyers.
           </p>
         </div>
       </header>
 
       <nav class="onglets" aria-label="Sections">
         <button type="button" [class.is-actif]="onglet() === 'situation'" (click)="aller('situation')">
-          Ce que MTM doit aux propriétaires
+          Ventes : ce que MTM doit
         </button>
         <button type="button" [class.is-actif]="onglet() === 'reversements'" (click)="aller('reversements')">
-          Reversements
+          Ventes : reversements
+        </button>
+        <button type="button" [class.is-actif]="onglet() === 'loyers'" (click)="aller('loyers')">
+          Loyers
         </button>
       </nav>
 
-      @if (onglet() === 'situation') {
+      @if (onglet() === 'loyers') {
+        <app-reversements-loyers [proprietaireId]="proprietaireFiltre" />
+      } @else if (onglet() === 'situation') {
         @if (situation(); as s) {
           <section class="tuiles" aria-label="Totaux">
             <article class="tuile">
@@ -266,7 +276,11 @@ export class Reversements implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(NotificationService);
   private readonly session = inject(SessionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
+  /** Un propriétaire seul, quand on arrive depuis sa fiche. */
+  protected readonly proprietaireFiltre = this.route.snapshot.queryParamMap.get('proprietaireId');
   protected readonly peutCreer = this.session.hasPermission('finances:creer');
   protected readonly peutValider = this.session.hasPermission('finances:valider');
   protected readonly peutPayer = this.session.hasPermission('finances:payer');
@@ -297,13 +311,22 @@ export class Reversements implements OnInit {
 
   ngOnInit(): void {
     this.api.monPouvoir().subscribe({ next: (p) => this.pouvoir.set(p) });
-    this.chargerSituation();
+    const demande = this.route.snapshot.queryParamMap.get('onglet') as Onglet | null;
+    if (demande && ONGLETS.includes(demande)) this.onglet.set(demande);
+    if (this.onglet() === 'situation') this.chargerSituation();
+    else if (this.onglet() === 'reversements') this.chargerListe();
   }
 
   protected aller(onglet: Onglet): void {
     this.onglet.set(onglet);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { onglet: onglet === 'situation' ? null : onglet },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     if (onglet === 'situation') this.chargerSituation();
-    else this.chargerListe();
+    else if (onglet === 'reversements') this.chargerListe();
   }
 
   protected filtrer(statut: string): void {

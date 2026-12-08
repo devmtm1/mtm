@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { deposerVersion } from '../comptabilite/evenements.depot';
 import { CompanyProfileService } from '../company/company-profile.service';
 import { CloudinaryService } from '../../common/storage/cloudinary.service';
 import { validateUploadedAsset } from '../../common/storage/asset-validation';
@@ -840,12 +841,28 @@ export class DemarchesDocumentsService {
     });
     // Le numéro n'est retenu qu'une fois la facture archivée : un envoi qui
     // échoue ne laisse pas de trou dans la numérotation.
-    if (!mission.factureReference) {
-      await this.prisma.missionVerification.update({
-        where: { id: missionId },
-        data: { factureReference, factureEmiseLe: dateFacture },
-      });
-    }
+    // Avec le numéro, l'événement comptable de la facture (client au débit, produit et TVA au crédit) ; une facture
+    // régénérée à un autre prix refait l'écriture, au même prix elle ne change rien.
+    await this.prisma.$transaction(async (tx) => {
+      if (!mission.factureReference) {
+        await tx.missionVerification.update({
+          where: { id: missionId },
+          data: { factureReference, factureEmiseLe: dateFacture },
+        });
+      }
+      await deposerVersion(
+        tx,
+        {
+          source: 'facture_mission',
+          sourceId: missionId,
+          date: mission.factureReference ? new Date() : dateFacture,
+          libelle: `Facture ${factureReference}`,
+          montant: convenu,
+        },
+        'emission',
+        { siMontantChange: true },
+      );
+    });
     return document;
   }
 

@@ -1,11 +1,19 @@
 import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { LucideChevronDown } from '@lucide/angular';
+import { NgTemplateOutlet } from '@angular/common';
+import { MatMenuModule } from '@angular/material/menu';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { LucideArrowLeft, LucideCheck, LucideChevronDown, LucideChevronsUpDown, LucideLandmark } from '@lucide/angular';
 import { filter } from 'rxjs';
 import { SessionService } from '../../core/services/session.service';
 import { NavCompteursService, texteCompteur } from '../nav-compteurs.service';
-import { NAVIGATION_SECTIONS, sujetCorrespond, type NavSection } from '../navigation-config';
+import {
+  ESPACE_COMPTABILITE,
+  NAVIGATION_SECTIONS,
+  sujetCorrespond,
+  type Espace,
+  type NavSection,
+} from '../navigation-config';
 import { NavItem } from '../nav-item/nav-item';
 
 const CLE_STOCKAGE = 'mtm.menu.rubriques';
@@ -36,7 +44,17 @@ function lireEtat(): Record<string, boolean> {
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [NavItem, LucideChevronDown],
+  imports: [
+    NavItem,
+    NgTemplateOutlet,
+    RouterLink,
+    MatMenuModule,
+    LucideArrowLeft,
+    LucideCheck,
+    LucideChevronDown,
+    LucideChevronsUpDown,
+    LucideLandmark,
+  ],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
   host: {
@@ -51,6 +69,25 @@ export class Sidebar implements OnInit {
 
   /** Sidebar replié : icônes seules avec tooltips. */
   readonly collapsed = input(false);
+
+  /** L'application affichée : l'ERP, ou l'espace Comptabilité et son propre menu. */
+  readonly espace = input<Espace>('erp');
+
+  /** Les applications que la personne peut ouvrir : le sélecteur n'apparaît que s'il y en a plusieurs. */
+  protected readonly applications = computed(() => {
+    const liste: { espace: Espace; libelle: string; aide: string; route: string }[] = [
+      { espace: 'erp', libelle: 'ERP & Gestion immobilière', aide: 'Ventes, location, biens, finances', route: '/dashboard' },
+    ];
+    if (this.sessionService.hasPermission('comptabilite:consulter')) {
+      liste.push({
+        espace: 'comptabilite',
+        libelle: 'Comptabilité',
+        aide: 'Saisie, états, clôtures',
+        route: '/comptabilite/tableau-de-bord',
+      });
+    }
+    return liste;
+  });
 
   /** Émis lors d'un clic de navigation (fermeture du sidenav mobile). */
   readonly navigate = output<void>();
@@ -67,7 +104,8 @@ export class Sidebar implements OnInit {
   protected readonly sections = computed(() => {
     const allowed = (entry: { permission?: string }) =>
       !entry.permission || this.sessionService.hasPermission(entry.permission);
-    return NAVIGATION_SECTIONS.map((section) => ({
+    const source = this.espace() === 'comptabilite' ? ESPACE_COMPTABILITE : NAVIGATION_SECTIONS;
+    return source.map((section) => ({
       ...section,
       items: section.items
         .map((item) => {

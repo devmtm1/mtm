@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { AnalytiqueService } from '../comptabilite/analytique.service';
 import { PIPELINE_CLOSED_STAGES } from '../crm/crm-options.service';
 import { QueryPeriodeDto } from '../finances/dto/finances.dto';
 import { serieMensuelle } from '../finances/finances.calculs';
@@ -69,6 +70,7 @@ export class TableauxService {
     private readonly flux: FluxFinanciersService,
     private readonly bloques: DossiersBloquesService,
     private readonly objectifs: ObjectifsService,
+    private readonly analytique: AnalytiqueService,
   ) {}
 
   // ------------------------------------------------------------------
@@ -88,13 +90,15 @@ export class TableauxService {
         this.ventesSoldees(duPrecedent, du),
         this.parcoursCommercial(du, au, duPrecedent),
       ]);
-    const [locatif, demarches, construction, alertes, tendances] =
+    const [locatif, demarches, construction, alertes, tendances, comptabilite] =
       await Promise.all([
         this.locatif(du, au, maintenant),
         this.demarches(du, au, duPrecedent),
         this.construction(),
         this.alertesDirection(maintenant, tableauFinances.operationsEnAttente),
         this.tendances(maintenant),
+        // Le résultat de la comptabilité validée : null sans exercice en cours, ou si elle ne peut pas être lue.
+        this.analytique.resumeDirection().catch(() => null),
       ]);
 
     const parCommercial = new Map<
@@ -150,6 +154,7 @@ export class TableauxService {
       ),
       alertes,
       tendances,
+      comptabilite,
     };
   }
 

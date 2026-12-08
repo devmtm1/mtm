@@ -8,7 +8,9 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
+import { MODES_PAIEMENT } from '../locatif-status';
 import type { Observable } from 'rxjs';
 import type { Regularisation, SortiePayload } from '../../../core/models/locatif.model';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -33,6 +35,7 @@ export interface SortieDialogData {
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
     MoneyPipe,
   ],
   template: `
@@ -59,6 +62,17 @@ export interface SortieDialogData {
         <mat-label>Caution remboursée (FCFA)</mat-label>
         <input matInput type="number" min="0" formControlName="cautionRembourseeMontant" />
       </mat-form-field>
+      @if (form.controls.cautionRembourseeMontant.value) {
+        <mat-form-field appearance="outline">
+          <mat-label>Caution rendue en</mat-label>
+          <mat-select formControlName="cautionModePaiement">
+            @for (mode of modes; track mode.valeur) {
+              <mat-option [value]="mode.valeur">{{ mode.label }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>La caisse ou la banque, pour la comptabilité</mat-hint>
+        </mat-form-field>
+      }
       <mat-form-field appearance="outline">
         <mat-label>Caution retenue (FCFA)</mat-label>
         <input matInput type="number" min="0" formControlName="cautionRetenue" />
@@ -109,7 +123,11 @@ export class SortieDialog {
     regularisationMontant: [this.data.regularisation?.montantPropose ?? (null as number | null)],
     cautionJustification: [''],
     etatLieuxSortie: [''],
+    cautionModePaiement: ['especes'],
   });
+  /** Les modes de paiement de la gestion locative : ils désignent la caisse ou la banque en comptabilité. */
+  protected readonly modes = Object.entries(MODES_PAIEMENT).map(([valeur, label]) => ({ valeur, label }));
+
 
   protected confirm(): void {
     if (this.form.invalid) {
@@ -125,6 +143,7 @@ export class SortieDialog {
       regularisationMontant: valeur.regularisationMontant ?? undefined,
       cautionJustification: texte(valeur.cautionJustification),
       etatLieuxSortie: texte(valeur.etatLieuxSortie),
+      cautionModePaiement: valeur.cautionRembourseeMontant ? valeur.cautionModePaiement : undefined,
     });
   }
 

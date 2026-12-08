@@ -1,0 +1,215 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideLink></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Lettrage</h1>
+      <p class="page-header__subtitle">
+        Rapprocher les lignes qui se répondent : un loyer appelé et son encaissement, une facture et
+        son règlement. Une sélection soldée est lettrée en majuscules et sort du suivi ; une
+        sélection qui ne l’est pas est lettrée en minuscules et reste à suivre.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else if (comptes().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun compte lettrable n’a encore d’écriture validée. Un compte devient lettrable dans sa
+        fiche du <a routerLink="/comptabilite/plan">plan comptable</a>.
+      </p>
+    </section>
+  } @else {
+    <div class="page-card filtres-etat">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtres-etat__large">
+        <mat-label>Compte</mat-label>
+        <mat-select [value]="compte()" (selectionChange)="choisirCompte($event.value)">
+          @for (c of comptes(); track c.numero) {
+            <mat-option [value]="c.numero">{{ c.numero }} · {{ c.intitule }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (compteChoisi()?.collectif) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="champ-tiers">
+          <mat-label>Tiers</mat-label>
+          <mat-select [value]="code()" (selectionChange)="choisirTiers($event.value)">
+            @for (t of tiers(); track t.code) {
+              <mat-option [value]="t.code">
+                {{ t.code }} · {{ t.intitule }}
+                @if (t.nonLettre !== 0) {
+                  <span class="reste">— reste {{ solde(t.nonLettre) }}</span>
+                }
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      <label class="case-filtre">
+        <input type="checkbox" [checked]="nonLettrees()" (change)="basculerNonLettrees($event)" />
+        Seulement les lignes à lettrer
+      </label>
+      @if (peutLettrer) {
+        <div class="filtres-etat__exports">
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="occupe()"
+            (click)="automatique()"
+            [title]="
+              compte()
+                ? 'Par référence de pièce, puis par montant, sur ce compte'
+                : 'Par référence de pièce, puis par montant, sur tous les comptes lettrables'
+            "
+          >
+            <svg class="btn-icon" lucideWandSparkles aria-hidden="true"></svg>Lettrage automatique
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (!compte()) {
+      <section class="page-section">
+        <p class="etat-vide">Choisissez le compte à lettrer.</p>
+      </section>
+    } @else if (attendTiers()) {
+      <section class="page-section">
+        <p class="etat-vide">
+          {{ compte() }} est un compte de tiers : choisissez le tiers.
+          @if (tiers().length === 0) {
+            Aucun tiers n’y a d’écriture validée.
+          }
+        </p>
+      </section>
+    } @else if (liste(); as l) {
+      <section class="page-card etat" [class.is-chargement]="lecture()">
+        @if (l.lignes.length === 0) {
+          <p class="etat-vide">
+            {{
+              nonLettrees()
+                ? 'Tout est lettré sur ce compte.'
+                : 'Aucune ligne validée sur ce compte.'
+            }}
+          </p>
+        } @else {
+          <div class="table-defilante">
+            <table class="data-table data-table--douce table-etat table-lettrage">
+              <thead>
+                <tr>
+                  @if (peutLettrer) {
+                    <th scope="col" class="col-case"><span class="sr-only">Sélection</span></th>
+                  }
+                  <th scope="col" class="col-court">Date</th>
+                  <th scope="col" class="col-court">Pièce</th>
+                  <th scope="col" class="col-court">Référence</th>
+                  <th scope="col">Libellé</th>
+                  <th scope="col" class="col-montant">Débit</th>
+                  <th scope="col" class="col-montant">Crédit</th>
+                  <th scope="col" class="col-lettre">Lettrage</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ligne of l.lignes; track ligne.id) {
+                  <tr [class.is-choisie]="selection().has(ligne.id)">
+                    @if (peutLettrer) {
+                      <td class="col-case">
+                        @if (!ligne.lettrage) {
+                          <input
+                            type="checkbox"
+                            [attr.aria-label]="'Sélectionner ' + ligne.libelle"
+                            [checked]="selection().has(ligne.id)"
+                            (change)="basculer(ligne)"
+                          />
+                        }
+                      </td>
+                    }
+                    <td class="col-court">{{ ligne.date | date: 'dd/MM/yyyy' }}</td>
+                    <td class="col-court">
+                      <a class="code" [routerLink]="['/comptabilite/pieces', ligne.pieceId]">{{
+                        ligne.piece ?? 'Brouillard'
+                      }}</a>
+                    </td>
+                    <td class="col-court">{{ ligne.reference ?? '' }}</td>
+                    <td>{{ ligne.libelle }}</td>
+                    <td class="col-montant">{{ montant(ligne.debit) }}</td>
+                    <td class="col-montant">{{ montant(ligne.credit) }}</td>
+                    <td class="col-lettre">
+                      @if (ligne.lettrage; as lt) {
+                        <span
+                          class="code-lettrage"
+                          [class.is-partiel]="!lt.complet"
+                          [title]="
+                            lt.complet ? 'Lettrage complet' : 'Lettrage partiel : reste à suivre'
+                          "
+                          >{{ lt.code }}</span
+                        >
+                        @if (peutLettrer) {
+                          <button
+                            type="button"
+                            class="bouton-icone"
+                            [disabled]="occupe()"
+                            [attr.aria-label]="'Délettrer ' + lt.code"
+                            title="Délettrer : les lignes reviennent en suivi"
+                            (click)="delettrer(ligne)"
+                          >
+                            <svg lucideUnlink aria-hidden="true"></svg>
+                          </button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="ligne-total">
+                  @if (peutLettrer) {
+                    <td></td>
+                  }
+                  <th scope="row" colspan="4">
+                    Total · solde {{ solde(l.totaux.solde) }} · reste à lettrer
+                    {{ solde(l.totaux.nonLettre) }}
+                  </th>
+                  <td class="col-montant">{{ montant(l.totaux.debit, false) }}</td>
+                  <td class="col-montant">{{ montant(l.totaux.credit, false) }}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          @if (peutLettrer) {
+            <div class="barre-selection">
+              @if (choix(); as c) {
+                <span>
+                  {{ c.lignes }} ligne{{ c.lignes > 1 ? 's' : '' }} · débit
+                  {{ montant(c.debit, false) }} · crédit {{ montant(c.credit, false) }}
+                  @if (c.lignes > 0) {
+                    ·
+                    <strong [class.is-solde]="c.ecart === 0">
+                      {{ c.ecart === 0 ? 'soldée' : 'écart ' + solde(c.ecart) }}
+                    </strong>
+                  }
+                </span>
+                @if (c.refus && c.lignes > 0) {
+                  <span class="aide">{{ c.refus }}</span>
+                }
+                <button
+                  mat-flat-button
+                  color="primary"
+                  type="button"
+                  [disabled]="!!c.refus || occupe()"
+                  (click)="lettrer()"
+                >
+                  <svg class="btn-icon" lucideLink aria-hidden="true"></svg>
+                  {{ c.ecart === 0 || c.refus ? 'Lettrer' : 'Lettrer partiellement' }}
+                </button>
+              }
+            </div>
+          }
+        }
+      </section>
+    }
+  }
+</div>

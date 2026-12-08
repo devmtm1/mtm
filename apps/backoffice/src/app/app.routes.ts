@@ -129,7 +129,7 @@ export const routes: Routes = [
       },
       {
         path: 'finances/rapprochement',
-        title: 'Rapprochement bancaire',
+        title: 'Contrôle des relevés',
         canActivate: [permissionsGuard(['finances:consulter'])],
         loadComponent: () => import('./features/finances/rapprochement').then((m) => m.RapprochementBancaire),
       },
@@ -153,13 +153,13 @@ export const routes: Routes = [
       },
       {
         path: 'finances/chantiers',
-        title: 'Finances des chantiers',
+        title: 'Rentabilité des chantiers',
         canActivate: [permissionsGuard(['finances:consulter'])],
         loadComponent: () => import('./features/finances/chantiers-finance').then((m) => m.ChantiersFinance),
       },
       {
         path: 'finances/etats',
-        title: 'États financiers',
+        title: 'Tableaux de gestion',
         canActivate: [permissionsGuard(['finances:consulter'])],
         loadComponent: () => import('./features/finances/etats').then((m) => m.EtatsFinanciers),
       },
@@ -171,7 +171,7 @@ export const routes: Routes = [
       },
       {
         path: 'finances/journal',
-        title: 'Journal comptable',
+        title: 'Journal financier',
         canActivate: [permissionsGuard(['finances:consulter'])],
         loadComponent: () => import('./features/finances/journal').then((m) => m.JournalFinancier),
       },
@@ -183,7 +183,7 @@ export const routes: Routes = [
       },
       {
         path: 'finances/clotures',
-        title: 'Clôtures',
+        title: 'Verrouillage des mois',
         canActivate: [permissionsGuard(['finances:consulter'])],
         loadComponent: () => import('./features/finances/clotures').then((m) => m.CloturesFinancieres),
       },
@@ -416,6 +416,250 @@ export const routes: Routes = [
         title: 'Visite de terrain',
         canActivate: [permissionsGuard(['visites:consulter'])],
         loadComponent: () => import('./features/visites/visite-fiche').then((m) => m.VisiteFichePage),
+      },
+      {
+        // Passage d'un instant, quand on change d'exercice dans l'en-tête : la page affichée est recréée.
+        path: 'comptabilite/changement-exercice',
+        title: 'Comptabilité',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/changement-exercice').then((m) => m.ChangementExercicePage),
+      },
+      {
+        path: 'comptabilite/plan',
+        title: 'Plan comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/plan-comptable').then((m) => m.PlanComptablePage),
+      },
+      {
+        path: 'comptabilite/plan/nouveau',
+        title: 'Nouveau compte',
+        canActivate: [permissionsGuard(['comptabilite:administrer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/compte-nouveau').then((m) => m.CompteNouveauPage),
+      },
+      {
+        path: 'comptabilite/plan/import',
+        title: 'Importer un plan comptable',
+        canActivate: [permissionsGuard(['comptabilite:administrer'])],
+        loadComponent: () => import('./features/comptabilite/plan-import').then((m) => m.PlanImportPage),
+      },
+      {
+        path: 'comptabilite/plan/:numero',
+        title: 'Compte du plan comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/compte-fiche').then((m) => m.CompteFichePage),
+      },
+      {
+        path: 'comptabilite/exercices',
+        title: 'Exercices comptables',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/exercices').then((m) => m.ExercicesComptablesPage),
+      },
+      {
+        path: 'comptabilite/pieces',
+        title: 'Saisie des pièces',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/pieces').then((m) => m.PiecesPage),
+      },
+      {
+        path: 'comptabilite/pieces/nouvelle',
+        title: 'Nouvelle pièce',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/piece-saisie').then((m) => m.PieceSaisiePage),
+      },
+      {
+        path: 'comptabilite/pieces/:id',
+        title: 'Pièce comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/piece-saisie').then((m) => m.PieceSaisiePage),
+      },
+      {
+        path: 'comptabilite/a-comptabiliser',
+        title: 'À comptabiliser',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/a-comptabiliser').then((m) => m.AComptabiliserPage),
+      },
+      {
+        path: 'comptabilite/etats',
+        title: 'États comptables',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/etats-comptables').then((m) => m.EtatsComptablesPage),
+      },
+      {
+        path: 'comptabilite/etats-financiers',
+        title: 'États financiers SYSCOHADA',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/etats-financiers').then((m) => m.EtatsFinanciersPage),
+      },
+      {
+        path: 'comptabilite/analytique',
+        title: 'Analytique',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/analytique').then((m) => m.AnalytiquePage),
+      },
+      {
+        path: 'comptabilite/sage',
+        title: 'Échanges avec Sage',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/echanges-sage').then((m) => m.EchangesSagePage),
+      },
+      {
+        path: 'comptabilite/sage/format',
+        title: 'Format du fichier pour Sage',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/format-sage').then((m) => m.FormatSagePage),
+      },
+      {
+        path: 'comptabilite/tableau-de-bord',
+        title: 'Tableau de bord comptable',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/tableau-de-bord-comptable').then(
+            (m) => m.TableauDeBordComptablePage,
+          ),
+      },
+      {
+        path: 'comptabilite/tiers',
+        title: 'Plan tiers',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/plan-tiers').then((m) => m.PlanTiersPage),
+      },
+      {
+        path: 'comptabilite/tiers/nouveau-fournisseur',
+        title: 'Nouveau fournisseur',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/fournisseur-nouveau').then((m) => m.FournisseurNouveauPage),
+      },
+      {
+        path: 'comptabilite/tiers/:code',
+        title: 'Compte tiers',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/tiers-fiche').then((m) => m.TiersFichePage),
+      },
+      {
+        path: 'comptabilite/lettrage',
+        title: 'Lettrage',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/lettrage').then((m) => m.LettragePage),
+      },
+      {
+        path: 'comptabilite/balance-agee',
+        title: 'Balance âgée des tiers',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () => import('./features/comptabilite/balance-agee').then((m) => m.BalanceAgeePage),
+      },
+      {
+        path: 'comptabilite/rapprochement',
+        title: 'Pointage bancaire',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/rapprochement-bancaire').then((m) => m.RapprochementBancairePage),
+      },
+      {
+        path: 'comptabilite/tva',
+        title: 'TVA et retenues',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/tva').then((m) => m.TvaPage),
+      },
+      {
+        path: 'comptabilite/cloture-mois',
+        title: 'Clôture du mois',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/cloture-mois').then((m) => m.ClotureMoisPage),
+      },
+      {
+        path: 'comptabilite/cloture-exercice',
+        title: 'Clôture de l’exercice',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/cloture-exercice').then((m) => m.ClotureExercicePage),
+      },
+      {
+        path: 'comptabilite/cloture-exercice/regularisation',
+        title: 'Nouvelle régularisation',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/regularisation-saisie').then(
+            (m) => m.RegularisationSaisiePage,
+          ),
+      },
+      {
+        path: 'comptabilite/cloture-exercice/affectation',
+        title: 'Affectation du résultat',
+        canActivate: [permissionsGuard(['comptabilite:administrer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/affectation-resultat').then(
+            (m) => m.AffectationResultatPage,
+          ),
+      },
+      {
+        path: 'comptabilite/immobilisations',
+        title: 'Immobilisations',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisations').then((m) => m.ImmobilisationsPage),
+      },
+      {
+        path: 'comptabilite/immobilisations/nouvelle',
+        title: 'Nouvelle immobilisation',
+        canActivate: [permissionsGuard(['comptabilite:creer'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisation-saisie').then((m) => m.ImmobilisationSaisiePage),
+      },
+      {
+        path: 'comptabilite/immobilisations/:id/modifier',
+        title: 'Modifier l’immobilisation',
+        canActivate: [permissionsGuard(['comptabilite:modifier'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisation-saisie').then((m) => m.ImmobilisationSaisiePage),
+      },
+      {
+        path: 'comptabilite/immobilisations/:id',
+        title: 'Immobilisation',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () =>
+          import('./features/comptabilite/immobilisation').then((m) => m.ImmobilisationPage),
+      },
+      {
+        path: 'comptabilite/reprise',
+        title: 'Reprise à la date de bascule',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        canDeactivate: [modificationsNonEnregistreesGuard],
+        loadComponent: () => import('./features/comptabilite/reprise').then((m) => m.ReprisePage),
+      },
+      {
+        path: 'comptabilite/parametres',
+        title: 'Paramètres de la comptabilité',
+        canActivate: [permissionsGuard(['comptabilite:consulter'])],
+        loadComponent: () =>
+          import('./features/comptabilite/parametres-comptables').then((m) => m.ParametresComptablesPage),
       },
       {
         path: 'materiel',

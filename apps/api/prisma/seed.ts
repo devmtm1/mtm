@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { comptesDuPlanDeReference } from '../src/modules/comptabilite/plan-reference';
 
 const prisma = new PrismaClient();
 
@@ -43,6 +44,7 @@ const PHASE_1_RESOURCES = [
   'notifications',
   'finances',
   'rapports',
+  'comptabilite',
 ] as const;
 
 // Rôles initiaux recommandés par la section 24 du CDC.
@@ -225,6 +227,19 @@ async function main(): Promise<void> {
       action: 'consulter',
       description:
         'Consulter les statistiques de visites du site public et les vues par bien',
+    },
+  });
+
+  // --- Comptabilité générale : rouvrir un mois clôturé est réservé à la Direction ---
+  await prisma.permission.upsert({
+    where: { name: 'comptabilite:rouvrir' },
+    update: {},
+    create: {
+      name: 'comptabilite:rouvrir',
+      resource: 'comptabilite',
+      action: 'rouvrir',
+      description:
+        'Rouvrir un mois comptable clôturé (motif obligatoire, consigné dans l’historique)',
     },
   });
 
@@ -1059,6 +1074,59 @@ async function main(): Promise<void> {
     }
   }
   console.log('  Permissions finances attribuées');
+
+  // --- Comptabilité générale SYSCOHADA (étape 1 : exercices et périodes) ---
+  // La comptabilité paramètre les exercices et clôture les mois ; seule la
+  // Direction rouvre un mois clôturé ; le manager ne voit pas la comptabilité.
+  const permissionsComptabilite: Record<string, string[]> = {
+    comptable: [
+      'comptabilite:consulter',
+      'comptabilite:creer',
+      'comptabilite:modifier',
+      'comptabilite:valider',
+      'comptabilite:exporter',
+      'comptabilite:administrer',
+    ],
+    direction: [
+      'comptabilite:consulter',
+      'comptabilite:creer',
+      'comptabilite:modifier',
+      'comptabilite:valider',
+      'comptabilite:exporter',
+      'comptabilite:administrer',
+      'comptabilite:rouvrir',
+    ],
+  };
+  for (const [roleName, noms] of Object.entries(permissionsComptabilite)) {
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { name: roleName },
+    });
+    for (const nom of noms) {
+      const permission = await prisma.permission.findUniqueOrThrow({
+        where: { name: nom },
+      });
+      await prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: { roleId: role.id, permissionId: permission.id },
+        },
+        update: {},
+        create: { roleId: role.id, permissionId: permission.id },
+      });
+    }
+  }
+  console.log('  Permissions comptabilité attribuées');
+
+  // --- Plan comptable SYSCOHADA révisé de référence (étape 2) ---
+  // Seuls les comptes absents sont ajoutés : un intitulé corrigé par la
+  // comptabilité, un compte importé du cabinet ou mis en sommeil n'est jamais
+  // écrasé par un déploiement.
+  const planAjoute = await prisma.compteGeneral.createMany({
+    data: comptesDuPlanDeReference(),
+    skipDuplicates: true,
+  });
+  console.log(
+    `  Plan comptable SYSCOHADA : ${planAjoute.count} compte(s) ajouté(s)`,
+  );
 
   // --- Tableaux de bord et rapports (J3.2) ---
   // Le manager et le responsable commercial consultent l'activité de l'équipe ;

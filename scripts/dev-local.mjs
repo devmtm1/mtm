@@ -26,6 +26,7 @@ import { demarrer, PORT_API } from '../docs/manuel/captures/environnement.mjs';
 import { peuplerDonnees } from '../docs/manuel/captures/jeu-donnees.mjs';
 import { CLOUD_DEMO, peuplerSite } from './dev-local-site.mjs';
 import { peuplerLotissements } from './dev-local-lotissements.mjs';
+import { peuplerComptabilite } from './dev-local-comptabilite.mjs';
 import { MOT_DE_PASSE_CLIENT, ouvrirEspacesClients } from './dev-local-clients.mjs';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -102,6 +103,11 @@ try {
   console.log('Espaces clients de démonstration…');
   const espaces = await ouvrirEspacesClients({ api, urlApi: env.urlApi });
 
+  // Après les espaces clients : ils créent les baux, dont la comptabilité encaisse un loyer d'essai.
+  console.log('Comptabilité de démonstration (exercices et mois)…');
+  const compta = await peuplerComptabilite({ urlBase: env.urlBase });
+  console.log('  ' + Object.entries(compta).map(([cle, v]) => `${cle} : ${v}`).join(' · '));
+
   site = spawn('npm', ['run', 'dev', '--', '--port', String(PORT_SITE), '--strictPort', '--host', 'localhost'], {
     cwd: SITE,
     env: { ...process.env, VITE_API_URL: `http://localhost:${PORT_API}/api` },
@@ -117,6 +123,7 @@ try {
   Back-office : npm run backoffice:dev (autre terminal)
                 fatou.diop@mtm.test / ${MOT_DE_PASSE}
                 mariama.ba@mtm.test / ${MOT_DE_PASSE}   (gestion locative : charges, relevés, contrôle des attestations)
+                awa.ndiaye@mtm.test / ${MOT_DE_PASSE}   (essai de la comptabilité : Comptabilité › Plan comptable, Exercices)
   Espace client : http://localhost:${PORT_SITE}/espace-client/connexion   (mot de passe : ${MOT_DE_PASSE_CLIENT})
 ${espaces.map((e) => `                ${e.email.padEnd(34)} ${e.role}`).join('\n')}
   Ctrl+C pour tout arrêter (la base fictive est alors détruite).

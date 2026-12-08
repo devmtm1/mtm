@@ -16,7 +16,12 @@ import type { EtatDesLieuxVue, SejourDetail } from '../../../../core/models/sejo
 import { MODES_PAIEMENT } from '../../locatif-status';
 import { TextPromptDialog } from '../../../../shared/dialogs/text-prompt-dialog';
 import { SejourDialog } from '../sejour-dialog';
-import { CautionSejourDialog, EtatDesLieuxDialog, PaiementSejourDialog } from '../sejour-dialogs';
+import {
+  CautionSejourDialog,
+  EtatDesLieuxDialog,
+  PaiementSejourDialog,
+  VersementCautionSejourDialog,
+} from '../sejour-dialogs';
 import {
   ETATS_PIECE,
   SOURCES_SEJOUR,
@@ -150,7 +155,12 @@ export class SejourDetailPage implements OnInit {
   protected verserCaution(): void {
     const sejour = this.sejour();
     if (!sejour) return;
-    this.executer(this.api.verserCaution(sejour.id), 'Caution enregistrée');
+    VersementCautionSejourDialog.open(this.dialog, {
+      caution: this.cautionMontant(),
+      modes: this.modesPaiement(),
+    }).subscribe((resultat) => {
+      if (resultat) this.executer(this.api.verserCaution(sejour.id, resultat), 'Caution enregistrée');
+    });
   }
 
   protected restituerCaution(): void {
@@ -158,6 +168,7 @@ export class SejourDetailPage implements OnInit {
     if (!sejour) return;
     CautionSejourDialog.open(this.dialog, {
       caution: this.cautionMontant(),
+      modes: this.modesPaiement(),
       degradations: sejour.etatsDesLieux.degradations,
     }).subscribe((resultat) => {
       if (resultat) this.executer(this.api.restituerCaution(sejour.id, resultat), 'Caution restituée');

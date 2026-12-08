@@ -12,6 +12,8 @@ import {
   type OperationPayload,
   FinancesApiService,
 } from '../../core/services/api/finances-api.service';
+import { MandatsApiService } from '../../core/services/api/mandats-api.service';
+import type { ProprietaireSummary } from '../../core/models/mandat.model';
 import { NotificationService } from '../../shared/services/notification.service';
 import { ACTIVITES, libelleCategorie } from './finances-utils';
 
@@ -62,6 +64,15 @@ const TYPES_JUSTIFICATIF = 'application/pdf,image/jpeg,image/png,image/webp';
           </mat-select>
         </mat-form-field>
       </div>
+      @if (form.controls.sens.value === 'recette') {
+        <mat-form-field appearance="outline">
+          <mat-label>Type de recette</mat-label>
+          <mat-select formControlName="nature">
+            <mat-option value="definitive">Recette définitive</mat-option>
+            <mat-option value="frais_proprietaire">Remboursement de frais par un propriétaire</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
       @if (form.controls.sens.value === 'depense') {
         <mat-form-field appearance="outline">
           <mat-label>Type de dépense</mat-label>
@@ -69,8 +80,23 @@ const TYPES_JUSTIFICATIF = 'application/pdf,image/jpeg,image/png,image/webp';
             <mat-option value="definitive">Dépense définitive</mat-option>
             <mat-option value="avance">Avance de fonds (pas une dépense)</mat-option>
             <mat-option value="remboursement">Remboursement (pas une dépense)</mat-option>
+            <mat-option value="frais_proprietaire">Frais avancés pour un propriétaire</mat-option>
           </mat-select>
           <mat-hint>Une avance ou un remboursement bouge l’argent sans peser sur le résultat.</mat-hint>
+        </mat-form-field>
+      }
+      @if (form.controls.nature.value === 'frais_proprietaire') {
+        <mat-form-field appearance="outline">
+            <mat-label>Propriétaire qui rembourse</mat-label>
+            <mat-select formControlName="proprietaireId">
+              @for (p of proprietaires(); track p.id) {
+                <mat-option [value]="p.id">{{ p.firstName }} {{ p.lastName }}{{ p.matricule ? ' · ' + p.matricule : '' }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ form.controls.sens.value === 'recette' ? 'Ses frais avancés ne seront plus déduits de son reversement.' : 'La somme sera déduite de son prochain reversement de loyers.' }}</mat-hint>
+            @if (form.controls.proprietaireId.touched && form.controls.proprietaireId.invalid) {
+              <mat-error>Choisissez le propriétaire.</mat-error>
+            }
         </mat-form-field>
       }
       <mat-form-field appearance="outline">
@@ -197,6 +223,7 @@ export class OperationDialog implements OnInit {
   private readonly dialogRef = inject<MatDialogRef<OperationDialog, boolean>>(MatDialogRef);
   private readonly api = inject(FinancesApiService);
   private readonly notify = inject(NotificationService);
+  private readonly mandats = inject(MandatsApiService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
   protected readonly activites = ACTIVITES;
@@ -208,6 +235,7 @@ export class OperationDialog implements OnInit {
   protected readonly fichier = signal<File | null>(null);
   protected readonly erreurFichier = signal<string | null>(null);
   protected readonly enCours = signal(false);
+  protected readonly proprietaires = signal<ProprietaireSummary[]>([]);
 
   protected readonly form = this.fb.group({
     sens: [this.data.existante?.sens ?? 'depense'],
@@ -220,6 +248,7 @@ export class OperationDialog implements OnInit {
     modePaiement: [this.data.existante?.modePaiement ?? ''],
     reference: [this.data.existante?.reference ?? ''],
     tiers: [this.data.existante?.tiers ?? ''],
+    proprietaireId: [this.data.existante?.entityType === 'proprietaire' ? (this.data.existante.entityId ?? '') : ''],
   });
 
   protected readonly categories = computed(() => {
@@ -231,6 +260,26 @@ export class OperationDialog implements OnInit {
   private sensCourant = this.form.controls.sens.value;
 
   ngOnInit(): void {
+    this.mandats.getProprietaires().subscribe({
+      next: (liste) => this.proprietaires.set(liste),
+      error: (error: unknown) => this.notify.error(error, 'Impossible de charger les propriétaires'),
+    });
+    const pourProprietaire = () => {
+      const exige = this.form.controls.nature.value === 'frais_proprietaire';
+      const c = this.form.controls.proprietaireId;
+      if (exige) c.addValidators(Validators.required);
+      else c.removeValidators(Validators.required);
+      c.updateValueAndValidity({ emitEvent: false });
+    };
+    this.form.controls.nature.valueChanges.subscribe(pourProprietaire);
+    this.form.controls.sens.valueChanges.subscribe((sens) => {
+      // Une recette n'a que deux types : on ne garde pas « avance » ou « remboursement » d'une dépense.
+      const nature = this.form.controls.nature.value;
+      if (sens === 'recette' && nature !== 'definitive' && nature !== 'frais_proprietaire')
+        this.form.controls.nature.setValue('definitive');
+      pourProprietaire();
+    });
+    pourProprietaire();
     this.api.categories().subscribe({
       next: (listes) => {
         this.listes.set(listes);
@@ -284,7 +333,8 @@ export class OperationDialog implements OnInit {
       modePaiement: v.modePaiement || undefined,
       reference: v.reference.trim() || undefined,
       tiers: v.tiers.trim() || undefined,
-      nature: v.sens === 'depense' ? v.nature : 'definitive',
+      nature: v.nature,
+      ...(v.nature === 'frais_proprietaire' ? { proprietaireId: v.proprietaireId } : {}),
     };
     this.enCours.set(true);
     const existante = this.data.existante;

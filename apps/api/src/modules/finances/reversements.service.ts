@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { deposerVersion } from '../comptabilite/evenements.depot';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { nombre } from './finances.calculs';
@@ -481,16 +482,31 @@ export class ReversementsService {
     }
     await this.periodes.assertOuverte(date);
     await this.verifierPlafond(reversement);
-    const paye = await this.prisma.reversementProprietaire.update({
-      where: { id },
-      data: {
-        statut: 'paye',
-        modePaiement: dto.modePaiement.trim(),
-        reference: dto.reference.trim(),
-        datePaiement: date,
-        payeParId: user.id,
-      },
-      include: INCLUDE,
+    const paye = await this.prisma.$transaction(async (tx) => {
+      const misAJour = await tx.reversementProprietaire.update({
+        where: { id },
+        data: {
+          statut: 'paye',
+          modePaiement: dto.modePaiement.trim(),
+          reference: dto.reference.trim(),
+          datePaiement: date,
+          payeParId: user.id,
+        },
+        include: INCLUDE,
+      });
+      // Le paiement deviendra la pièce qui débite le compte du propriétaire.
+      await deposerVersion(
+        tx,
+        {
+          source: 'reversement_vente',
+          sourceId: id,
+          date,
+          libelle: `Reversement de vente — ${this.nomProprietaire(reversement)}`,
+          montant: misAJour.montant,
+        },
+        'paiement',
+      );
+      return misAJour;
     });
     await this.notifications.notifier([reversement.createdById], {
       type: 'reversement_paye',

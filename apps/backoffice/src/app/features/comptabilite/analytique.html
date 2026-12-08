@@ -1,0 +1,241 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideChartPie></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Analytique</h1>
+      <p class="page-header__subtitle">
+        Ce que rapporte chaque activité et chaque dossier : les produits, moins les charges. Seules
+        les pièces validées comptent.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 480px"></div>
+  } @else if (exercices().length === 0) {
+    <section class="page-section">
+      <p class="etat-vide">
+        Aucun exercice comptable pour l’instant :
+        <a routerLink="/comptabilite/exercices">créez-le d’abord</a>.
+      </p>
+    </section>
+  } @else {
+    <div class="onglets" role="tablist" aria-label="Vue analytique">
+      @for (v of vues; track v.cle) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="vue() === v.cle"
+          [attr.aria-selected]="vue() === v.cle"
+          (click)="choisirVue(v.cle)"
+        >
+          {{ v.libelle }}
+        </button>
+      }
+    </div>
+
+    <div class="page-card filtres-etat">
+      @if (exercice(); as x) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Du</mat-label>
+          <input
+            matInput
+            type="date"
+            [min]="x.debut"
+            [max]="x.fin"
+            [value]="du() || x.debut"
+            (change)="changerDu($any($event.target).value)"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Au</mat-label>
+          <input
+            matInput
+            type="date"
+            [min]="x.debut"
+            [max]="x.fin"
+            [value]="au() || x.fin"
+            (change)="changerAu($any($event.target).value)"
+          />
+        </mat-form-field>
+      }
+    </div>
+
+    @if (erreur(); as message) {
+      <p class="alerte-etat" role="alert">
+        <svg lucideCircleAlert aria-hidden="true"></svg>{{ message }}
+      </p>
+    }
+
+    @if (donnees(); as d) {
+      <section class="page-section etat" [class.is-chargement]="lecture()">
+        <dl class="resume-analytique">
+          <div>
+            <dt>Produits</dt>
+            <dd>{{ total(d.total.produits) }} F</dd>
+          </div>
+          <div>
+            <dt>Charges</dt>
+            <dd>{{ total(d.total.charges) }} F</dd>
+          </div>
+          <div [class.is-perte]="d.total.resultat < 0" class="resume-analytique__resultat">
+            <dt>Résultat</dt>
+            <dd>{{ total(d.total.resultat) }} F</dd>
+          </div>
+        </dl>
+
+        @switch (vue()) {
+          @case ('activites') {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat table-financier">
+                <thead>
+                  <tr>
+                    <th scope="col">Activité</th>
+                    <th scope="col" class="col-montant">Produits</th>
+                    <th scope="col" class="col-montant">Charges</th>
+                    <th scope="col" class="col-montant">Résultat</th>
+                    <th scope="col" class="col-barre">
+                      <span class="sr-only">Part des produits</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of d.parSection.lignes; track s.code) {
+                    <tr>
+                      <td>
+                        <span class="code">{{ s.code }}</span> {{ s.intitule }}
+                      </td>
+                      <td class="col-montant">{{ montant(s.produits) }}</td>
+                      <td class="col-montant">{{ montant(s.charges) }}</td>
+                      <td class="col-montant" [class.negatif]="s.resultat < 0">
+                        {{ montant(s.resultat) }}
+                      </td>
+                      <td class="col-barre">
+                        @if (s.produits > 0) {
+                          <span
+                            class="barre-part"
+                            [style.width.%]="(100 * s.produits) / plusGrosProduit()"
+                          ></span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                  @if (d.parSection.sansActivite; as s) {
+                    <tr class="ligne-a-analyser">
+                      <td>Sans activité</td>
+                      <td class="col-montant">{{ montant(s.produits) }}</td>
+                      <td class="col-montant">{{ montant(s.charges) }}</td>
+                      <td class="col-montant">{{ montant(s.resultat) }}</td>
+                      <td></td>
+                    </tr>
+                  }
+                  <tr class="ligne-total">
+                    <td>Total</td>
+                    <td class="col-montant">{{ total(d.total.produits) }}</td>
+                    <td class="col-montant">{{ total(d.total.charges) }}</td>
+                    <td class="col-montant">{{ total(d.total.resultat) }}</td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="aide">
+              L’activité est la section analytique portée par chaque ligne de charge ou de produit.
+              « Sans activité » regroupe les lignes qui n’en ont pas : à préciser dans la saisie si
+              elles concernent une activité.
+            </p>
+          }
+          @case ('dossiers') {
+            @if (d.parDossier.groupes.length === 0) {
+              <p class="etat-vide">
+                Aucune pièce de la période ne vient d’un chantier, d’un programme, d’un dossier de
+                vente ou d’une mission.
+              </p>
+            } @else {
+              <div class="table-defilante">
+                <table class="data-table data-table--douce table-etat table-financier">
+                  <thead>
+                    <tr>
+                      <th scope="col">Dossier</th>
+                      <th scope="col" class="col-montant">Produits</th>
+                      <th scope="col" class="col-montant">Charges</th>
+                      <th scope="col" class="col-montant">Résultat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (g of d.parDossier.groupes; track g.type) {
+                      <tr class="ligne-titre">
+                        <th scope="colgroup" colspan="4">{{ g.libelle }}</th>
+                      </tr>
+                      @for (x of g.dossiers; track x.lien) {
+                        <tr>
+                          <td>
+                            <a class="code" [routerLink]="x.lien">{{ x.reference }}</a>
+                          </td>
+                          <td class="col-montant">{{ montant(x.produits) }}</td>
+                          <td class="col-montant">{{ montant(x.charges) }}</td>
+                          <td class="col-montant" [class.negatif]="x.resultat < 0">
+                            {{ montant(x.resultat) }}
+                          </td>
+                        </tr>
+                      }
+                    }
+                    <tr>
+                      <td>Hors dossier</td>
+                      <td class="col-montant">{{ montant(d.parDossier.horsDossier.produits) }}</td>
+                      <td class="col-montant">{{ montant(d.parDossier.horsDossier.charges) }}</td>
+                      <td class="col-montant">{{ montant(d.parDossier.horsDossier.resultat) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            }
+            <p class="aide">
+              Le dossier vient de l’opération de l’ERP qui a produit la pièce : la vente d’un lot
+              compte pour son programme, une dépense de chantier pour son chantier. Les pièces
+              saisies à la main sont hors dossier.
+            </p>
+          }
+          @case ('soldes') {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat table-financier table-soldes">
+                <thead>
+                  <tr>
+                    <th scope="col">Solde</th>
+                    <th scope="col" class="col-montant col-periode">Période</th>
+                    @for (m of d.soldes.mois; track m) {
+                      <th scope="col" class="col-montant">{{ libelleMois(m) }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of d.soldes.lignes; track l.code) {
+                    <tr [class.ligne-total]="l.code === 'XI'">
+                      <td>
+                        <span class="code">{{ l.code }}</span> {{ l.libelle }}
+                      </td>
+                      <td class="col-montant col-periode" [class.negatif]="l.total < 0">
+                        {{ total(l.total) }}
+                      </td>
+                      @for (v of l.valeurs; track $index) {
+                        <td class="col-montant" [class.negatif]="v < 0">{{ montant(v) }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="aide">
+              Les soldes intermédiaires de gestion du SYSCOHADA, mois par mois : ce qu’on a vendu
+              (chiffre d’affaires), ce qu’il reste après les achats et services extérieurs (valeur
+              ajoutée), après les salaires (excédent brut d’exploitation), et ainsi de suite
+              jusqu’au résultat net.
+            </p>
+          }
+        }
+      </section>
+    }
+  }
+</div>

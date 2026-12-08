@@ -89,7 +89,7 @@
 .header__search-wrap {
   position: relative;
   flex: 1 1 320px;
-  min-width: 0;
+  min-width: 150px;
   max-width: 420px;
 }
 
@@ -440,8 +440,8 @@
    Responsive
    -------------------------------------------------------------------------- */
 @media (max-width: 1180px) {
-  .header__search {
-    width: 220px;
+  .header__search-wrap {
+    flex-basis: 220px;
   }
 
   .header__search-kbd {
@@ -455,8 +455,8 @@
     display: none;
   }
 
-  .header__search {
-    width: 170px;
+  .header__search-wrap {
+    flex-basis: 170px;
   }
 }
 
@@ -525,5 +525,97 @@
 
   .header__nouveau-icone {
     margin-right: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Espace Comptabilité : un liseré rouge de la charte et l'étiquette de l'espace, toujours visibles
+   -------------------------------------------------------------------------- */
+.header--comptabilite {
+  border-top: 3px solid var(--mtm-accent);
+}
+
+.header__espace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--mtm-accent-subtle);
+  color: var(--mtm-accent-dark);
+  font-size: var(--mtm-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.header__espace-icone {
+  width: 14px;
+  height: 14px;
+}
+
+/* Espace Comptabilité : l'en-tête porte plus d'éléments (étiquette, exercice) ; on libère de la place avant que tout se chevauche. */
+@media (max-width: 1440px) {
+  .header--comptabilite {
+    .header__profile-text,
+    .header__profile-chevron {
+      display: none;
+    }
+
+    .header__profile {
+      padding: 4px;
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .header--comptabilite {
+    .header__nouveau-texte {
+      display: none;
+    }
+
+    .header__nouveau {
+      min-width: 38px;
+      padding-inline: 10px;
+    }
+
+    .header__nouveau-icone {
+      margin-right: 0;
+    }
+
+    .header__search-wrap {
+      flex-basis: 130px;
+      min-width: 110px;
+    }
+  }
+}
+
+/* Téléphone, espace Comptabilité : le guide reste dans le menu du profil, et l'étiquette ne garde que son icône. */
+@media (max-width: 720px) {
+  .header--comptabilite {
+    a.header__icon-btn {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .header--comptabilite .header__espace {
+    padding: 6px;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .header--comptabilite .header__espace-icone {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Téléphone : la recherche est masquée, son conteneur ne doit plus réserver de place. */
+@media (max-width: 720px) {
+  .header__search-wrap {
+    display: none;
   }
 }

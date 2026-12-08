@@ -8,7 +8,9 @@ roles: comptabilite direction administrateur
 
 Le module **Finances** pilote l’argent de MTM : **ce qui est encaissé, ce que MTM gagne réellement, ce qu’elle dépense, ce qu’il lui reste à encaisser**, et prépare les **exports pour la comptabilité externe**. Ce n’est **pas** un logiciel de comptabilité : pas de plan comptable, de bilan ni de TVA.
 
-La rubrique **Pilotage et finances** contient deux lignes, chacune avec ses **onglets** : **Finances** (l’argent du quotidien : *Tableau de bord financier*, *Saisies financières*, *Trésorerie et caisse*, *Reversements aux propriétaires*, *Désistements et remboursements*, *Rapport du soir*) et **Comptabilité** (le travail du comptable : *Journal financier*, *Rapprochement bancaire*, *États financiers*, *Rentabilité des chantiers*, *Clôtures mensuelles*).
+La rubrique **Pilotage et finances** contient deux lignes à onglets : **Finances** (l’argent du quotidien : *Tableau de bord financier*, *Saisies financières*, *Trésorerie et caisse*, *Reversements aux propriétaires*, *Désistements et remboursements*, *Rapport du soir*) et **Suivi financier** (*Journal financier*, *Contrôle des relevés*, *Tableaux de gestion*, *Rentabilité des chantiers*, *Verrouillage des mois*).
+
+La ligne **Comptabilité** ouvre l’**espace Comptabilité** : une application à part, avec son propre menu à gauche (Saisie et contrôle, États, Clôtures, Paramétrage) et l’**exercice** choisi une fois, en haut de l’écran, pour toutes ses pages. On passe d’une application à l’autre en cliquant sur le nom **MTM Immobilier**, en haut à gauche ; **Retour à l’ERP** se trouve en bas du menu de l’espace.
 
 ## Deux notions à ne pas confondre
 
@@ -44,7 +46,7 @@ Vous n’avez **rien à ressaisir** de ceci : paiements de vente **validés**, c
 
 ## Le journal
 
-**Finances › Journal** : chaque mouvement d’argent des ventes, de la gestion locative, des démarches et des chantiers, repris tel quel, avec les saisies validées.
+**Suivi financier › Journal financier** : chaque mouvement d’argent des ventes, de la gestion locative, des démarches et des chantiers, repris tel quel, avec les saisies validées.
 
 ![Journal financier](img/compta-02-journal.png)
 
@@ -95,11 +97,11 @@ La Direction (ou un **délégué** auquel elle a donné un plafond) clique sur *
 
 Une saisie **validée ne se modifie plus et ne se supprime jamais**. Pour la corriger, cliquez sur **Corriger** : vous créez une **écriture liée** — une *annulation* (l’écriture inverse) ou un *ajustement* (un montant précis) — avec un **motif obligatoire**. L’écriture d’origine reste consultable, la correction la référence, et la Direction doit l’autoriser. Toute **tentative de suppression** d’une écriture validée est refusée **et inscrite** à l’historique des actions.
 
-## La clôture mensuelle
+## Le verrouillage des mois
 
-**Finances › Clôtures** : un mois passé se **clôture** (réservé à ceux qui peuvent *administrer* les finances).
+**Suivi financier › Verrouillage des mois** : un mois passé se **clôture** (réservé à ceux qui peuvent *administrer* les finances).
 
-![Clôtures mensuelles](img/compta-04-clotures.png)
+![Verrouillage des mois](img/compta-04-clotures.png)
 
 - Un mois clôturé **garde ses chiffres** : ses totaux sont **figés** et **plus aucun mouvement daté de ce mois** ne peut être ajouté, validé ou annulé — paiement de vente, loyer, règlement de mission ou de séjour, dépense de chantier, saisie.
 - **Clôturer exige qu’aucune saisie du mois n’attende sa validation.**
@@ -112,7 +114,7 @@ Ordre conseillé en fin de mois : **1.** valider toutes les saisies et paiements
 
 ## Exporter pour la comptabilité
 
-**Finances › Journal › Exporter pour la comptabilité** :
+**Suivi financier › Journal financier › Exporter pour la comptabilité** :
 
 ![Export comptable](img/compta-07-export-comptable.png)
 
@@ -136,9 +138,9 @@ Onglet **Clôture de caisse**. La clôture est **obligatoire chaque jour d’act
 
 > **Important** — En cas d’écart, **expliquez-le** (obligatoire) et joignez une pièce si vous en avez une. La **Direction décide** : accepter l’écart, ou le renvoyer pour correction. **Aucun écart n’est régularisé en silence.** Les jours oubliés sont signalés.
 
-## Le rapprochement bancaire
+## Le contrôle des relevés
 
-**Finances › Rapprochement bancaire.** Un virement ou un paiement mobile n’est **confirmé que s’il apparaît sur le relevé** : une capture d’écran ne suffit pas.
+**Suivi financier › Contrôle des relevés.** Un virement ou un paiement mobile n’est **confirmé que s’il apparaît sur le relevé** : une capture d’écran ne suffit pas.
 
 1. Choisissez le compte (banque, Wave ou Orange Money) et la période.
 2. **Importez le relevé** en CSV : une ligne d’en-tête avec *date*, *libellé*, *référence* (facultative) et *montant* (négatif pour une sortie) — ou *débit* et *crédit*. Réimporter le même relevé ne crée aucun doublon ; les lignes illisibles sont signalées.
@@ -170,13 +172,13 @@ Le circuit d’un reversement :
 
 ## La rentabilité des chantiers
 
-**Finances › Rentabilité des chantiers.** Chaque chantier a sa **fiche financière** : prix, budget prévisionnel, **échéancier du client** (acompte d’environ 50 % puis paiements selon l’avancement — le calendrier est libre), **paiements du client**, recettes confirmées, **coût réel**, **marge prévisionnelle** et **marge réelle**, coût final estimé et reste à encaisser. Un paiement du client se saisit sur la fiche et **compte une fois validé par une autre personne**.
+**Suivi financier › Rentabilité des chantiers.** Chaque chantier a sa **fiche financière** : prix, budget prévisionnel, **échéancier du client** (acompte d’environ 50 % puis paiements selon l’avancement — le calendrier est libre), **paiements du client**, recettes confirmées, **coût réel**, **marge prévisionnelle** et **marge réelle**, coût final estimé et reste à encaisser. Un paiement du client se saisit sur la fiche et **compte une fois validé par une autre personne**.
 
 > **À savoir** — Quand **le client achète lui-même les matériaux**, cochez *payé par le client* sur la dépense (module Chantiers) : elle est suivie **à part** et n’est **jamais une sortie de trésorerie de MTM**, pour ne fausser ni la trésorerie ni la rentabilité.
 
-## Les états financiers
+## Les tableaux de gestion
 
-**Finances › États financiers.** À la demande, à l’écran et en **CSV** : *journal de caisse*, *journal des banques et portefeuilles mobiles*, *dépenses par catégorie*, *recettes par activité*, *ventes au comptant et à moratoire*, *créances clients et impayés*, *commissions et revenus de MTM*, *sommes dues et reversées aux propriétaires*, *rentabilité des chantiers*, *opérations sans justificatif*, *journal des corrections, validations et annulations*.
+**Suivi financier › Tableaux de gestion.** À la demande, à l’écran et en **CSV** : *journal de caisse*, *journal des banques et portefeuilles mobiles*, *dépenses par catégorie*, *recettes par activité*, *ventes au comptant et à moratoire*, *créances clients et impayés*, *commissions et revenus de MTM*, *sommes dues et reversées aux propriétaires*, *rentabilité des chantiers*, *opérations sans justificatif*, *journal des corrections, validations et annulations*.
 
 ## Le rapport du soir
 

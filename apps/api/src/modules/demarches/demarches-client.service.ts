@@ -3,12 +3,14 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CloudinaryService } from '../../common/storage/cloudinary.service';
 import { orienterParcours } from '../crm/parcours';
 import { DemarchesOptionsService } from './demarches-options.service';
 import type { CreateClientMissionDto } from './dto/mission.dto';
+import { TiersService } from '../comptabilite/tiers.service';
 
 /**
  * Vue client des missions de vérification (section 14 : « le rapport doit
@@ -24,6 +26,7 @@ export class DemarchesClientService {
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService,
     private readonly options: DemarchesOptionsService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   /**
@@ -65,6 +68,8 @@ export class DemarchesClientService {
       select: { id: true, referenceInterne: true, statut: true },
     });
     await orienterParcours(this.prisma, prospectId, 'verification');
+    // Le demandeur devient un client : son compte tiers (CLI…) est créé s'il n'en a pas.
+    await this.tiers?.assurerSansBloquer('client', prospectId);
     return mission;
   }
 

@@ -75,6 +75,17 @@ export interface PrestataireDialogData {
         </mat-form-field>
       </div>
 
+      <mat-form-field appearance="outline">
+        <mat-label>NINEA</mat-label>
+        <input matInput formControlName="ninea" maxlength="30" />
+        <mat-hint>
+          @if (codeFournisseur; as code) {
+            Fiche fournisseur {{ code }} dans le plan tiers.
+          }
+          Avec le téléphone, il reconnaît le même prestataire d’un chantier à l’autre.
+        </mat-hint>
+      </mat-form-field>
+
       <div class="prestataire-dialog__row">
         <mat-form-field appearance="outline">
           <mat-label>Référence du contrat</mat-label>
@@ -158,6 +169,7 @@ export class PrestataireDialog {
     ],
     metier: [this.data.intervenant?.metier ?? this.data.metiers[0] ?? 'autre'],
     telephone: [this.data.intervenant?.telephone ?? ''],
+    ninea: [this.data.intervenant?.fournisseur?.ninea ?? ''],
     email: [this.data.intervenant?.email ?? ''],
     reference: [this.data.intervenant?.reference ?? ''],
     montantContrat: [
@@ -170,6 +182,10 @@ export class PrestataireDialog {
     statut: [this.data.intervenant?.statut ?? 'engage'],
     notes: [this.data.intervenant?.notes ?? ''],
   });
+
+  /** Son code FRS, s'il a déjà sa fiche fournisseur. */
+  protected readonly codeFournisseur =
+    this.data.intervenant?.fournisseur?.compteTiers?.code ?? null;
 
   protected metierLabel(code: string): string {
     return label(METIERS, code);
@@ -198,6 +214,9 @@ export class PrestataireDialog {
     }
     const valeur = this.form.getRawValue();
     const texte = (item: string) => (item.trim() ? item.trim() : undefined);
+    // Le NINEA n'est envoyé que s'il est nouveau : il sert à retrouver la bonne fiche fournisseur.
+    const ninea = texte(valeur.ninea);
+    const nineaConnu = this.data.intervenant?.fournisseur?.ninea ?? undefined;
     const date = (item: string) =>
       item ? item : this.data.intervenant ? null : undefined;
 
@@ -205,6 +224,7 @@ export class PrestataireDialog {
       nom: valeur.nom.trim(),
       metier: valeur.metier,
       telephone: texte(valeur.telephone),
+      ninea: ninea !== nineaConnu ? ninea : undefined,
       email: texte(valeur.email),
       reference: texte(valeur.reference),
       montantContrat: valeur.montantContrat ?? undefined,

@@ -1,0 +1,310 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucidePercent></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">TVA et retenues</h1>
+      <p class="page-header__subtitle">
+        La TVA collectée et déductible du mois et les retenues à la source, lues sur les comptes
+        443, 445 et 447 : ce qui se reporte sur la déclaration, le détail pièce par pièce, et la
+        liquidation qui solde la TVA du mois.
+      </p>
+    </div>
+  </header>
+
+  <div class="onglets" role="tablist" aria-label="TVA et retenues">
+    @for (v of vues; track v.cle) {
+      <button
+        type="button"
+        role="tab"
+        [class.is-actif]="vue() === v.cle"
+        [attr.aria-selected]="vue() === v.cle"
+        (click)="choisirVue(v.cle)"
+      >
+        {{ v.libelle }}
+      </button>
+    }
+  </div>
+
+  <div class="page-card filtres-etat">
+    <label class="champ-mois">
+      <span>Mois</span>
+      <input type="month" [value]="mois()" (change)="changerMois($event)" />
+    </label>
+    @if (peutExporter) {
+      <div class="filtres-etat__exports">
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="export() !== null || lecture()"
+          (click)="exporter('pdf')"
+        >
+          <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>
+          {{ export() === 'pdf' ? 'Préparation…' : 'PDF' }}
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="export() !== null || lecture()"
+          (click)="exporter('excel')"
+        >
+          <svg class="btn-icon" lucideFileSpreadsheet aria-hidden="true"></svg>
+          {{ export() === 'excel' ? 'Préparation…' : 'Excel' }}
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 160px"></div>
+    <div class="skeleton" style="height: 320px"></div>
+  } @else if (etat(); as e) {
+    @if (e.brouillard > 0) {
+      <p class="alerte-etat" role="status">
+        <svg lucideTriangleAlert aria-hidden="true"></svg>
+        Pièces au brouillard en {{ e.libelleMois }} qui touchent la TVA ou les retenues :
+        {{ e.brouillard }}. Elles ne comptent qu’une fois validées.
+        <a routerLink="/comptabilite/pieces">Voir la saisie des pièces</a>
+      </p>
+    }
+
+    @if (vue() === 'tva') {
+      <section class="page-card etat bloc-declaration" [class.is-chargement]="lecture()">
+        <h2>À reporter sur la déclaration · {{ e.libelleMois }}</h2>
+        <dl class="report">
+          <div>
+            <dt>Opérations taxables (hors taxe)</dt>
+            <dd>{{ montant(e.declaration.baseCollectee, false) || '0' }}</dd>
+          </div>
+          <div>
+            <dt>TVA collectée</dt>
+            <dd>{{ montant(e.declaration.tvaCollectee, false) || '0' }}</dd>
+          </div>
+          <div>
+            <dt>− TVA déductible sur immobilisations</dt>
+            <dd>{{ montant(e.declaration.deductibleImmobilisations, false) || '0' }}</dd>
+          </div>
+          <div>
+            <dt>− TVA déductible sur autres biens et services</dt>
+            <dd>{{ montant(e.declaration.deductibleAutres, false) || '0' }}</dd>
+          </div>
+          <div>
+            <dt>− crédit de TVA du mois précédent</dt>
+            <dd>{{ montant(e.declaration.creditAnterieur, false) || '0' }}</dd>
+          </div>
+          @if (resultat(); as r) {
+            <div class="report__total" [class.is-credit]="r.sens === 'credit'">
+              <dt>= {{ r.libelle }}</dt>
+              <dd>{{ montant(r.montant, false) || '0' }} F</dd>
+            </div>
+          }
+        </dl>
+        @if (!e.precedentLiquide && e.declaration.creditAnterieur === 0) {
+          <p class="aide">
+            Le mois précédent n’a pas de liquidation enregistrée ici : un crédit de TVA qu’il aurait
+            laissé n’est pas encore reporté.
+          </p>
+        }
+      </section>
+
+      <section class="page-card etat bloc-liquidation" [class.is-chargement]="lecture()">
+        <h2>Liquidation de la TVA</h2>
+        @if (liquidee(); as l) {
+          <p class="controle-etat is-juste">
+            Liquidée par la pièce
+            <a [routerLink]="['/comptabilite/pieces', l.pieceId]">{{ l.piece }}</a>
+            du {{ l.date | date: 'dd/MM/yyyy' }} :
+            {{
+              l.creditAReporter > 0
+                ? 'crédit de TVA à reporter ' + montant(l.creditAReporter, false)
+                : 'TVA due ' + (montant(l.tvaDue, false) || '0')
+            }}
+            F.
+          </p>
+          @if (!l.aJour) {
+            <p class="alerte-etat" role="alert">
+              <svg lucideTriangleAlert aria-hidden="true"></svg>
+              Des pièces ont été passées depuis : la liquidation ne couvre plus tout le mois.
+              Contre-passez sa pièce pour la refaire.
+            </p>
+          }
+        } @else {
+          @if (e.liquidation?.annulee) {
+            <p class="aide">
+              La liquidation précédente ({{ e.liquidation?.piece }}) a été contre-passée par
+              {{ e.liquidation?.contrePassation?.piece }} : le mois peut être liquidé de nouveau.
+            </p>
+          }
+          @if (!aLiquider()) {
+            <p class="etat-vide">Aucune TVA ce mois-ci : il n’y a rien à liquider.</p>
+          } @else if (peutValider) {
+            <p class="aide">
+              Une pièce validée solde la TVA collectée (débit des comptes 443) et déductible (crédit
+              des comptes 445) du mois ; la différence va à la TVA due ou au crédit de TVA à
+              reporter, le crédit du mois précédent étant imputé.
+            </p>
+            <div class="formulaire-liquidation">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Journal</mat-label>
+                <mat-select [value]="journalId()" (selectionChange)="choisirJournal($event.value)">
+                  @for (j of e.parametres.journaux; track j.id) {
+                    <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <app-choix-compte
+                label="TVA due"
+                [classes]="[4]"
+                racine="444"
+                [initial]="compteLie(e.parametres.compteDue)"
+                [numero]="compteDue()"
+                (numeroChange)="choisirCompteDue($event)"
+              />
+              <app-choix-compte
+                label="Crédit de TVA à reporter"
+                [classes]="[4]"
+                racine="444"
+                [initial]="compteLie(e.parametres.compteCredit)"
+                [numero]="compteCredit()"
+                (numeroChange)="choisirCompteCredit($event)"
+              />
+              <label class="champ-date">
+                <span>Date de la pièce</span>
+                <input
+                  type="date"
+                  [min]="e.du"
+                  [max]="e.au"
+                  [value]="dateLiquidation()"
+                  (change)="saisirDate($event)"
+                />
+              </label>
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                [disabled]="!!refus() || occupe()"
+                (click)="liquider()"
+              >
+                Liquider la TVA de {{ e.libelleMois }}
+              </button>
+            </div>
+            @if (refus(); as message) {
+              <p class="aide">{{ message }}</p>
+            }
+          } @else {
+            <p class="etat-vide">Pas encore liquidée.</p>
+          }
+        }
+      </section>
+
+      @for (groupe of groupes(); track groupe.titre) {
+        <section class="page-card etat" [class.is-chargement]="lecture()">
+          <h2>{{ groupe.titre }}</h2>
+          @if (groupe.comptes.length === 0) {
+            <p class="etat-vide">Aucune ce mois-ci.</p>
+          } @else {
+            <table class="data-table data-table--douce table-etat">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-court">Date</th>
+                  <th scope="col">Pièce</th>
+                  <th scope="col">Libellé</th>
+                  <th scope="col">Tiers</th>
+                  <th scope="col" class="col-montant">Base HT</th>
+                  <th scope="col" class="col-montant">TVA</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of groupe.comptes; track c.numero) {
+                  <tr class="ligne-titre">
+                    <th colspan="6" scope="rowgroup">
+                      {{ c.numero }} — {{ c.intitule }}
+                      @for (t of c.codes; track t.code) {
+                        <span class="status-pill">{{ t.code }} · {{ t.taux }} %</span>
+                      }
+                    </th>
+                  </tr>
+                  @for (l of lignesDe(c); track l.pieceId + l.compteNumero) {
+                    <tr>
+                      <td>{{ l.date | date: 'dd/MM/yyyy' }}</td>
+                      <td>
+                        <a class="code" [routerLink]="['/comptabilite/pieces', l.pieceId]">{{
+                          l.piece
+                        }}</a>
+                      </td>
+                      <td>{{ l.libelle }}</td>
+                      <td>{{ l.tiers?.intitule ?? '' }}</td>
+                      <td class="col-montant">{{ montant(l.base) }}</td>
+                      <td class="col-montant">{{ montant(l.tva) }}</td>
+                    </tr>
+                  }
+                  <tr class="ligne-total">
+                    <td colspan="4">Total {{ c.numero }}</td>
+                    <td class="col-montant">{{ montant(c.base) }}</td>
+                    <td class="col-montant">{{ montant(c.tva) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+      }
+    } @else {
+      <section class="page-card etat" [class.is-chargement]="lecture()">
+        <h2>Retenues à la source · {{ e.libelleMois }}</h2>
+        @if (e.retenues.natures.length === 0) {
+          <p class="etat-vide">Aucune retenue ce mois-ci (comptes 447).</p>
+        } @else {
+          <table class="data-table data-table--douce table-etat">
+            <thead>
+              <tr>
+                <th scope="col">Bénéficiaire</th>
+                <th scope="col" class="col-montant">Lignes</th>
+                <th scope="col" class="col-montant">Retenu</th>
+                <th scope="col" class="col-montant">Versé à l’État</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (n of e.retenues.natures; track n.compteNumero) {
+                <tr class="ligne-titre">
+                  <th colspan="4" scope="rowgroup">{{ n.compteNumero }} — {{ n.intitule }}</th>
+                </tr>
+                @for (b of n.beneficiaires; track b.tiers?.code ?? '') {
+                  <tr>
+                    <td>
+                      @if (b.tiers; as t) {
+                        <span class="code">{{ t.code }}</span> {{ t.intitule }}
+                      } @else {
+                        <span class="sans-tiers">Sans bénéficiaire</span>
+                      }
+                    </td>
+                    <td class="col-montant">{{ b.lignes }}</td>
+                    <td class="col-montant">{{ montant(b.retenu) }}</td>
+                    <td class="col-montant">{{ montant(b.verse) }}</td>
+                  </tr>
+                }
+                <tr class="ligne-total">
+                  <td colspan="2">Total {{ n.compteNumero }}</td>
+                  <td class="col-montant">{{ montant(n.retenu) }}</td>
+                  <td class="col-montant">{{ montant(n.verse) }}</td>
+                </tr>
+              }
+              @if (e.retenues.natures.length > 1) {
+                <tr class="ligne-total ligne-total--general">
+                  <td colspan="2">Total des retenues</td>
+                  <td class="col-montant">{{ montant(e.retenues.totalRetenu) }}</td>
+                  <td class="col-montant">{{ montant(e.retenues.totalVerse) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="aide">
+            Retenu : au crédit d’un compte 447, sur la facture du bénéficiaire. Versé : au débit,
+            quand la retenue est payée à l’État. Le bénéficiaire est le tiers de la pièce ; une
+            retenue sans tiers est à compléter.
+          </p>
+        }
+      </section>
+    }
+  }
+</div>

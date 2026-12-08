@@ -26,6 +26,8 @@ import {
   TransitionMissionDto,
   UpdateMissionDto,
 } from './dto/mission.dto';
+import { TiersService } from '../comptabilite/tiers.service';
+import { deposerVersion } from '../comptabilite/evenements.depot';
 
 const missionListInclude = {
   prospect: {
@@ -87,6 +89,7 @@ export class DemarchesService {
     private readonly cloudinary: CloudinaryService,
     private readonly references: MissionReferencesService,
     @Optional() private readonly alertes?: NotificationsService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
 
   /**
@@ -256,6 +259,8 @@ export class DemarchesService {
       },
       include: missionInclude,
     });
+    // Le demandeur devient un client : son compte tiers (CLI…) est créé s'il n'en a pas.
+    await this.tiers?.assurerSansBloquer('client', mission.prospectId, user.id);
     await orienterParcours(this.prisma, dto.prospectId, 'verification');
     void this.alertes?.alerter(
       'demarches:valider',
@@ -390,6 +395,23 @@ export class DemarchesService {
       },
       include: missionInclude,
     });
+    // Le prix d'une mission déjà facturée change : l'écriture de la facture est refaite (l'ancienne contre-passée).
+    if (dto.montantDevis !== undefined && mission.factureReference) {
+      await this.prisma.$transaction((tx) =>
+        deposerVersion(
+          tx,
+          {
+            source: 'facture_mission',
+            sourceId: id,
+            date: new Date(),
+            libelle: `Facture ${mission.factureReference} : prix modifié`,
+            montant: mission.montantDevis ?? 0,
+          },
+          'emission',
+          { siMontantChange: true },
+        ),
+      );
+    }
     return this.avecLiens(mission);
   }
 

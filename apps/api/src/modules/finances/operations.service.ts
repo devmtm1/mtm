@@ -18,6 +18,8 @@ import {
   QueryOperationsDto,
   UpdateOperationDto,
 } from './dto/finances.dto';
+import { deposerEvenement } from '../comptabilite/evenements.depot';
+import { NATURE_FRAIS_PROPRIETAIRE } from '../comptabilite/comptabilisation.regles';
 import { PeriodesFinancieresService } from './periodes.service';
 import {
   LIBELLES_NIVEAU,
@@ -166,14 +168,47 @@ export class OperationsFinancieresService {
     }
   }
 
+  /**
+   * Les frais avancés pour un propriétaire sont une dépense rattachée à ce propriétaire ; toute autre nature n'en a pas.
+   * Rend les champs de rattachement à enregistrer.
+   */
+  private async rattachement(
+    nature: string,
+    sens: string,
+    proprietaireId: string | undefined | null,
+  ) {
+    if (nature !== NATURE_FRAIS_PROPRIETAIRE)
+      return { entityType: null, entityId: null, entityLabel: null };
+    if (!proprietaireId)
+      throw new BadRequestException(
+        'Choisissez le propriétaire concerné par ces frais.',
+      );
+    const p = await this.prisma.proprietaire.findUnique({
+      where: { id: proprietaireId },
+      select: { firstName: true, lastName: true, matricule: true },
+    });
+    if (!p) throw new BadRequestException('Propriétaire inconnu.');
+    return {
+      entityType: 'proprietaire',
+      entityId: proprietaireId,
+      entityLabel: `${p.firstName} ${p.lastName}`.trim(),
+    };
+  }
+
   async creer(dto: CreateOperationDto, user: FinanceUser) {
     const date = await this.verifierDate(dto.date);
     await this.verifierCategorie(dto.sens, dto.categorie);
     await this.verifierCompte(dto.compteId);
+    const lien = await this.rattachement(
+      dto.nature ?? 'definitive',
+      dto.sens,
+      dto.proprietaireId,
+    );
     const niveau = await this.niveauPour(dto.sens, dto.montant);
     const operation = await this.prisma.operationFinanciere.create({
       data: {
         nature: dto.nature ?? 'definitive',
+        ...lien,
         compteId: dto.compteId ?? null,
         niveauValidation: niveau,
         sens: dto.sens,
@@ -214,6 +249,13 @@ export class OperationsFinancieresService {
       await this.verifierCategorie(sens, dto.categorie ?? actuelle.categorie);
     }
     await this.verifierCompte(dto.compteId);
+    const natureFinale = dto.nature ?? actuelle.nature;
+    const lien = await this.rattachement(
+      natureFinale,
+      sens,
+      dto.proprietaireId ??
+        (actuelle.entityType === 'proprietaire' ? actuelle.entityId : null),
+    );
     const date = dto.date ? await this.verifierDate(dto.date) : undefined;
     // Le montant ou le sens change : le niveau d'autorisation aussi, et l'ancienne autorisation ne vaut plus.
     const montantFinal = dto.montant ?? Number(actuelle.montant);
@@ -234,6 +276,7 @@ export class OperationsFinancieresService {
             }
           : {}),
         ...(dto.nature ? { nature: dto.nature } : {}),
+        ...lien,
         ...(dto.compteId ? { compteId: dto.compteId } : {}),
         ...(dto.sens ? { sens: dto.sens } : {}),
         ...(dto.activite ? { activite: dto.activite } : {}),
@@ -273,14 +316,26 @@ export class OperationsFinancieresService {
     }
     await this.verifierAvantValidation(operation, user);
     await this.periodes.assertOuverte(operation.date);
-    const validee = await this.prisma.operationFinanciere.update({
-      where: { id },
-      data: {
-        statut: 'validee',
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
-      include: INCLUDE,
+    // L'événement comptable part dans la même transaction : l'opération validée ne peut pas manquer à la comptabilité.
+    const validee = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.operationFinanciere.update({
+        where: { id },
+        data: {
+          statut: 'validee',
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+        include: INCLUDE,
+      });
+      await deposerEvenement(tx, {
+        source: 'operation_financiere',
+        sourceId: id,
+        type: 'validation',
+        date: maj.date,
+        libelle: maj.libelle,
+        montant: maj.montant,
+      });
+      return maj;
     });
     return this.presenter(validee);
   }
@@ -477,6 +532,9 @@ export class OperationsFinancieresService {
         reference: origine.reference,
         tiers: origine.tiers,
         nature: origine.nature,
+        entityType: origine.entityType,
+        entityId: origine.entityId,
+        entityLabel: origine.entityLabel,
         compteId: origine.compteId,
         niveauValidation: niveau,
         corrigeId: id,

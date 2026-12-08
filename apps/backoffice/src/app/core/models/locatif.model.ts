@@ -455,6 +455,8 @@ export interface CreateBailPayload {
   dateFin?: string;
   cautionMontant?: number;
   cautionDate?: string;
+  /** Mode de paiement de la caution encaissée (caisse ou banque en comptabilité). */
+  cautionModePaiement?: string;
   etatLieuxEntree?: string;
 }
 
@@ -476,6 +478,8 @@ export interface CreateMouvementCautionPayload {
   montant: number;
   date?: string;
   justification?: string;
+  /** Versement ou remboursement : désigne la caisse ou la banque en comptabilité. */
+  modePaiement?: string;
 }
 
 export interface RejetPaiementPayload {
@@ -511,6 +515,8 @@ export interface SortiePayload {
   cautionRetenue?: number;
   cautionJustification?: string;
   cautionRembourseeMontant?: number;
+  /** Mode de paiement de la caution rendue (caisse ou banque en comptabilité). */
+  cautionModePaiement?: string;
 }
 
 export interface ResiliationSansPreavisPayload {

@@ -1,0 +1,123 @@
+/* Lettrage : choix du compte et du tiers, lignes à rapprocher, barre de la sélection. */
+
+.champ-tiers {
+  width: 320px !important;
+}
+
+.reste {
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-sm);
+}
+
+.case-filtre {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--mtm-fs-sm);
+  color: var(--mtm-text);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.col-case {
+  width: 36px;
+  text-align: center;
+
+  input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+}
+
+.table-lettrage {
+  tr.is-choisie td {
+    background: var(--mtm-primary-subtle);
+  }
+
+  .col-lettre {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .ligne-total th,
+  .ligne-total td {
+    border-top: 2px solid var(--mtm-border);
+    font-weight: 700;
+  }
+
+  .ligne-total th {
+    text-align: right;
+  }
+}
+
+.code-lettrage {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-success-bg);
+  color: var(--mtm-success);
+  font-weight: 700;
+  text-align: center;
+
+  &.is-partiel {
+    background: var(--mtm-warning-bg);
+    color: var(--mtm-warning);
+  }
+}
+
+.bouton-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mtm-text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--mtm-error-bg, var(--mtm-primary-subtle));
+    color: var(--mtm-error);
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.barre-selection {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  padding: 10px 0 0;
+  background: var(--mtm-card-bg);
+  font-size: var(--mtm-fs-sm);
+
+  .is-solde {
+    color: var(--mtm-success);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

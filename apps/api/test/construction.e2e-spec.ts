@@ -398,6 +398,60 @@ describeE2e('Parcours Construction J2.3 (e2e)', () => {
     expect(chantier.body.synthese.budget.montantEngage).toBe(8_000_000);
   });
 
+  it('donne à chaque prestataire sa fiche fournisseur et son code FRS, une seule par entreprise', async () => {
+    const ajouter = (corps: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/construction/chantiers/${chantierId}/intervenants`)
+        .set('Authorization', `Bearer ${jetonConducteur}`)
+        .send({ metier: 'electricite', statut: 'pressenti', ...corps });
+
+    const premier = await ajouter({
+      nom: 'Électricité Faye',
+      ninea: '0077 123.4A1',
+      telephone: '+221 77 555 44 33',
+    });
+    expect(premier.status).toBe(201);
+    expect(premier.body.fournisseur).toMatchObject({
+      nom: 'Électricité Faye',
+      ninea: '00771234A1',
+      compteTiers: { code: expect.stringMatching(/^FRS\d{5}$/) },
+    });
+
+    // Le même, saisi autrement : reconnu à son téléphone, pas de seconde fiche.
+    const memeTelephone = await ajouter({
+      nom: 'Faye électricien',
+      telephone: '77 555 44 33',
+    });
+    expect(memeTelephone.status).toBe(201);
+    expect(memeTelephone.body.fournisseur.id).toBe(premier.body.fournisseur.id);
+
+    // Un autre prestataire, sans NINEA ni téléphone : sa propre fiche.
+    const autre = await ajouter({ nom: 'Électricité Faye' });
+    expect(autre.body.fournisseur.id).not.toBe(premier.body.fournisseur.id);
+
+    expect(
+      (await ajouter({ nom: 'Mauvais NINEA', ninea: '12/3' })).status,
+    ).toBe(400);
+
+    const chantier = await request(app.getHttpServer())
+      .get(`/api/construction/chantiers/${chantierId}`)
+      .set('Authorization', `Bearer ${jetonConducteur}`);
+    const faye = chantier.body.intervenants.find(
+      (i: { id: string }) => i.id === premier.body.id,
+    );
+    expect(faye.fournisseur.compteTiers.code).toBe(
+      premier.body.fournisseur.compteTiers.code,
+    );
+
+    // On remet le chantier comme avant : ces prestataires ne servent qu'ici.
+    for (const id of [premier.body.id, memeTelephone.body.id, autre.body.id]) {
+      await request(app.getHttpServer())
+        .delete(`/api/construction/chantiers/${chantierId}/intervenants/${id}`)
+        .set('Authorization', `Bearer ${jetonConducteur}`)
+        .expect(200);
+    }
+  });
+
   it('enregistre une dépense en attente : elle ne pèse pas encore sur le budget', async () => {
     const response = await request(app.getHttpServer())
       .post(`/api/construction/chantiers/${chantierId}/depenses`)

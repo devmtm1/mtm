@@ -84,6 +84,13 @@ export interface IntervenantChantier {
   statut: string;
   notes: string | null;
   _count?: { depenses: number };
+  /** Sa fiche fournisseur, partagée d'un chantier à l'autre, avec son code FRS du plan tiers. */
+  fournisseur?: {
+    id: string;
+    nom: string;
+    ninea: string | null;
+    compteTiers: { code: string } | null;
+  } | null;
 }
 
 export interface LigneBudget {
@@ -350,6 +357,8 @@ export interface IntervenantPayload {
   nom?: string;
   metier?: string;
   telephone?: string;
+  /** Gardé sur la fiche fournisseur : reconnaît le même prestataire d'un chantier à l'autre. */
+  ninea?: string;
   email?: string;
   reference?: string;
   montantContrat?: number;

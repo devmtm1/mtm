@@ -1,0 +1,61 @@
+@if (exercices() !== null) {
+  @if (courant(); as ex) {
+    <button
+      type="button"
+      class="exercice"
+      [matMenuTriggerFor]="menuExercices"
+      (menuOpened)="relire()"
+      [attr.aria-label]="
+        'Exercice ' +
+        ex.code +
+        ', ' +
+        (ex.statut === 'ouvert' ? 'ouvert' : 'clôturé') +
+        '. Changer d’exercice'
+      "
+    >
+      <span
+        class="exercice__point"
+        [class.exercice__point--cloture]="ex.statut === 'cloture'"
+        aria-hidden="true"
+      ></span>
+      <span class="exercice__texte">
+        <span class="exercice__etiquette">Exercice</span>
+        <strong>{{ ex.code }}</strong>
+      </span>
+      <span class="exercice__statut">{{ ex.statut === 'ouvert' ? 'ouvert' : 'clôturé' }}</span>
+      <svg lucideChevronDown class="exercice__chevron" aria-hidden="true"></svg>
+    </button>
+    <mat-menu #menuExercices="matMenu" xPosition="before" class="menu-actions">
+      <p class="menu-groupe">Travailler sur l’exercice</p>
+      @for (e of exercices(); track e.id) {
+        <button mat-menu-item type="button" (click)="choisir(e.id)">
+          @if (e.id === ex.id) {
+            <svg lucideCheck class="menu-icone" aria-hidden="true"></svg>
+          } @else {
+            <span class="menu-icone" aria-hidden="true"></span>
+          }
+          <span class="menu-line">
+            <strong>Exercice {{ e.code }}</strong>
+            <small>
+              {{ e.statut === 'ouvert' ? 'Ouvert' : 'Clôturé' }} · {{ e.moisClotures }} mois
+              clôturé{{ e.moisClotures > 1 ? 's' : '' }} sur {{ e.nombreMois }}
+            </small>
+          </span>
+        </button>
+      }
+      <div class="menu-separateur"></div>
+      <a mat-menu-item routerLink="/comptabilite/exercices">
+        <svg lucideCalendarRange class="menu-icone" aria-hidden="true"></svg>
+        <span class="menu-line">
+          <strong>Gérer les exercices</strong>
+          <small>Ouvrir un exercice, voir ses mois</small>
+        </span>
+      </a>
+    </mat-menu>
+  } @else {
+    <a class="exercice exercice--vide" routerLink="/comptabilite/exercices">
+      <svg lucideCalendarRange class="exercice__chevron" aria-hidden="true"></svg>
+      Aucun exercice : en ouvrir un
+    </a>
+  }
+}

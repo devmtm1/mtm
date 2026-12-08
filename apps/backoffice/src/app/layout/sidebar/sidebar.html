@@ -1,19 +1,83 @@
 <div class="sidebar">
-  <!-- Marque -->
-  <div class="sidebar__brand">
-    <div class="sidebar__logo">
-      <img src="/logomtm.jpeg" alt="Logo MTM Immobilier" class="sidebar__logo-image" />
+  <!-- Marque : elle dit dans quelle application on est, et permet d'en changer -->
+  @if (applications().length > 1) {
+    <button
+      type="button"
+      class="sidebar__brand sidebar__brand--bouton"
+      [matMenuTriggerFor]="menuApplications"
+      [attr.aria-label]="'Changer d’application (actuelle : ' + (espace() === 'comptabilite' ? 'Comptabilité' : 'ERP') + ')'"
+    >
+      <ng-container [ngTemplateOutlet]="marque" />
+      @if (!collapsed()) {
+        <svg lucideChevronsUpDown class="sidebar__brand-chevron" aria-hidden="true"></svg>
+      }
+    </button>
+    <mat-menu #menuApplications="matMenu" class="menu-actions">
+      <p class="menu-groupe">Changer d’application</p>
+      @for (app of applications(); track app.espace) {
+        <a mat-menu-item [routerLink]="app.route" (click)="navigate.emit()">
+          @if (app.espace === espace()) {
+            <svg lucideCheck class="menu-icone" aria-hidden="true"></svg>
+          } @else {
+            <span class="menu-icone" aria-hidden="true"></span>
+          }
+          <span class="menu-line">
+            <strong>{{ app.libelle }}</strong>
+            <small>{{ app.espace === espace() ? 'Ouverte · ' + app.aide : app.aide }}</small>
+          </span>
+        </a>
+      }
+    </mat-menu>
+  } @else {
+    <div class="sidebar__brand">
+      <ng-container [ngTemplateOutlet]="marque" />
     </div>
-    @if (!collapsed()) {
-      <div class="sidebar__brand-text">
-        <span class="sidebar__brand-name">MTM IMMOBILIER</span>
-        <span class="sidebar__brand-subtext">ERP & Gestion immobilière</span>
+  }
+
+  <ng-template #marque>
+    @if (espace() === 'comptabilite') {
+      <div class="sidebar__logo sidebar__logo--compta" aria-hidden="true">
+        <svg lucideLandmark class="sidebar__logo-icone"></svg>
       </div>
+      @if (!collapsed()) {
+        <div class="sidebar__brand-text">
+          <span class="sidebar__brand-name">COMPTABILITÉ</span>
+          <span class="sidebar__brand-subtext">MTM Immobilier</span>
+        </div>
+      }
+    } @else {
+      <div class="sidebar__logo">
+        <img src="/logomtm.jpeg" alt="Logo MTM Immobilier" class="sidebar__logo-image" />
+      </div>
+      @if (!collapsed()) {
+        <div class="sidebar__brand-text">
+          <span class="sidebar__brand-name">MTM IMMOBILIER</span>
+          <span class="sidebar__brand-subtext">ERP & Gestion immobilière</span>
+        </div>
+      }
     }
-  </div>
+  </ng-template>
+
+  <!-- Dans l'espace, le retour vers l'ERP est la première chose du menu : on sait d'où l'on vient. -->
+  @if (espace() === 'comptabilite') {
+    <div class="sidebar__retour-zone">
+      <a
+        class="sidebar__retour"
+        routerLink="/dashboard"
+        [attr.aria-label]="collapsed() ? 'Retour à l’ERP' : null"
+        [attr.title]="collapsed() ? 'Retour à l’ERP' : null"
+        (click)="navigate.emit()"
+      >
+        <svg lucideArrowLeft class="sidebar__retour-icone" aria-hidden="true"></svg>
+        @if (!collapsed()) {
+          <span>Retour à l’ERP</span>
+        }
+      </a>
+    </div>
+  }
 
   <!-- Navigation -->
-  <nav class="sidebar__nav" aria-label="Navigation principale">
+  <nav class="sidebar__nav" [attr.aria-label]="espace() === 'comptabilite' ? 'Navigation de la comptabilité' : 'Navigation principale'">
     @for (section of sections(); track section.title) {
       <div class="sidebar__section">
         @if (!collapsed()) {
@@ -54,4 +118,5 @@
       </div>
     }
   </nav>
+
 </div>

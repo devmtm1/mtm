@@ -656,6 +656,9 @@
                         @if (intervenant.telephone) {
                           · {{ intervenant.telephone }}
                         }
+                        @if (intervenant.fournisseur?.compteTiers?.code; as code) {
+                          · <span title="Code fournisseur dans le plan tiers">{{ code }}</span>
+                        }
                       </small>
                     </span>
                     <span class="intervenant__side">

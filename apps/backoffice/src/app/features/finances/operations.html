@@ -67,7 +67,7 @@
                   <span [class]="'mtm-badge mtm-badge--' + niveau(operation.niveauValidation).ton">{{ niveau(operation.niveauValidation).court }}</span>
                 }
                 @if (operation.nature !== 'definitive') {
-                  <span class="mtm-badge mtm-badge--info">{{ operation.nature === 'avance' ? 'Avance de fonds' : 'Remboursement' }} · hors résultat</span>
+                  <span class="mtm-badge mtm-badge--info">{{ operation.nature === 'avance' ? 'Avance de fonds' : operation.nature === 'frais_proprietaire' ? 'Frais avancés pour ' + (operation.entityLabel ?? 'un propriétaire') : 'Remboursement' }} · hors résultat</span>
                 }
                 @if (operation.justificatifManquant) {
                   <span class="mtm-badge mtm-badge--red">Pièce manquante</span>

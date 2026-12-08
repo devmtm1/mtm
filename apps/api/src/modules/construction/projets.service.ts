@@ -55,7 +55,20 @@ const projetInclude = {
   jalons: {
     orderBy: [{ ordre: 'asc' as const }, { createdAt: 'asc' as const }],
   },
-  intervenants: { orderBy: { createdAt: 'asc' as const } },
+  intervenants: {
+    orderBy: { createdAt: 'asc' as const },
+    // Son code FRS dans le plan tiers.
+    include: {
+      fournisseur: {
+        select: {
+          id: true,
+          nom: true,
+          ninea: true,
+          compteTiers: { select: { code: true } },
+        },
+      },
+    },
+  },
   lignesBudget: {
     orderBy: [{ poste: 'asc' as const }, { createdAt: 'asc' as const }],
   },

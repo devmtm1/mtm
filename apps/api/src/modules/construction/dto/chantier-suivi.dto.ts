@@ -290,6 +290,12 @@ export class CreateIntervenantDto {
   @MaxLength(40)
   telephone?: string;
 
+  /** NINEA de l'entreprise : reconnaît le même prestataire d'un chantier à l'autre (il n'est gardé que sur sa fiche fournisseur). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  ninea?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(180)
@@ -339,6 +345,12 @@ export class UpdateIntervenantDto {
   @IsString()
   @MaxLength(40)
   telephone?: string;
+
+  /** NINEA de l'entreprise : reconnaît le même prestataire d'un chantier à l'autre (il n'est gardé que sur sa fiche fournisseur). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  ninea?: string;
 
   @IsOptional()
   @IsString()

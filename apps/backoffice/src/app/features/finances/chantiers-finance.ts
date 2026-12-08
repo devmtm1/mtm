@@ -29,7 +29,7 @@ import { Pagination } from '../../shared/components/pagination/pagination';
     <div class="page-grille">
       <header class="page-header">
         <div>
-          <p class="eyebrow">Comptabilité</p>
+          <p class="eyebrow">Suivi financier</p>
           <h1 class="page-header__title">Rentabilité des chantiers</h1>
           <p class="page-header__subtitle">
             Chaque chantier a sa fiche financière : budget, paiements du client, dépenses engagées, marge prévisionnelle et

@@ -1,0 +1,92 @@
+/* Analytique et tableau de bord comptable : chiffres clés, barres de part, soldes mensuels. */
+
+.resume-analytique {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+
+  div {
+    padding: 10px 14px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+  }
+
+  dt {
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-size: var(--mtm-fs-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .resume-analytique__resultat {
+    border-color: var(--mtm-success);
+    background: var(--mtm-success-bg);
+
+    dd {
+      color: var(--mtm-success);
+    }
+
+    &.is-perte {
+      border-color: var(--mtm-error);
+      background: var(--mtm-error-bg);
+
+      dd {
+        color: var(--mtm-error);
+      }
+    }
+  }
+}
+
+.table-etat td.negatif {
+  color: var(--mtm-error);
+}
+
+.col-barre {
+  width: 22%;
+  min-width: 120px;
+}
+
+.barre-part {
+  display: block;
+  height: 8px;
+  min-width: 2px;
+  border-radius: var(--mtm-radius-pill);
+  background: var(--mtm-primary);
+}
+
+.table-soldes {
+  td:first-child {
+    white-space: nowrap;
+  }
+
+  th,
+  td {
+    font-size: var(--mtm-fs-sm);
+  }
+
+  .col-montant {
+    min-width: 64px;
+  }
+
+  // Le total de la période d'abord, pour qu'il reste visible quand les mois débordent.
+  .col-periode {
+    font-weight: 700;
+    border-right: 1px solid var(--mtm-border);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

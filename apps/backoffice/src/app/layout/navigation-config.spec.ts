@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { routes } from '../app.routes';
 import { texteCompteur } from './nav-compteurs.service';
 import {
+  ESPACE_COMPTABILITE,
   NAVIGATION_SECTIONS,
   PAGES_COMPTE,
   entreeCorrespond,
+  espaceDe,
   pagesNavigables,
   sujetCorrespond,
   type NavItem,
@@ -63,9 +65,9 @@ describe('navigation du back-office', () => {
     expect(new Set(titres).size).toBe(titres.length);
   });
 
-  it('reste court : sept rubriques au plus, vingt et une lignes au plus', () => {
+  it('reste court : sept rubriques au plus, vingt-deux lignes au plus', () => {
     expect(NAVIGATION_SECTIONS.length).toBeLessThanOrEqual(7);
-    expect(items().length).toBeLessThanOrEqual(21);
+    expect(items().length).toBeLessThanOrEqual(22);
   });
 
   it('ne replie que l’administration, rarement utilisée', () => {
@@ -87,7 +89,7 @@ describe('navigation du back-office', () => {
       'Biens à vendre',
       'Gestion locative',
       'Finances',
-      'Comptabilité',
+      'Suivi financier',
       'Site web',
       'Utilisateurs et accès',
       'Réglages',
@@ -131,18 +133,54 @@ describe('repérage de la page dans le menu', () => {
     expect(sujetCorrespond(sujet('Gestion locative'), '/locatif/biens/nouveau')).toBe(true);
   });
 
-  it('distingue les finances du quotidien de la comptabilité, qui partagent la racine /finances', () => {
+  it('garde la trésorerie dans les finances, et laisse la comptabilité à son espace', () => {
     expect(sujetCorrespond(sujet('Finances'), '/finances')).toBe(true);
+    expect(sujetCorrespond(sujet('Finances'), '/finances/journal')).toBe(false);
+    expect(sujetCorrespond(sujet('Suivi financier'), '/finances/journal')).toBe(true);
+    expect(sujetCorrespond(sujet('Suivi financier'), '/finances/chantiers/7')).toBe(true);
+    expect(sujetCorrespond(sujet('Comptabilité'), '/comptabilite/pieces/abc')).toBe(true);
     expect(sujetCorrespond(sujet('Comptabilité'), '/finances')).toBe(false);
-    expect(sujetCorrespond(sujet('Finances'), '/finances/tresorerie')).toBe(true);
-    expect(sujetCorrespond(sujet('Comptabilité'), '/finances/chantiers/7')).toBe(true);
-    expect(sujetCorrespond(sujet('Finances'), '/finances/chantiers/7')).toBe(false);
   });
 
   it('retrouve les pages personnelles (menu du profil) pour le fil d’Ariane et la recherche', () => {
     const pages = pagesNavigables();
     expect(pages.find((page) => page.route === '/security')?.section).toBe('Mon compte');
-    expect(pages.find((page) => page.route === '/finances/etats')?.section).toBe('Pilotage et finances · Comptabilité');
+    expect(pages.find((page) => page.route === '/finances/etats')?.section).toBe('Pilotage et finances · Suivi financier');
+    expect(pages.find((page) => page.route === '/comptabilite/lettrage')?.section).toBe('Comptabilité · Saisie et contrôle');
+    expect(pages.filter((page) => page.route === '/comptabilite/tableau-de-bord')).toHaveLength(1);
+  });
+});
+
+describe('espace Comptabilité', () => {
+  const pagesEspace = () => ESPACE_COMPTABILITE.flatMap((section) => section.items);
+
+  it('reconnaît les adresses de l’espace', () => {
+    expect(espaceDe('/comptabilite/pieces/abc?x=1')).toBe('comptabilite');
+    expect(espaceDe('/comptabilite')).toBe('comptabilite');
+    expect(espaceDe('/comptabilites')).toBe('erp');
+    expect(espaceDe('/finances/journal')).toBe('erp');
+  });
+
+  it('ne propose que des pages de l’espace qui existent, chacune une seule fois', () => {
+    const chemins = cheminsConnectes();
+    const routesEspace = pagesEspace().map((item) => item.route);
+    expect(routesEspace.filter((route) => !chemins.includes(route.slice(1)))).toEqual([]);
+    expect(routesEspace.every((route) => espaceDe(route) === 'comptabilite')).toBe(true);
+    expect(new Set(routesEspace).size).toBe(routesEspace.length);
+    const noms = pagesEspace().map((item) => item.label);
+    expect(new Set(noms).size).toBe(noms.length);
+  });
+
+  it('commence par le tableau de bord, puis saisir, sortir les états, clôturer, paramétrer', () => {
+    expect(ESPACE_COMPTABILITE.map((section) => section.title)).toEqual([
+      '',
+      'Saisie et contrôle',
+      'États',
+      'Clôtures',
+      'Paramétrage',
+    ]);
+    const icones = pagesEspace().map((item) => item.icon);
+    expect(new Set(icones).size).toBe(icones.length);
   });
 });
 

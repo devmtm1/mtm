@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -13,6 +14,7 @@ import {
   estAdresseEmail,
   normaliserTelephone,
 } from '../../common/utils/telephone';
+import { TiersService } from '../comptabilite/tiers.service';
 
 export type UserWithRoles = User & {
   roles: {
@@ -34,7 +36,10 @@ const ADMIN_ROLE = 'administrateur';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly tiers?: TiersService,
+  ) {}
 
   // ------------------------------------------------------------------
   // Garde-fous d'administration (sections 24 et 27 CDC)
@@ -302,6 +307,8 @@ export class UsersService {
         },
       },
     });
+    // Un compte du personnel est un salarié : son compte tiers (SAL…) naît avec lui.
+    await this.tiers?.assurerSansBloquer('salarie', user.id, actor.id);
 
     return (await this.findById(user.id))!;
   }

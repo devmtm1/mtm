@@ -1,0 +1,1053 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideSettings2></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Paramètres de la comptabilité</h1>
+      <p class="page-header__subtitle">
+        Ce qui permettra à l’ERP d’écrire la comptabilité tout seul : chaque caisse, banque ou
+        portefeuille, chaque catégorie de dépense ou de recette et chaque type de tiers a son
+        compte ; les journaux, les taxes et les activités (analytique) sont prêts.
+      </p>
+    </div>
+    @if (!loading()) {
+      <dl class="tete-plan__chiffres">
+        <div>
+          <dt>Journaux</dt>
+          <dd>{{ journauxActifs() }}</dd>
+        </div>
+        <div>
+          <dt>Codes taxes</dt>
+          <dd>{{ taxesActives() }}</dd>
+        </div>
+        <div [class.is-alerte]="aRattacher() > 0">
+          <dt>À rattacher</dt>
+          <dd>{{ aRattacher() }}</dd>
+        </div>
+      </dl>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 520px"></div>
+  } @else {
+    <div class="onglets" role="tablist" aria-label="Paramètres de la comptabilité">
+      @for (o of onglets; track o.valeur) {
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="o.valeur === onglet()"
+          [attr.aria-selected]="o.valeur === onglet()"
+          (click)="choisirOnglet(o.valeur)"
+        >
+          {{ o.libelle }}
+          @if (o.valeur === 'rattachements' && aRattacher() > 0) {
+            <span class="onglet-classe onglet-compteur">{{ aRattacher() }}</span>
+          }
+        </button>
+      }
+    </div>
+
+    @switch (onglet()) {
+      @case ('rattachements') {
+        @if (aRattacher() > 0) {
+          <div class="alert-banner" role="note">
+            <svg lucideCircleAlert aria-hidden="true"></svg>
+            <p>
+              <strong
+                >{{ aRattacher() }} élément{{ aRattacher() > 1 ? 's n’ont' : ' n’a' }} pas encore de
+                compte comptable.</strong
+              >
+              Tant qu’il en manque, les opérations correspondantes ne pourront pas être
+              comptabilisées toutes seules. Quand l’ERP propose un compte, un clic suffit pour
+              l’accepter ; l’expert-comptable valide ensuite l’ensemble.
+            </p>
+          </div>
+        } @else {
+          <div class="alert-banner alert-banner--success" role="note">
+            <svg lucideCircleCheck aria-hidden="true"></svg>
+            <p>
+              <strong>Tout est rattaché.</strong> Chaque compte de trésorerie et chaque catégorie de
+              Finances a son compte comptable.
+            </p>
+          </div>
+        }
+
+        <label class="case filtre-rattacher">
+          <input
+            type="checkbox"
+            [checked]="seulementARattacher()"
+            (change)="seulementARattacher.set(!seulementARattacher())"
+          />
+          Seulement ce qui reste à rattacher
+        </label>
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideWallet aria-hidden="true"></svg>
+            <h2>Caisses, banques et portefeuilles</h2>
+            <span class="liste-comptes__nombre">{{ tresorerieAffichee().length }}</span>
+          </header>
+          <p class="aide liste-aide">
+            Chaque compte de trésorerie de l’ERP suit un compte de classe 5, et a son journal (BQ1,
+            CA1, MM1…), créé au moment du rattachement. Deux portefeuilles ne partagent pas un même
+            compte : créez un sous-compte pour chacun.
+          </p>
+          @if (tresorerieAffichee().length === 0) {
+            <p class="etat-vide">Rien à rattacher ici.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col">Dans l’ERP</th>
+                    <th scope="col">Compte comptable</th>
+                    <th scope="col" class="col-court">Journal</th>
+                    <th scope="col" class="col-court">État</th>
+                    <th scope="col" class="col-action" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of tresorerieAffichee(); track l.id) {
+                    <tr [class.is-inactif]="!l.actif">
+                      <td>
+                        <strong>{{ l.nom }}</strong>
+                        <span class="sous-texte"
+                          >{{ typesTresorerie[l.type] ?? l.type }} · {{ modes(l) }}
+                          @if (!l.actif) {
+                            · fermé
+                          }
+                        </span>
+                      </td>
+                      @if (ligneEnCours() === cleTresorerie(l)) {
+                        <td colspan="3">
+                          <div class="edition-ligne">
+                            <app-choix-compte
+                              label="Compte de classe 5"
+                              [classes]="[5]"
+                              [initial]="compteInitial()"
+                              [(numero)]="compteChoisi"
+                            />
+                          </div>
+                        </td>
+                        <td class="col-action">
+                          <div class="actions-ligne actions-ligne--serre">
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              type="button"
+                              [disabled]="!compteChoisi() || occupe()"
+                              (click)="rattacherTresorerie(l, compteChoisi())"
+                            >
+                              Rattacher
+                            </button>
+                            <button mat-button type="button" (click)="annulerLigne()">
+                              Annuler
+                            </button>
+                          </div>
+                        </td>
+                      } @else {
+                        <td>
+                          @if (l.compte; as c) {
+                            <span class="compte-lie"
+                              ><strong>{{ c.numero }}</strong> {{ c.intitule }}</span
+                            >
+                          } @else if (l.proposition; as p) {
+                            <span class="proposition"
+                              >Proposé : <strong>{{ p.numero }}</strong> {{ p.intitule }}</span
+                            >
+                          } @else {
+                            <span class="sous-texte">Aucun</span>
+                          }
+                        </td>
+                        <td class="col-court">
+                          @if (l.journal; as j) {
+                            <span class="code">{{ j.code }}</span>
+                          } @else {
+                            <span class="sous-texte">—</span>
+                          }
+                        </td>
+                        <td class="col-court">
+                          <span
+                            class="status-pill"
+                            [class.status-pill--success]="l.etat === 'ok'"
+                            [class.status-pill--warning]="l.etat !== 'ok'"
+                            >{{ libellesEtat[l.etat] }}</span
+                          >
+                        </td>
+                        <td class="col-action">
+                          @if (peutParametrer) {
+                            <div class="actions-ligne actions-ligne--serre">
+                              @if (l.proposition; as p) {
+                                <button
+                                  mat-flat-button
+                                  color="primary"
+                                  type="button"
+                                  [disabled]="occupe()"
+                                  (click)="rattacherTresorerie(l, p.numero)"
+                                >
+                                  <svg class="btn-icon" lucideCheck aria-hidden="true"></svg
+                                  >Accepter
+                                  {{ p.numero }}
+                                </button>
+                              }
+                              <button
+                                mat-stroked-button
+                                type="button"
+                                (click)="modifierLigne(cleTresorerie(l), l.compte)"
+                              >
+                                @if (l.compte) {
+                                  <svg class="btn-icon" lucidePencil aria-hidden="true"></svg
+                                  >Changer
+                                } @else {
+                                  <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Choisir
+                                }
+                              </button>
+                            </div>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideTags aria-hidden="true"></svg>
+            <h2>Catégories de dépenses et de recettes</h2>
+            <span class="liste-comptes__nombre">{{ categoriesAffichees().length }}</span>
+          </header>
+          <p class="aide liste-aide">
+            Les catégories du module Finances. Une dépense va sur un compte de charge (classe 6),
+            une recette sur un compte de produit (classe 7). La section dit à quelle activité de MTM
+            elle se rapporte.
+          </p>
+          @if (categoriesAffichees().length === 0) {
+            <p class="etat-vide">Rien à rattacher ici.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col">Catégorie</th>
+                    <th scope="col">Compte comptable</th>
+                    <th scope="col" class="col-court">Section</th>
+                    <th scope="col" class="col-court">État</th>
+                    <th scope="col" class="col-action" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of categoriesAffichees(); track cleCategorie(l)) {
+                    <tr>
+                      <td>
+                        <strong>{{ l.libelle }}</strong>
+                        <span class="sous-texte">{{
+                          l.sens === 'depense' ? 'Dépense' : 'Recette'
+                        }}</span>
+                      </td>
+                      @if (ligneEnCours() === cleCategorie(l)) {
+                        <td colspan="3">
+                          <div class="edition-ligne edition-ligne--double">
+                            <app-choix-compte
+                              [label]="
+                                l.sens === 'depense'
+                                  ? 'Compte de charge (classe 6)'
+                                  : 'Compte de produit (classe 7)'
+                              "
+                              [classes]="l.sens === 'depense' ? [6] : [7]"
+                              [initial]="compteInitial()"
+                              [(numero)]="compteChoisi"
+                            />
+                            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                              <mat-label>Section</mat-label>
+                              <mat-select
+                                [value]="sectionChoisie()"
+                                (valueChange)="sectionChoisie.set($event)"
+                              >
+                                <mat-option [value]="null">Aucune</mat-option>
+                                @for (s of sectionsActives(); track s.id) {
+                                  <mat-option [value]="s.id"
+                                    >{{ s.code }} · {{ s.intitule }}</mat-option
+                                  >
+                                }
+                              </mat-select>
+                            </mat-form-field>
+                          </div>
+                        </td>
+                        <td class="col-action">
+                          <div class="actions-ligne actions-ligne--serre">
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              type="button"
+                              [disabled]="!compteChoisi() || occupe()"
+                              (click)="rattacherCategorie(l, compteChoisi(), sectionChoisie())"
+                            >
+                              Rattacher
+                            </button>
+                            <button mat-button type="button" (click)="annulerLigne()">
+                              Annuler
+                            </button>
+                          </div>
+                        </td>
+                      } @else {
+                        <td>
+                          @if (l.compte; as c) {
+                            <span class="compte-lie"
+                              ><strong>{{ c.numero }}</strong> {{ c.intitule }}</span
+                            >
+                          } @else if (l.proposition; as p) {
+                            <span class="proposition"
+                              >Proposé : <strong>{{ p.numero }}</strong> {{ p.intitule }}</span
+                            >
+                          } @else {
+                            <span class="sous-texte">Aucun</span>
+                          }
+                        </td>
+                        <td class="col-court">
+                          @if (l.section; as s) {
+                            <span class="code" [title]="s.intitule">{{ s.code }}</span>
+                          } @else {
+                            <span class="sous-texte">—</span>
+                          }
+                        </td>
+                        <td class="col-court">
+                          <span
+                            class="status-pill"
+                            [class.status-pill--success]="l.etat === 'ok'"
+                            [class.status-pill--warning]="l.etat !== 'ok'"
+                            >{{ libellesEtat[l.etat] }}</span
+                          >
+                        </td>
+                        <td class="col-action">
+                          @if (peutParametrer) {
+                            <div class="actions-ligne actions-ligne--serre">
+                              @if (l.proposition; as p) {
+                                <button
+                                  mat-flat-button
+                                  color="primary"
+                                  type="button"
+                                  [disabled]="occupe()"
+                                  (click)="rattacherCategorie(l, p.numero, null)"
+                                >
+                                  <svg class="btn-icon" lucideCheck aria-hidden="true"></svg
+                                  >Accepter
+                                  {{ p.numero }}
+                                </button>
+                              }
+                              <button
+                                mat-stroked-button
+                                type="button"
+                                (click)="
+                                  modifierLigne(cleCategorie(l), l.compte, l.section?.id ?? null)
+                                "
+                              >
+                                @if (l.compte) {
+                                  <svg class="btn-icon" lucidePencil aria-hidden="true"></svg
+                                  >Changer
+                                } @else {
+                                  <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Choisir
+                                }
+                              </button>
+                            </div>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideUsers aria-hidden="true"></svg>
+            <h2>Comptes collectifs des tiers</h2>
+            <span class="liste-comptes__nombre">{{ collectifsAffiches().length }}</span>
+          </header>
+          <p class="aide liste-aide">
+            Les écritures d’un client, d’un locataire ou d’un propriétaire passent sur le compte
+            collectif de son type (le détail reste par tiers, dans le plan tiers). Un tiers peut en
+            avoir un en propre, réglé sur sa fiche.
+          </p>
+          @if (collectifsAffiches().length === 0) {
+            <p class="etat-vide">Rien à rattacher ici.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col">Type de tiers</th>
+                    <th scope="col">Compte collectif</th>
+                    <th scope="col" class="col-court">État</th>
+                    <th scope="col" class="col-action" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of collectifsAffiches(); track l.type) {
+                    <tr>
+                      <td>
+                        <strong>{{ l.libelle }}</strong>
+                      </td>
+                      @if (ligneEnCours() === 'k:' + l.type) {
+                        <td colspan="2">
+                          <div class="edition-ligne">
+                            <app-choix-compte
+                              label="Compte de classe 4"
+                              [classes]="[4]"
+                              [initial]="compteInitial()"
+                              [(numero)]="compteChoisi"
+                            />
+                          </div>
+                        </td>
+                        <td class="col-action">
+                          <div class="actions-ligne actions-ligne--serre">
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              type="button"
+                              [disabled]="!compteChoisi() || occupe()"
+                              (click)="rattacherCollectif(l, compteChoisi())"
+                            >
+                              Rattacher
+                            </button>
+                            <button mat-button type="button" (click)="annulerLigne()">
+                              Annuler
+                            </button>
+                          </div>
+                        </td>
+                      } @else {
+                        <td>
+                          @if (l.compte; as c) {
+                            <span class="compte-lie"
+                              ><strong>{{ c.numero }}</strong> {{ c.intitule }}</span
+                            >
+                          } @else if (l.proposition; as p) {
+                            <span class="proposition"
+                              >Proposé : <strong>{{ p.numero }}</strong> {{ p.intitule }}</span
+                            >
+                          } @else {
+                            <span class="sous-texte">Aucun</span>
+                          }
+                        </td>
+                        <td class="col-court">
+                          <span
+                            class="status-pill"
+                            [class.status-pill--success]="l.etat === 'ok'"
+                            [class.status-pill--warning]="l.etat !== 'ok'"
+                            >{{ libellesEtat[l.etat] }}</span
+                          >
+                        </td>
+                        <td class="col-action">
+                          @if (peutParametrer) {
+                            <div class="actions-ligne actions-ligne--serre">
+                              @if (l.proposition; as p) {
+                                <button
+                                  mat-flat-button
+                                  color="primary"
+                                  type="button"
+                                  [disabled]="occupe()"
+                                  (click)="rattacherCollectif(l, p.numero)"
+                                >
+                                  <svg class="btn-icon" lucideCheck aria-hidden="true"></svg>Accepter
+                                  {{ p.numero }}
+                                </button>
+                              }
+                              <button
+                                mat-stroked-button
+                                type="button"
+                                (click)="modifierLigne('k:' + l.type, l.compte)"
+                              >
+                                @if (l.compte) {
+                                  <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>Changer
+                                } @else {
+                                  <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Choisir
+                                }
+                              </button>
+                            </div>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('journaux') {
+        @if (peutParametrer) {
+          <div class="barre-actions">
+            <p class="aide">
+              Un journal regroupe les pièces d’une même nature ; elles y sont numérotées sans trou,
+              année par année. Les journaux de trésorerie se créent depuis « À rattacher ».
+            </p>
+            <div class="actions-ligne">
+              @if (journauxUsuelsManquent()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="occupe()"
+                  (click)="creerJournauxUsuels()"
+                >
+                  <svg class="btn-icon" lucideSparkles aria-hidden="true"></svg>Créer les journaux
+                  usuels
+                </button>
+              }
+              <button mat-flat-button color="primary" type="button" (click)="ouvrir('journaux')">
+                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouveau journal
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (formulaire()?.onglet === 'journaux') {
+          <form
+            class="page-card formulaire-parametre"
+            [formGroup]="formJournal"
+            (ngSubmit)="enregistrer()"
+          >
+            <h2>{{ formulaire()!.id ? 'Modifier le journal' : 'Nouveau journal' }}</h2>
+            <div class="formulaire-parametre__champs">
+              <mat-form-field appearance="outline">
+                <mat-label>Code</mat-label>
+                <input matInput formControlName="code" maxlength="6" autocomplete="off" />
+                <mat-hint>6 lettres ou chiffres au plus : BQ2, VT…</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="large">
+                <mat-label>Intitulé</mat-label>
+                <input matInput formControlName="intitule" autocomplete="off" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Type</mat-label>
+                <mat-select formControlName="type">
+                  @for (t of typesJournal; track t.valeur) {
+                    <mat-option [value]="t.valeur">{{ t.libelle }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>{{ aideType(typeJournal()) }}</mat-hint>
+              </mat-form-field>
+              @if (typeJournal() === 'tresorerie') {
+                @for (k of [cleFormulaire()]; track k) {
+                  <app-choix-compte
+                    class="large"
+                    label="Compte de classe 5"
+                    aide="Le compte de la banque, du portefeuille ou de la caisse"
+                    [classes]="[5]"
+                    [initial]="compteInitial()"
+                    [(numero)]="compteFormulaire"
+                  />
+                }
+              }
+            </div>
+            <div class="actions-ligne">
+              <button mat-flat-button color="primary" type="submit" [disabled]="occupe()">
+                Enregistrer
+              </button>
+              <button mat-stroked-button type="button" (click)="fermer()">Annuler</button>
+            </div>
+          </form>
+        }
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideBookOpen aria-hidden="true"></svg>
+            <h2>Journaux</h2>
+            <span class="liste-comptes__nombre">{{ journaux().length }}</span>
+          </header>
+          @if (journaux().length === 0) {
+            <p class="etat-vide">
+              Aucun journal pour l’instant. Créez les journaux usuels en un clic, puis rattachez les
+              caisses et banques pour créer leurs journaux.
+            </p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Code</th>
+                    <th scope="col">Intitulé</th>
+                    <th scope="col" class="col-court">Type</th>
+                    <th scope="col">Compte</th>
+                    <th scope="col" class="col-menu" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (j of journaux(); track j.id) {
+                    <tr [class.is-sommeil]="j.statut === 'sommeil'">
+                      <td class="col-court">
+                        <span class="code">{{ j.code }}</span>
+                      </td>
+                      <td>
+                        {{ j.intitule }}
+                        @if (j.compteTresorerie; as t) {
+                          <span class="sous-texte">Alimenté par « {{ t.nom }} »</span>
+                        }
+                        @if (j.statut === 'sommeil') {
+                          <span class="status-pill pastille-sommeil">En sommeil</span>
+                        }
+                      </td>
+                      <td class="col-court">{{ j.libelleType }}</td>
+                      <td>
+                        @if (j.compte; as c) {
+                          <span class="compte-lie"
+                            ><strong>{{ c.numero }}</strong> {{ c.intitule }}</span
+                          >
+                        } @else {
+                          <span class="sous-texte">—</span>
+                        }
+                      </td>
+                      <td class="col-menu">
+                        @if (peutParametrer) {
+                          <ng-container
+                            *ngTemplateOutlet="menu; context: { onglet: 'journaux', element: j }"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('taxes') {
+        @if (peutParametrer) {
+          <div class="barre-actions">
+            <p class="aide">
+              Le taux et le compte de chaque taxe se règlent ici : si la loi change un taux, on le
+              corrige ici, sans toucher au logiciel. Les taux sont à confirmer par
+              l’expert-comptable.
+            </p>
+            <div class="actions-ligne">
+              <button mat-flat-button color="primary" type="button" (click)="ouvrir('taxes')">
+                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouveau code taxe
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (formulaire()?.onglet === 'taxes') {
+          <form
+            class="page-card formulaire-parametre"
+            [formGroup]="formTaxe"
+            (ngSubmit)="enregistrer()"
+          >
+            <h2>{{ formulaire()!.id ? 'Modifier le code taxe' : 'Nouveau code taxe' }}</h2>
+            <div class="formulaire-parametre__champs">
+              <mat-form-field appearance="outline">
+                <mat-label>Code</mat-label>
+                <input matInput formControlName="code" maxlength="10" autocomplete="off" />
+                <mat-hint>Ex. TVA18</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="large">
+                <mat-label>Intitulé</mat-label>
+                <input matInput formControlName="intitule" autocomplete="off" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Type</mat-label>
+                <mat-select formControlName="type">
+                  @for (t of typesTaxe; track t.valeur) {
+                    <mat-option [value]="t.valeur">{{ t.libelle }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Taux</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  formControlName="taux"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                />
+                <span matTextSuffix>%</span>
+              </mat-form-field>
+              @for (k of [cleFormulaire() + typeTaxe()]; track k) {
+                <app-choix-compte
+                  class="large"
+                  label="Compte de classe 4"
+                  [aide]="'Le SYSCOHADA la range sous ' + racineTaxe()"
+                  [classes]="[4]"
+                  [racine]="racineTaxe()"
+                  [initial]="compteInitial()"
+                  [(numero)]="compteFormulaire"
+                />
+              }
+            </div>
+            <div class="actions-ligne">
+              <button mat-flat-button color="primary" type="submit" [disabled]="occupe()">
+                Enregistrer
+              </button>
+              <button mat-stroked-button type="button" (click)="fermer()">Annuler</button>
+            </div>
+          </form>
+        }
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucidePercent aria-hidden="true"></svg>
+            <h2>Codes taxes</h2>
+            <span class="liste-comptes__nombre">{{ taxes().length }}</span>
+          </header>
+          @if (taxes().length === 0) {
+            <p class="etat-vide">
+              Aucun code taxe. Créez la TVA collectée, la TVA déductible et les retenues à la
+              source, avec les taux et comptes validés par l’expert-comptable.
+            </p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Code</th>
+                    <th scope="col">Intitulé</th>
+                    <th scope="col" class="col-court">Type</th>
+                    <th scope="col" class="col-court col-nombre">Taux</th>
+                    <th scope="col">Compte</th>
+                    <th scope="col" class="col-menu" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (t of taxes(); track t.id) {
+                    <tr [class.is-sommeil]="t.statut === 'sommeil'">
+                      <td class="col-court">
+                        <span class="code">{{ t.code }}</span>
+                      </td>
+                      <td>
+                        {{ t.intitule }}
+                        @if (t.articles > 0) {
+                          <span class="sous-texte"
+                            >{{ t.articles }} article{{ t.articles > 1 ? 's' : '' }}</span
+                          >
+                        }
+                        @if (t.statut === 'sommeil') {
+                          <span class="status-pill pastille-sommeil">En sommeil</span>
+                        }
+                      </td>
+                      <td class="col-court">{{ t.libelleType }}</td>
+                      <td class="col-court col-nombre">
+                        <strong>{{ tauxEnTexte(t.taux) }}</strong>
+                      </td>
+                      <td>
+                        <span class="compte-lie"
+                          ><strong>{{ t.compte.numero }}</strong> {{ t.compte.intitule }}</span
+                        >
+                      </td>
+                      <td class="col-menu">
+                        @if (peutParametrer) {
+                          <ng-container
+                            *ngTemplateOutlet="menu; context: { onglet: 'taxes', element: t }"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('sections') {
+        @if (peutParametrer) {
+          <div class="barre-actions">
+            <p class="aide">
+              Une section par activité de MTM : chaque charge et chaque produit est rangé dans l’une
+              d’elles, pour connaître le résultat de chaque activité.
+            </p>
+            <div class="actions-ligne">
+              @if (sectionsUsuellesManquent()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="occupe()"
+                  (click)="creerSectionsUsuelles()"
+                >
+                  <svg class="btn-icon" lucideSparkles aria-hidden="true"></svg>Créer les sections
+                  usuelles
+                </button>
+              }
+              <button mat-flat-button color="primary" type="button" (click)="ouvrir('sections')">
+                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvelle section
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (formulaire()?.onglet === 'sections') {
+          <form
+            class="page-card formulaire-parametre"
+            [formGroup]="formSection"
+            (ngSubmit)="enregistrer()"
+          >
+            <h2>{{ formulaire()!.id ? 'Modifier la section' : 'Nouvelle section' }}</h2>
+            <div class="formulaire-parametre__champs">
+              <mat-form-field appearance="outline">
+                <mat-label>Code</mat-label>
+                <input matInput formControlName="code" maxlength="6" autocomplete="off" />
+                <mat-hint>Ex. LOC</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="large">
+                <mat-label>Intitulé</mat-label>
+                <input matInput formControlName="intitule" autocomplete="off" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Activité de l’ERP</mat-label>
+                <mat-select formControlName="activite">
+                  <mat-option [value]="null">Aucune</mat-option>
+                  @for (a of activites; track a.valeur) {
+                    <mat-option [value]="a.valeur">{{ a.libelle }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>Les opérations de cette activité y iront d’office</mat-hint>
+              </mat-form-field>
+            </div>
+            <div class="actions-ligne">
+              <button mat-flat-button color="primary" type="submit" [disabled]="occupe()">
+                Enregistrer
+              </button>
+              <button mat-stroked-button type="button" (click)="fermer()">Annuler</button>
+            </div>
+          </form>
+        }
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideLandmark aria-hidden="true"></svg>
+            <h2>Sections analytiques</h2>
+            <span class="liste-comptes__nombre">{{ sections().length }}</span>
+          </header>
+          @if (sections().length === 0) {
+            <p class="etat-vide">Aucune section. Créez les sections usuelles en un clic.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Code</th>
+                    <th scope="col">Intitulé</th>
+                    <th scope="col">Activité de l’ERP</th>
+                    <th scope="col" class="col-menu" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of sections(); track s.id) {
+                    <tr [class.is-sommeil]="s.statut === 'sommeil'">
+                      <td class="col-court">
+                        <span class="code">{{ s.code }}</span>
+                      </td>
+                      <td>
+                        {{ s.intitule }}
+                        @if (s.statut === 'sommeil') {
+                          <span class="status-pill pastille-sommeil">En sommeil</span>
+                        }
+                      </td>
+                      <td>
+                        @if (s.libelleActivite) {
+                          {{ s.libelleActivite }}
+                        } @else {
+                          <span class="sous-texte">—</span>
+                        }
+                      </td>
+                      <td class="col-menu">
+                        @if (peutParametrer) {
+                          <ng-container
+                            *ngTemplateOutlet="menu; context: { onglet: 'sections', element: s }"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('articles') {
+        @if (peutParametrer) {
+          <div class="barre-actions">
+            <p class="aide">
+              Un article, c’est une prestation que MTM facture (honoraires de gestion, mission,
+              commission…), avec son compte de produit, sa TVA et sa section. Personne ne choisit un
+              compte en facturant.
+            </p>
+            <div class="actions-ligne">
+              <button mat-flat-button color="primary" type="button" (click)="ouvrir('articles')">
+                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvel article
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (formulaire()?.onglet === 'articles') {
+          <form
+            class="page-card formulaire-parametre"
+            [formGroup]="formArticle"
+            (ngSubmit)="enregistrer()"
+          >
+            <h2>{{ formulaire()!.id ? 'Modifier l’article' : 'Nouvel article' }}</h2>
+            <div class="formulaire-parametre__champs">
+              <mat-form-field appearance="outline">
+                <mat-label>Code</mat-label>
+                <input matInput formControlName="code" maxlength="10" autocomplete="off" />
+                <mat-hint>Ex. HONGES</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="large">
+                <mat-label>Intitulé</mat-label>
+                <input matInput formControlName="intitule" autocomplete="off" />
+              </mat-form-field>
+              @for (k of [cleFormulaire()]; track k) {
+                <app-choix-compte
+                  class="large"
+                  label="Compte de produit (classe 7)"
+                  [classes]="[7]"
+                  [initial]="compteInitial()"
+                  [(numero)]="compteFormulaire"
+                />
+              }
+              <mat-form-field appearance="outline">
+                <mat-label>TVA</mat-label>
+                <mat-select formControlName="taxeId">
+                  <mat-option [value]="null">Sans TVA</mat-option>
+                  @for (t of tvaCollectees(); track t.id) {
+                    <mat-option [value]="t.id">{{ t.code }} · {{ tauxEnTexte(t.taux) }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Section</mat-label>
+                <mat-select formControlName="sectionId">
+                  <mat-option [value]="null">Aucune</mat-option>
+                  @for (s of sectionsActives(); track s.id) {
+                    <mat-option [value]="s.id">{{ s.code }} · {{ s.intitule }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div class="actions-ligne">
+              <button mat-flat-button color="primary" type="submit" [disabled]="occupe()">
+                Enregistrer
+              </button>
+              <button mat-stroked-button type="button" (click)="fermer()">Annuler</button>
+            </div>
+          </form>
+        }
+
+        <section class="page-section liste-comptes">
+          <header class="liste-comptes__tete">
+            <svg lucideTag aria-hidden="true"></svg>
+            <h2>Articles facturés</h2>
+            <span class="liste-comptes__nombre">{{ articles().length }}</span>
+          </header>
+          @if (articles().length === 0) {
+            <p class="etat-vide">
+              Aucun article. Créez d’abord les codes taxes et les sections, puis un article par
+              prestation facturée.
+            </p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes table-parametres">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Code</th>
+                    <th scope="col">Intitulé</th>
+                    <th scope="col">Compte</th>
+                    <th scope="col" class="col-court">TVA</th>
+                    <th scope="col" class="col-court">Section</th>
+                    <th scope="col" class="col-menu" aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of articles(); track a.id) {
+                    <tr [class.is-sommeil]="a.statut === 'sommeil'">
+                      <td class="col-court">
+                        <span class="code">{{ a.code }}</span>
+                      </td>
+                      <td>
+                        {{ a.intitule }}
+                        @if (a.statut === 'sommeil') {
+                          <span class="status-pill pastille-sommeil">En sommeil</span>
+                        }
+                      </td>
+                      <td>
+                        <span class="compte-lie"
+                          ><strong>{{ a.compte.numero }}</strong> {{ a.compte.intitule }}</span
+                        >
+                      </td>
+                      <td class="col-court">
+                        @if (a.taxe; as t) {
+                          {{ t.code }} · {{ tauxEnTexte(t.taux) }}
+                        } @else {
+                          <span class="sous-texte">Sans</span>
+                        }
+                      </td>
+                      <td class="col-court">
+                        @if (a.section; as s) {
+                          <span class="code" [title]="s.intitule">{{ s.code }}</span>
+                        } @else {
+                          <span class="sous-texte">—</span>
+                        }
+                      </td>
+                      <td class="col-menu">
+                        @if (peutParametrer) {
+                          <ng-container
+                            *ngTemplateOutlet="menu; context: { onglet: 'articles', element: a }"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+</div>
+
+<ng-template #menu let-onglet="onglet" let-element="element">
+  <button
+    mat-icon-button
+    type="button"
+    class="bouton-menu"
+    [matMenuTriggerFor]="menuElement"
+    [attr.aria-label]="'Actions sur ' + element.code"
+  >
+    <svg lucideEllipsis aria-hidden="true"></svg>
+  </button>
+  <mat-menu #menuElement="matMenu" xPosition="before">
+    <button mat-menu-item type="button" (click)="ouvrir(onglet, element)">
+      <svg class="btn-icon" lucidePencil aria-hidden="true"></svg>Modifier
+    </button>
+    <button
+      mat-menu-item
+      type="button"
+      [disabled]="occupe()"
+      (click)="changerStatut(onglet, element)"
+    >
+      @if (element.statut === 'sommeil') {
+        <svg class="btn-icon" lucideSun aria-hidden="true"></svg>Réactiver
+      } @else {
+        <svg class="btn-icon" lucideMoon aria-hidden="true"></svg>Mettre en sommeil
+      }
+    </button>
+  </mat-menu>
+</ng-template>

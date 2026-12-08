@@ -1,0 +1,88 @@
+/* TVA et retenues à la source : report sur la déclaration, liquidation, détail par compte. */
+
+.etat h2 {
+  margin: 0;
+  font-size: var(--mtm-fs-md);
+}
+
+.champ-mois,
+.champ-date {
+  display: grid;
+  gap: 4px;
+  font-size: var(--mtm-fs-sm);
+  color: var(--mtm-text-muted);
+
+  input {
+    padding: 8px 10px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+    color: var(--mtm-text);
+    font: inherit;
+    font-size: var(--mtm-fs-md);
+  }
+}
+
+.report {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+
+  div {
+    padding: 10px 12px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+  }
+
+  dt {
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-size: var(--mtm-fs-lg, 1.125rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__total {
+    background: var(--mtm-primary-subtle);
+    border-color: transparent !important;
+
+    &.is-credit {
+      background: var(--mtm-success-bg);
+
+      dd {
+        color: var(--mtm-success);
+      }
+    }
+  }
+}
+
+.formulaire-liquidation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+
+  mat-form-field {
+    width: 220px;
+  }
+
+  app-choix-compte {
+    width: 260px;
+  }
+}
+
+.sans-tiers {
+  color: var(--mtm-warning);
+  font-style: italic;
+}
+
+.col-montant {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

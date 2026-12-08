@@ -1,0 +1,500 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideInbox></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">À comptabiliser</h1>
+      <p class="page-header__subtitle">
+        Chaque opération validée dans l’ERP (Finances, gestion locative, ventes, démarches,
+        chantiers) devient ici une pièce au brouillard, avec ses
+        comptes. Contrôlez-la, puis validez. Ce qui ne peut pas être comptabilisé attend en erreur,
+        avec ce qu’il faut régler : rien ne se perd.
+      </p>
+    </div>
+    @if (tableau(); as t) {
+      <dl class="tete-plan__chiffres">
+        <div>
+          <dt>Proposées</dt>
+          <dd>{{ t.compteurs.proposees }}</dd>
+        </div>
+        <div [class.chiffre-alerte]="t.compteurs.erreur > 0">
+          <dt>En erreur</dt>
+          <dd>{{ t.compteurs.erreur }}</dd>
+        </div>
+      </dl>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 480px"></div>
+  } @else if (tableau(); as t) {
+    <div class="barre-plan">
+      <div class="onglets" role="tablist" aria-label="À comptabiliser">
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="onglet() === 'proposees'"
+          [attr.aria-selected]="onglet() === 'proposees'"
+          (click)="choisir('proposees')"
+        >
+          Pièces proposées <span class="onglet-classe">{{ t.pieces.length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="onglet() === 'erreurs'"
+          [attr.aria-selected]="onglet() === 'erreurs'"
+          (click)="choisir('erreurs')"
+        >
+          En erreur <span class="onglet-classe">{{ erreurs().length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="onglet() === 'ignores'"
+          [attr.aria-selected]="onglet() === 'ignores'"
+          (click)="choisir('ignores')"
+        >
+          Écartés <span class="onglet-classe">{{ ignores().length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [class.is-actif]="onglet() === 'regles'"
+          [attr.aria-selected]="onglet() === 'regles'"
+          (click)="choisir('regles')"
+        >
+          Règles
+          @if (reglesIncompletes() > 0) {
+            <span class="onglet-classe onglet-classe--alerte">{{ reglesIncompletes() }}</span>
+          }
+        </button>
+      </div>
+      @if (peutValider) {
+        <div class="barre-plan__actions">
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="occupe()"
+            (click)="traiterMaintenant()"
+          >
+            <svg class="btn-icon" lucidePlay aria-hidden="true"></svg>Traiter maintenant
+          </button>
+        </div>
+      }
+    </div>
+
+    @switch (onglet()) {
+      @case ('proposees') {
+        <section class="page-section etat">
+          <p class="aide">
+            Les pièces proposées sont au brouillard : ouvrez-en une pour la contrôler ou la
+            corriger. Validées, elles reçoivent leur numéro. Une pièce supprimée ici n’est pas
+            perdue : son opération passe dans « Écartés », d’où elle peut être reproposée.
+          </p>
+          @if (t.pieces.length === 0) {
+            <p class="etat-vide">Aucune pièce en attente de validation.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat">
+                <thead>
+                  <tr>
+                    @if (peutValider) {
+                      <th scope="col" class="col-case">
+                        <input
+                          type="checkbox"
+                          aria-label="Tout sélectionner"
+                          [checked]="toutSelectionne()"
+                          (change)="basculerTout()"
+                        />
+                      </th>
+                    }
+                    <th scope="col" class="col-court">Date</th>
+                    <th scope="col" class="col-court">Journal</th>
+                    <th scope="col">Pièce</th>
+                    <th scope="col" class="col-court">Opération</th>
+                    <th scope="col" class="col-montant">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of t.pieces; track p.id) {
+                    <tr [class.is-refusee]="libelleRefus(p.id)">
+                      @if (peutValider) {
+                        <td class="col-case">
+                          <input
+                            type="checkbox"
+                            [attr.aria-label]="'Sélectionner ' + p.libelle"
+                            [checked]="selection().has(p.id)"
+                            (change)="basculer(p.id)"
+                          />
+                        </td>
+                      }
+                      <td class="col-court">{{ p.date | date: 'dd/MM/yyyy' }}</td>
+                      <td class="col-court code" [title]="p.journal.intitule">
+                        {{ p.journal.code }}
+                      </td>
+                      <td>
+                        <a [routerLink]="['/comptabilite/pieces', p.id]">{{ p.libelle }}</a>
+                        @if (p.contrePassation) {
+                          <span class="status-pill status-pill--info">Contre-passation</span>
+                        }
+                        @if (libelleRefus(p.id); as refus) {
+                          <span class="refus">{{ refus }}</span>
+                        }
+                      </td>
+                      <td class="col-court">
+                        @if (p.source; as s) {
+                          <a
+                            class="code"
+                            [routerLink]="lien(s.lien).chemin"
+                            [queryParams]="lien(s.lien).parametres"
+                            [title]="s.libelle"
+                            >{{
+                            s.numero ?? s.libelle
+                          }}</a>
+                        }
+                      </td>
+                      <td class="col-montant">{{ montant(p.montant, false) }} F</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (peutValider) {
+              <div class="actions-lot">
+                <span class="aide">{{ selection().size }} pièce(s) sélectionnée(s)</span>
+                <button
+                  mat-flat-button
+                  color="primary"
+                  type="button"
+                  [disabled]="selection().size === 0 || occupe()"
+                  (click)="validerSelection()"
+                >
+                  <svg class="btn-icon" lucideListChecks aria-hidden="true"></svg>Valider la
+                  sélection
+                </button>
+              </div>
+            }
+          }
+        </section>
+      }
+
+      @case ('erreurs') {
+        <section class="page-section etat">
+          @if (erreurs().length === 0) {
+            <p class="etat-vide">
+              Aucun événement en erreur : tout ce qui a été validé dans l’ERP est proposé.
+            </p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Date</th>
+                    <th scope="col" class="col-court">Opération</th>
+                    <th scope="col">Libellé et ce qu’il faut régler</th>
+                    <th scope="col" class="col-montant">Montant</th>
+                    @if (peutValider) {
+                      <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of erreurs(); track e.id) {
+                    <tr>
+                      <td class="col-court">{{ e.date | date: 'dd/MM/yyyy' }}</td>
+                      <td class="col-court">
+                        <a
+                          class="code"
+                          [routerLink]="lien(e.source.lien).chemin"
+                          [queryParams]="lien(e.source.lien).parametres"
+                          [title]="e.source.libelle"
+                          >{{
+                          e.source.numero ?? e.source.libelle
+                        }}</a>
+                      </td>
+                      <td>
+                        {{ e.libelle }}
+                        @if (e.statut === 'a_traiter') {
+                          <span class="message-evenement"
+                            >En attente du prochain passage du moteur.</span
+                          >
+                        } @else {
+                          <span class="message-evenement is-erreur">
+                            <svg lucideCircleAlert aria-hidden="true"></svg>{{ e.erreur }}
+                          </span>
+                          @if (e.erreur?.includes('Règles')) {
+                            <button type="button" class="lien-regles" (click)="choisir('regles')">
+                              Ouvrir les règles
+                            </button>
+                          }
+                        }
+                        @if (aIgnorer() === e.id) {
+                          <div class="ignorer-form">
+                            <mat-form-field
+                              appearance="outline"
+                              subscriptSizing="dynamic"
+                              class="motif"
+                            >
+                              <mat-label>Pourquoi l’écarter ?</mat-label>
+                              <input matInput [formControl]="motif" maxlength="500" />
+                            </mat-form-field>
+                            <button
+                              mat-flat-button
+                              color="primary"
+                              type="button"
+                              [disabled]="!motif.value.trim() || occupe()"
+                              (click)="ignorer(e)"
+                            >
+                              Écarter
+                            </button>
+                            <button mat-button type="button" (click)="demanderIgnorer(null)">
+                              Annuler
+                            </button>
+                          </div>
+                        }
+                      </td>
+                      <td class="col-montant">{{ montant(e.montant, false) }} F</td>
+                      @if (peutValider) {
+                        <td class="col-actions">
+                          <div class="actions-ligne">
+                            <button
+                              mat-stroked-button
+                              type="button"
+                              [disabled]="occupe()"
+                              (click)="retraiter(e)"
+                            >
+                              <svg class="btn-icon" lucideRotateCcw aria-hidden="true"></svg
+                              >Retraiter
+                            </button>
+                            @if (aIgnorer() !== e.id) {
+                              <button mat-button type="button" (click)="demanderIgnorer(e.id)">
+                                <svg class="btn-icon" lucideEyeOff aria-hidden="true"></svg>Écarter
+                              </button>
+                            }
+                          </div>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('ignores') {
+        <section class="page-section etat">
+          <p class="aide">
+            Des opérations écartées sur décision, ou dont la pièce proposée a été supprimée. Elles
+            restent ici : « Retraiter » les propose à nouveau.
+          </p>
+          @if (ignores().length === 0) {
+            <p class="etat-vide">Aucune opération écartée.</p>
+          } @else {
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-etat">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-court">Date</th>
+                    <th scope="col" class="col-court">Opération</th>
+                    <th scope="col">Libellé et motif</th>
+                    <th scope="col" class="col-montant">Montant</th>
+                    @if (peutValider) {
+                      <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of ignores(); track e.id) {
+                    <tr>
+                      <td class="col-court">{{ e.date | date: 'dd/MM/yyyy' }}</td>
+                      <td class="col-court">
+                        <a
+                          class="code"
+                          [routerLink]="lien(e.source.lien).chemin"
+                          [queryParams]="lien(e.source.lien).parametres"
+                          [title]="e.source.libelle"
+                          >{{
+                          e.source.numero ?? e.source.libelle
+                        }}</a>
+                      </td>
+                      <td>
+                        {{ e.libelle }}
+                        <span class="message-evenement">{{ e.erreur }}</span>
+                      </td>
+                      <td class="col-montant">{{ montant(e.montant, false) }} F</td>
+                      @if (peutValider) {
+                        <td class="col-actions">
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            [disabled]="occupe()"
+                            (click)="retraiter(e)"
+                          >
+                            <svg class="btn-icon" lucideRotateCcw aria-hidden="true"></svg>Retraiter
+                          </button>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('regles') {
+        <section class="page-section etat">
+          <p class="aide">
+            <svg class="icone-aide" lucideSettings2 aria-hidden="true"></svg>
+            Les comptes des catégories de dépenses et de recettes, et ceux des caisses et banques,
+            se règlent dans
+            <a routerLink="/comptabilite/parametres">Paramètres comptables › Rattachements</a>. Ici,
+            ce que les opérations ne disent pas : le compte d’une avance, d’une remise de fonds,
+            d’un remboursement, des honoraires de gestion et de leur TVA, des cautions. Les
+            propriétaires et les locataires passent sur le compte collectif de leur type. Sans
+            journal choisi, la pièce va dans le journal de la caisse ou de la banque.
+          </p>
+          <div class="table-defilante">
+            <table class="data-table data-table--douce table-etat table-regles">
+              <thead>
+                <tr>
+                  <th scope="col">Règle</th>
+                  <th scope="col">Journal</th>
+                  <th scope="col">Compte</th>
+                  <th scope="col">Tiers</th>
+                  <th scope="col">Section</th>
+                  @if (peutRegler) {
+                    <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of regles(); track r.code) {
+                  <tr [formGroup]="form(r.code)" [class.is-incomplete]="r.incomplete">
+                    <td>
+                      <strong>{{ r.intitule }}</strong>
+                      @if (r.incomplete) {
+                        <span class="status-pill status-pill--warning">Compte à régler</span>
+                      }
+                      <span class="message-evenement">{{ r.aide }}</span>
+                    </td>
+                    <td>
+                      <mat-form-field
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                        class="champ-regle"
+                      >
+                        <mat-select
+                          formControlName="journalId"
+                          placeholder="Journal de la trésorerie"
+                          aria-label="Journal"
+                        >
+                          <mat-option [value]="null">Journal de la trésorerie</mat-option>
+                          @for (j of journaux(); track j.id) {
+                            <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                    </td>
+                    <td>
+                      <mat-form-field
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                        class="champ-regle champ-regle--court"
+                      >
+                        <input
+                          matInput
+                          formControlName="compteNumero"
+                          [placeholder]="r.contrepartie ? 'À régler' : 'Facultatif'"
+                          aria-label="Compte"
+                          autocomplete="off"
+                        />
+                      </mat-form-field>
+                      @if (r.compte) {
+                        <span class="message-evenement">{{ r.compte.intitule }}</span>
+                      }
+                      @if (r.avecTaxe) {
+                        <mat-form-field
+                          appearance="outline"
+                          subscriptSizing="dynamic"
+                          class="champ-regle champ-regle--taxe"
+                        >
+                          <mat-select formControlName="taxeCode" aria-label="TVA">
+                            <mat-option [value]="null">Sans TVA</mat-option>
+                            @for (t of taxes(); track t.id) {
+                              <mat-option [value]="t.code"
+                                >{{ t.code }} · {{ t.taux }} %</mat-option
+                              >
+                            }
+                          </mat-select>
+                        </mat-form-field>
+                      }
+                      @if (r.avecDepuis) {
+                        <label class="champ-depuis">
+                          <span>Loyers appelés à partir de l’échéance du</span>
+                          <input type="date" formControlName="depuis" aria-label="Date de départ de l’appel" />
+                        </label>
+                      }
+                    </td>
+                    <td>
+                      <mat-form-field
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                        class="champ-regle champ-regle--court"
+                      >
+                        <input
+                          matInput
+                          formControlName="tiersCode"
+                          placeholder="—"
+                          aria-label="Tiers"
+                          autocomplete="off"
+                        />
+                      </mat-form-field>
+                    </td>
+                    <td>
+                      <mat-form-field
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                        class="champ-regle champ-regle--court"
+                      >
+                        <mat-select
+                          formControlName="sectionCode"
+                          placeholder="—"
+                          aria-label="Section"
+                        >
+                          <mat-option [value]="null">—</mat-option>
+                          @for (s of sections(); track s.id) {
+                            <mat-option [value]="s.code"
+                              >{{ s.code }} · {{ s.intitule }}</mat-option
+                            >
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                    </td>
+                    @if (peutRegler) {
+                      <td class="col-actions">
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          [disabled]="form(r.code).pristine || occupe()"
+                          (click)="enregistrerRegle(r)"
+                        >
+                          Enregistrer
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>

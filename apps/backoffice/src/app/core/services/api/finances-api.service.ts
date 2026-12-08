@@ -117,7 +117,11 @@ export interface OperationFinanciere {
   /** OP-2026-000123 */
   numero: string;
   /** Seule une dépense « définitive » pèse sur le résultat. */
-  nature: 'definitive' | 'avance' | 'remboursement';
+  nature: 'definitive' | 'avance' | 'remboursement' | 'frais_proprietaire';
+  /** Frais avancés pour un propriétaire : sa fiche et son nom. */
+  entityType: string | null;
+  entityId: string | null;
+  entityLabel: string | null;
   /** 0 : la comptable seule ; 1 à 3 : autorisation de la Direction. */
   niveauValidation: 0 | 1 | 2 | 3;
   niveauLibelle: string;
@@ -152,6 +156,8 @@ export interface OperationPayload {
   tiers?: string;
   nature?: string;
   compteId?: string;
+  /** Pour la nature « frais_proprietaire » : le propriétaire qui rembourse. */
+  proprietaireId?: string;
 }
 
 export interface MoisCloture {

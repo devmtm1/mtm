@@ -119,6 +119,8 @@ describeE2e('Navigation : compteurs du menu (e2e)', () => {
     const r = await compteurs(tokenSansDroit);
     expect(r.status).toBe(200);
     expect(r.body).toEqual({
+      aComptabiliser: 0,
+      piecesBrouillard: 0,
       demandesWeb: 0,
       paiementsAValider: 0,
       relancesLocatives: 0,

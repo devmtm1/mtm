@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import type { Observable } from 'rxjs';
 import {
   type CompteSolde,
@@ -30,7 +31,7 @@ function ilYaJours(n: number): string {
 }
 
 /**
- * Rapprochement bancaire : le relevé de la banque (ou l'historique Wave et
+ * Contrôle des relevés (rapprochement bancaire) : le relevé de la banque (ou l'historique Wave et
  * Orange Money) est importé en CSV, puis chaque ligne est mise en face du
  * mouvement du logiciel qu'elle confirme. Une transaction ne se tient pas
  * pour confirmée sur la seule foi d'une capture d'écran : ce qui n'est pas
@@ -39,19 +40,26 @@ function ilYaJours(n: number): string {
 @Component({
   selector: 'app-rapprochement-bancaire',
   standalone: true,
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule],
   styleUrl: './finances-pages.scss',
   template: `
     <div class="page-grille">
       <header class="page-header">
         <div>
-          <p class="eyebrow">Comptabilité</p>
-          <h1 class="page-header__title">Rapprochement bancaire</h1>
+          <p class="eyebrow">Suivi financier</p>
+          <h1 class="page-header__title">Contrôle des relevés</h1>
           <p class="page-header__subtitle">
             Comparez le relevé de la banque, de Wave ou d’Orange Money aux mouvements du logiciel. Un virement ou un paiement
             mobile n’est confirmé que lorsqu’il apparaît sur le relevé : une capture d’écran ne suffit pas.
           </p>
         </div>
+        @if (peutPointerEnCompta) {
+          <div class="page-header__actions">
+            <a mat-stroked-button routerLink="/comptabilite/rapprochement" [queryParams]="{ compte: compteId() }"
+              >Pointer en comptabilité</a
+            >
+          </div>
+        }
       </header>
 
       <section class="page-card filtres" aria-label="Compte et période">
@@ -202,6 +210,8 @@ export class RapprochementBancaire implements OnInit {
 
   protected readonly peutCreer = this.session.hasPermission('finances:creer');
   protected readonly peutValider = this.session.hasPermission('finances:valider');
+  /** Le pointage des lignes du relevé sur les écritures du compte 52x/55x, côté comptabilité. */
+  protected readonly peutPointerEnCompta = this.session.hasPermission('comptabilite:consulter');
 
   protected readonly comptes = signal<CompteSolde[]>([]);
   protected readonly compteId = signal('');

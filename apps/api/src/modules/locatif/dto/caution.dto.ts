@@ -17,4 +17,6 @@ export class CreateMouvementCautionDto {
   @Type(() => Number) @IsNumber() @Min(0.01) montant!: number;
   @IsOptional() @IsDateString() date?: string;
   @IsOptional() @IsString() @MaxLength(2000) justification?: string;
+  /** Pour un versement ou un remboursement : désigne la caisse ou la banque en comptabilité. */
+  @IsOptional() @IsString() @MaxLength(40) modePaiement?: string;
 }

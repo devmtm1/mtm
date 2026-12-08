@@ -100,6 +100,8 @@ export class CreatePaiementSejourDto {
 export class VerserCautionSejourDto {
   @IsOptional() @Type(() => Number) @IsNumber() @IsPositive() montant?: number;
   @IsOptional() @IsDateString() date?: string;
+  /** Désigne la caisse ou la banque en comptabilité. */
+  @IsOptional() @IsString() @MaxLength(40) mode?: string;
 }
 
 /** Restitution de la caution à la fin du séjour, avec une éventuelle retenue justifiée. */
@@ -107,6 +109,8 @@ export class RestituerCautionSejourDto {
   @IsOptional() @Type(() => Number) @IsNumber() @Min(0) retenue?: number;
   @IsOptional() @IsString() @MaxLength(1000) justification?: string;
   @IsOptional() @IsDateString() date?: string;
+  /** Désigne la caisse ou la banque qui rend la caution, en comptabilité. */
+  @IsOptional() @IsString() @MaxLength(40) mode?: string;
 }
 
 /**

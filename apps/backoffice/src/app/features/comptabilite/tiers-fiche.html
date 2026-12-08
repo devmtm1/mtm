@@ -1,0 +1,232 @@
+<div class="compta-page">
+  @if (loading() && !tiers()) {
+    <div class="skeleton" style="height: 120px"></div>
+    <div class="skeleton" style="height: 460px"></div>
+  } @else if (tiers(); as t) {
+    <header class="page-header">
+      <div>
+        <a class="back-link" routerLink="/comptabilite/tiers" [queryParams]="{ type: t.type }"
+          ><svg lucideArrowLeft aria-hidden="true"></svg>Retour au plan tiers</a
+        >
+        <h1 class="page-header__title titre-compte">
+          <span class="titre-compte__numero">{{ t.code }}</span>
+          <span>{{ t.intitule }}</span>
+        </h1>
+        <div class="pastilles">
+          <span class="status-pill status-pill--primary">{{ t.libelleType }}</span>
+          @if (t.statut === 'sommeil') {
+            <span class="status-pill status-pill--warning">
+              <svg lucideMoon aria-hidden="true"></svg>En sommeil
+            </span>
+          }
+        </div>
+      </div>
+      @if (peutExporter) {
+        <div class="page-header__actions">
+          <button mat-stroked-button type="button" [disabled]="releve()" (click)="telechargerReleve()">
+            <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>
+            {{ t.type === 'proprietaire' ? 'Compte rendu de gestion' : 'Relevé de compte' }} (PDF)
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (t.statut === 'sommeil') {
+      <div class="alert-banner bandeau-sommeil" role="status">
+        <svg lucideMoon aria-hidden="true"></svg>
+        <span
+          >Ce compte est en sommeil : il garde son historique, mais n’est plus proposé à la
+          saisie.</span
+        >
+      </div>
+    }
+
+    <div class="fiche-compte">
+      <form class="page-card formulaire-compte" [formGroup]="form" (ngSubmit)="enregistrer()">
+        <div class="formulaire-compte__entete">
+          <h2>Compte et règlement</h2>
+          <p class="aide">
+            Ses écritures passent sur le compte collectif des {{ typeLibelle() }}, avec son code
+            {{ t.code }} pour le détail.
+          </p>
+        </div>
+
+        <fieldset class="options-compte">
+          <legend>Compte collectif</legend>
+          @if (!collectifPropre()) {
+            @if (collectifDuType(); as c) {
+              <p class="compte-lie collectif-du-type">
+                <strong>{{ c.numero }}</strong> {{ c.intitule }}
+                <span class="sous-texte">Le compte des {{ typeLibelle() }}</span>
+              </p>
+            } @else {
+              <p class="aide">
+                Le compte collectif des {{ typeLibelle() }} n’est pas encore réglé :
+                <a routerLink="/comptabilite/parametres">Paramètres › À rattacher</a>.
+              </p>
+            }
+          }
+          @if (peutModifier) {
+            <label class="option-compte">
+              <input
+                type="checkbox"
+                [checked]="collectifPropre()"
+                (change)="basculerCollectifPropre()"
+              />
+              <span>
+                <strong>Un compte propre à ce tiers</strong>
+                <small
+                  >Rare : quand ce tiers doit être suivi à part (un client du groupe en 4112, par
+                  exemple).</small
+                >
+              </span>
+            </label>
+          }
+          @if (collectifPropre()) {
+            @for (k of [version()]; track k) {
+              <app-choix-compte
+                label="Compte collectif (classe 4)"
+                [classes]="[4]"
+                [initial]="t.collectifPropre ? t.collectif : null"
+                [(numero)]="compteChoisi"
+              />
+            }
+          }
+        </fieldset>
+
+        <div class="formulaire-compte__grille">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Délai de règlement</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              max="365"
+              step="1"
+              formControlName="delaiReglementJours"
+            />
+            <span matTextSuffix>jours</span>
+            <mat-hint>Vide : à réception</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Mode de règlement habituel</mat-label>
+            <mat-select formControlName="modeReglement">
+              <mat-option [value]="null">Non précisé</mat-option>
+              @for (m of modes; track m.valeur) {
+                <mat-option [value]="m.valeur">{{ m.libelle }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        @if (t.fournisseur) {
+          <fieldset class="options-compte" [formGroup]="formFournisseur">
+            <legend>Le fournisseur</legend>
+            <div class="formulaire-compte__grille">
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="formulaire-compte__large"
+              >
+                <mat-label>Nom ou raison sociale</mat-label>
+                <input matInput formControlName="nom" maxlength="160" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>NINEA</mat-label>
+                <input matInput formControlName="ninea" maxlength="30" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>RCCM</mat-label>
+                <input matInput formControlName="rccm" maxlength="40" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Téléphone</mat-label>
+                <input matInput formControlName="telephone" maxlength="40" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>E-mail</mat-label>
+                <input matInput type="email" formControlName="email" maxlength="160" />
+              </mat-form-field>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="formulaire-compte__large"
+              >
+                <mat-label>Adresse</mat-label>
+                <input matInput formControlName="adresse" maxlength="300" />
+              </mat-form-field>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="formulaire-compte__large"
+              >
+                <mat-label>Notes</mat-label>
+                <textarea matInput rows="3" formControlName="notes" maxlength="2000"></textarea>
+              </mat-form-field>
+            </div>
+          </fieldset>
+        }
+
+        @if (peutModifier) {
+          <div class="formulaire-compte__pied">
+            <button mat-flat-button color="primary" type="submit" [disabled]="!peutEnregistrer()">
+              Enregistrer
+            </button>
+            <div class="formulaire-compte__secondaires">
+              <button
+                mat-stroked-button
+                type="button"
+                (click)="basculerSommeil()"
+                [disabled]="occupe()"
+              >
+                @if (t.statut === 'sommeil') {
+                  <svg class="btn-icon" lucideSun aria-hidden="true"></svg>Réactiver
+                } @else {
+                  <svg class="btn-icon" lucideMoon aria-hidden="true"></svg>Mettre en sommeil
+                }
+              </button>
+            </div>
+          </div>
+        }
+      </form>
+
+      <aside class="fiche-compte__cote">
+        <section class="page-card encadre">
+          <h2>En bref</h2>
+          <dl class="info-list info-list--compte">
+            <div>
+              <dt>Code</dt>
+              <dd>{{ t.code }}</dd>
+            </div>
+            <div>
+              <dt>Type</dt>
+              <dd>{{ t.libelleType }}</dd>
+            </div>
+            @if (t.fiche?.reference; as ref) {
+              <div class="is-wide">
+                <dt>{{ t.type === 'fournisseur' ? 'NINEA' : 'Référence dans l’ERP' }}</dt>
+                <dd>{{ ref }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Ouvert le</dt>
+              <dd>{{ t.creeLe | date: 'dd/MM/yyyy' }}</dd>
+            </div>
+            <div>
+              <dt>Modifié le</dt>
+              <dd>{{ t.modifieLe | date: 'dd/MM/yyyy' }}</dd>
+            </div>
+          </dl>
+          @if (lien(); as l) {
+            <a mat-stroked-button [routerLink]="l">
+              <svg class="btn-icon" lucideExternalLink aria-hidden="true"></svg>Ouvrir la fiche dans
+              l’ERP
+            </a>
+          } @else if (!t.fiche) {
+            <p class="aide">La fiche a été supprimée de l’ERP : le compte garde son historique.</p>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</div>

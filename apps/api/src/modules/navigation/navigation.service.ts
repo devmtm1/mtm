@@ -4,6 +4,10 @@ import { hasSupervisionScope } from '../rbac/role-groups';
 import { STATUTS_TACHE_OUVERTS } from '../taches/taches.constants';
 
 export interface CompteursNavigation {
+  /** Comptabilité : pièces proposées à valider, et événements à traiter ou en erreur. */
+  aComptabiliser: number;
+  /** Comptabilité : pièces saisies à la main, encore au brouillard. */
+  piecesBrouillard: number;
   /** Messages du site public pas encore lus. */
   demandesWeb: number;
   /** Paiements de vente en attente de validation. */
@@ -47,6 +51,8 @@ export class NavigationService {
       : { bienLocatif: { responsableId: user.id } };
 
     const [
+      aComptabiliser,
+      piecesBrouillard,
       demandesWeb,
       paiementsAValider,
       relancesLocatives,
@@ -54,6 +60,21 @@ export class NavigationService {
       saisiesFinancieres,
       tachesEnRetard,
     ] = await Promise.all([
+      peut('comptabilite:consulter')
+        ? Promise.all([
+            this.prisma.pieceComptable.count({
+              where: { statut: 'brouillard', origine: 'evenement' },
+            }),
+            this.prisma.evenementComptable.count({
+              where: { statut: { in: ['a_traiter', 'erreur'] } },
+            }),
+          ]).then(([pieces, evenements]) => pieces + evenements)
+        : zero,
+      peut('comptabilite:consulter')
+        ? this.prisma.pieceComptable.count({
+            where: { statut: 'brouillard', origine: { not: 'evenement' } },
+          })
+        : zero,
       peut('contact:consulter')
         ? this.prisma.contact.count({ where: { lu: false } })
         : zero,
@@ -99,6 +120,8 @@ export class NavigationService {
     ]);
 
     return {
+      aComptabiliser,
+      piecesBrouillard,
       demandesWeb,
       paiementsAValider,
       relancesLocatives,

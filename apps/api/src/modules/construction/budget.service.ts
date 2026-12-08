@@ -3,10 +3,16 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import {
+  deposerAnnulation,
+  deposerVersion,
+} from '../comptabilite/evenements.depot';
 import {
   ConstructionAccessService,
   type ConstructionUser,
@@ -22,6 +28,20 @@ import {
   ValiderDepenseDto,
 } from './dto/chantier-suivi.dto';
 import { PeriodesFinancieresService } from '../finances/periodes.service';
+import {
+  TiersService,
+  type PrestataireSaisi,
+} from '../comptabilite/tiers.service';
+
+/** La fiche fournisseur d'un prestataire, avec son code FRS. */
+const FOURNISSEUR_DU_PRESTATAIRE = {
+  select: {
+    id: true,
+    nom: true,
+    ninea: true,
+    compteTiers: { select: { code: true } },
+  },
+} as const;
 
 /**
  * Prestataires, budget prévisionnel et dépenses d'un chantier (section 16 :
@@ -35,12 +55,37 @@ import { PeriodesFinancieresService } from '../finances/periodes.service';
  */
 @Injectable()
 export class BudgetChantierService {
+  private readonly logger = new Logger(BudgetChantierService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: ConstructionAccessService,
     private readonly options: ConstructionOptionsService,
     @Optional() private readonly periodes?: PeriodesFinancieresService,
+    @Optional() private readonly tiers?: TiersService,
   ) {}
+
+  /**
+   * La fiche fournisseur (et le compte FRS) du prestataire : la sienne s'il est déjà connu, par son NINEA ou son
+   * téléphone, sinon une nouvelle. Un NINEA mal formé est refusé ; tout autre échec n'empêche pas de l'enregistrer sur
+   * le chantier (« Créer les comptes manquants » le rattrapera).
+   */
+  private async fournisseurDuPrestataire(
+    p: PrestataireSaisi,
+    auteurId: string,
+  ): Promise<string | null> {
+    if (!this.tiers) return null;
+    try {
+      return (await this.tiers.fournisseurPourPrestataire(p, auteurId))
+        .fournisseurId;
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      this.logger.warn(
+        `Fiche fournisseur non rattachée pour ${p.nom} : ${(error as Error).message}`,
+      );
+      return null;
+    }
+  }
 
   // ----------------------------------------------------------------
   // Prestataires
@@ -51,7 +96,10 @@ export class BudgetChantierService {
     return this.prisma.intervenantChantier.findMany({
       where: { projetId },
       orderBy: { createdAt: 'asc' },
-      include: { _count: { select: { depenses: true } } },
+      include: {
+        _count: { select: { depenses: true } },
+        fournisseur: FOURNISSEUR_DU_PRESTATAIRE,
+      },
     });
   }
 
@@ -65,10 +113,13 @@ export class BudgetChantierService {
       this.options.assertMetier(dto.metier),
       this.options.assertStatutIntervenant(dto.statut),
     ]);
+    const fournisseurId = await this.fournisseurDuPrestataire(dto, user.id);
 
     const intervenant = await this.prisma.intervenantChantier.create({
+      include: { fournisseur: FOURNISSEUR_DU_PRESTATAIRE },
       data: {
         projetId,
+        fournisseurId,
         nom: dto.nom,
         metier: dto.metier,
         telephone: dto.telephone,
@@ -102,10 +153,30 @@ export class BudgetChantierService {
       this.options.assertMetier(dto.metier),
       this.options.assertStatutIntervenant(dto.statut),
     ]);
+    // Pas encore de fiche fournisseur, ou un NINEA donné : on (re)cherche la bonne, avec les valeurs à jour.
+    const actuel = await this.prisma.intervenantChantier.findUniqueOrThrow({
+      where: { id: intervenantId },
+      select: { nom: true, telephone: true, email: true, fournisseurId: true },
+    });
+    const fournisseurId =
+      !actuel.fournisseurId || dto.ninea
+        ? await this.fournisseurDuPrestataire(
+            {
+              nom: dto.nom ?? actuel.nom,
+              ninea: dto.ninea,
+              telephone:
+                dto.telephone !== undefined ? dto.telephone : actuel.telephone,
+              email: dto.email !== undefined ? dto.email : actuel.email,
+            },
+            user.id,
+          )
+        : undefined;
 
     const intervenant = await this.prisma.intervenantChantier.update({
       where: { id: intervenantId },
+      include: { fournisseur: FOURNISSEUR_DU_PRESTATAIRE },
       data: {
+        ...(fournisseurId ? { fournisseurId } : {}),
         ...(dto.nom !== undefined ? { nom: dto.nom } : {}),
         ...(dto.metier !== undefined ? { metier: dto.metier } : {}),
         ...(dto.telephone !== undefined ? { telephone: dto.telephone } : {}),
@@ -343,14 +414,19 @@ export class BudgetChantierService {
     }
     await this.periodes?.assertOuverte(depense.date);
 
-    const validee = await this.prisma.depenseChantier.update({
-      where: { id: depenseId },
-      data: {
-        statut: 'valide',
-        motifRejet: null,
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
+    const validee = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.depenseChantier.update({
+        where: { id: depenseId },
+        data: {
+          statut: 'valide',
+          motifRejet: null,
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+      });
+      // La dépense validée deviendra une pièce (charge du chantier, section CON).
+      await deposerVersion(tx, evenementDepense(maj), 'validation');
+      return maj;
     });
     await this.resynchroniser(projetId);
     return validee;
@@ -375,14 +451,24 @@ export class BudgetChantierService {
       );
     }
 
-    const rejetee = await this.prisma.depenseChantier.update({
-      where: { id: depenseId },
-      data: {
-        statut: 'rejete',
-        motifRejet: dto.motif.trim(),
-        validatedById: user.id,
-        validatedAt: new Date(),
-      },
+    const motif = dto.motif.trim();
+    const rejetee = await this.prisma.$transaction(async (tx) => {
+      const maj = await tx.depenseChantier.update({
+        where: { id: depenseId },
+        data: {
+          statut: 'rejete',
+          motifRejet: motif,
+          validatedById: user.id,
+          validatedAt: new Date(),
+        },
+      });
+      // Rejetée après validation : son écriture est contre-passée.
+      await deposerAnnulation(
+        tx,
+        { ...evenementDepense(maj), date: new Date() },
+        'validation',
+      );
+      return maj;
     });
     await this.resynchroniser(projetId);
     return rejetee;
@@ -407,7 +493,17 @@ export class BudgetChantierService {
         'Une dépense validée ne se supprime qu’avec la permission construction:payer',
       );
     }
-    await this.prisma.depenseChantier.delete({ where: { id: depenseId } });
+    await this.prisma.$transaction(async (tx) => {
+      const d = await tx.depenseChantier.findUniqueOrThrow({
+        where: { id: depenseId },
+      });
+      await deposerAnnulation(
+        tx,
+        { ...evenementDepense(d), date: new Date() },
+        'validation',
+      );
+      await tx.depenseChantier.delete({ where: { id: depenseId } });
+    });
     await this.resynchroniser(projetId);
   }
 
@@ -539,4 +635,20 @@ export class BudgetChantierService {
       }),
     );
   }
+}
+
+/** L'événement comptable d'une dépense de chantier. */
+function evenementDepense(d: {
+  id: string;
+  date: Date;
+  libelle: string;
+  montant: Prisma.Decimal;
+}) {
+  return {
+    source: 'depense_chantier' as const,
+    sourceId: d.id,
+    date: d.date,
+    libelle: `Dépense de chantier : ${d.libelle}`,
+    montant: d.montant,
+  };
 }

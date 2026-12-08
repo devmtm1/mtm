@@ -1,0 +1,314 @@
+<div class="compta-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Reprise à la date de bascule</h1>
+      <p class="page-header__subtitle">
+        Le jour où la comptabilité passe de Sage à l’ERP : d’abord les soldes de tous les comptes à
+        cette date, repris de la balance de Sage ; ensuite, mois par mois, les opérations
+        enregistrées dans l’ERP depuis ce jour.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 180px"></div>
+    <div class="skeleton" style="height: 260px"></div>
+  } @else if (etat(); as e) {
+    <section class="page-card formulaire-compte">
+      <h2>1. Les soldes d’ouverture</h2>
+
+      @if (!e.journal) {
+        <p class="bandeau-sommeil">
+          <svg lucideTriangleAlert aria-hidden="true"></svg>
+          Aucun journal d’à-nouveaux n’est ouvert. Créez-le dans
+          <a routerLink="/comptabilite/parametres">Paramètres comptables › Journaux</a> (type «
+          À-nouveaux »).
+        </p>
+      }
+
+      @if (e.piece; as p) {
+        <div class="import-resume">
+          <div>
+            <strong
+              >{{ e.bascule!.slice(8, 10) }}/{{ e.bascule!.slice(5, 7) }}/{{
+                e.bascule!.slice(0, 4)
+              }}</strong
+            ><span>date de bascule</span>
+          </div>
+          <div>
+            <strong>{{ p.lignes }}</strong
+            ><span>soldes repris</span>
+          </div>
+          <div>
+            <strong>{{ p.totalDebit | number: '1.0-2' : 'fr' }}</strong
+            ><span>F au débit comme au crédit</span>
+          </div>
+          <div>
+            <strong>
+              <span
+                class="status-pill"
+                [class]="p.statut === 'validee' ? 'status-pill--success' : 'status-pill--warning'"
+              >
+                {{ p.statut === 'validee' ? 'Validée' : 'Au brouillard' }}
+              </span>
+            </strong>
+            <span>{{ p.numero ?? 'pièce du journal ' + p.journal }}</span>
+          </div>
+        </div>
+        @if (p.statut === 'brouillard') {
+          <p class="aide">
+            Contrôlez la pièce, puis validez-la : la reprise des mois part de soldes validés. Tant
+            qu’elle est au brouillard, un nouveau chargement la remplace.
+          </p>
+        } @else {
+          <p class="aide">
+            Les soldes d’ouverture sont validés. Pour les reprendre, contre-passez d’abord leur
+            pièce dans la saisie, puis chargez la balance corrigée.
+          </p>
+        }
+        <div class="formulaire-compte__actions">
+          <a mat-stroked-button [routerLink]="['/comptabilite/pieces', p.id]">Ouvrir la pièce</a>
+          <a
+            mat-stroked-button
+            routerLink="/comptabilite/etats"
+            [queryParams]="{ vue: 'balance', exercice: p.exerciceId, au: e.bascule }"
+            >Balance à la date de bascule</a
+          >
+        </div>
+      } @else {
+        <p class="aide">
+          Aucun solde d’ouverture n’est encore chargé. Exportez de Sage la balance générale et la
+          balance des tiers à la veille de la bascule, réunies dans un seul fichier.
+        </p>
+      }
+
+      @if (e.piecesAnterieures > 0) {
+        <p class="bandeau-sommeil">
+          <svg lucideTriangleAlert aria-hidden="true"></svg>
+          {{ e.piecesAnterieures }} pièce{{
+            e.piecesAnterieures > 1 ? 's sont datées' : ' est datée'
+          }}
+          d’avant la bascule : elles s’ajoutent aux soldes de Sage. Vérifiez qu’elles ne les
+          comptent pas deux fois.
+        </p>
+      }
+
+      @if (peutCharger()) {
+        <h2>{{ e.piece ? 'Recharger la balance' : 'Charger la balance' }}</h2>
+        <p class="aide">
+          Une ligne par compte, et par tiers sur un compte de tiers. Les titres reconnus : « N°
+          compte », « Tiers » (code CLI…, PRO… ou nom), « Section », et soit « Solde débiteur » et «
+          Solde créditeur », soit « Débit » et « Crédit », soit « Solde ». Les lignes de total sont
+          ignorées. Rien n’est enregistré avant de cliquer sur « Charger les soldes ».
+        </p>
+        <label class="champ-mois">
+          <span>Mois de la bascule (les soldes sont pris au 1er du mois)</span>
+          <input
+            type="month"
+            [value]="mois()"
+            (change)="changerMois($event)"
+            [disabled]="occupe()"
+          />
+        </label>
+        <label
+          class="zone-depot"
+          [class.is-survol]="survol()"
+          [class.is-choisi]="fichier()"
+          [class.is-occupe]="occupe()"
+          (dragover)="survoler($event, true)"
+          (dragleave)="survoler($event, false)"
+          (drop)="deposer($event)"
+        >
+          <input
+            type="file"
+            class="zone-depot__champ"
+            accept=".xlsx,.csv,.txt"
+            (click)="vider($event)"
+            (change)="choisir($event)"
+            [disabled]="occupe()"
+          />
+          <svg lucideFileSpreadsheet aria-hidden="true"></svg>
+          @if (fichier(); as f) {
+            <strong>{{ f.name }}</strong>
+            <span>{{
+              lecture() ? 'Lecture du fichier…' : 'Cliquez pour choisir un autre fichier'
+            }}</span>
+          } @else {
+            <strong>Choisir la balance exportée de Sage</strong>
+            <span>ou la glisser ici · Excel, CSV ou texte, 5 Mo au plus</span>
+          }
+        </label>
+
+        @if (apercu(); as a) {
+          @if (a.longueurFixe) {
+            <p class="aide">
+              Les numéros sont écrits sur {{ a.longueurFixe }} chiffres, comme dans Sage : les zéros
+              ajoutés à la fin sont retirés pour retrouver les comptes du plan (57110000 est lu
+              5711).
+            </p>
+          }
+          <div class="import-resume">
+            <div>
+              <strong>{{ a.lignes.length }}</strong
+              ><span>soldes à reprendre</span>
+            </div>
+            <div>
+              <strong>{{ a.totaux.debit | number: '1.0-2' : 'fr' }}</strong
+              ><span>F au débit</span>
+            </div>
+            <div>
+              <strong>{{ a.totaux.credit | number: '1.0-2' : 'fr' }}</strong
+              ><span>F au crédit</span>
+            </div>
+            <div>
+              <strong>{{ a.rejets.length }}</strong
+              ><span>lignes refusées</span>
+            </div>
+          </div>
+
+          @if (a.erreur) {
+            <p class="bandeau-sommeil">
+              <svg lucideTriangleAlert aria-hidden="true"></svg>{{ a.erreur }}
+            </p>
+          }
+
+          @if (a.rejets.length > 0) {
+            <h2>Lignes refusées</h2>
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes">
+                <thead>
+                  <tr>
+                    <th scope="col">Ligne</th>
+                    <th scope="col">Valeur</th>
+                    <th scope="col">Raison</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of a.rejets.slice(0, lignesApercu); track $index) {
+                    <tr>
+                      <td class="numero">{{ r.ligne }}</td>
+                      <td>{{ r.valeur }}</td>
+                      <td>{{ r.raison }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (a.lignes.length > 0) {
+            <h2>Soldes lus</h2>
+            <div class="table-defilante">
+              <table class="data-table data-table--douce table-comptes">
+                <thead>
+                  <tr>
+                    <th scope="col">Compte</th>
+                    <th scope="col">Tiers</th>
+                    <th scope="col">Section</th>
+                    <th scope="col" class="montant">Débit</th>
+                    <th scope="col" class="montant">Crédit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of a.lignes.slice(0, lignesApercu); track $index) {
+                    <tr>
+                      <td class="numero">{{ l.compteNumero }}</td>
+                      <td>{{ l.tiersCode ?? '' }}</td>
+                      <td>{{ l.sectionCode ?? '' }}</td>
+                      <td class="montant">
+                        {{ l.debit ? (l.debit | number: '1.0-2' : 'fr') : '' }}
+                      </td>
+                      <td class="montant">
+                        {{ l.credit ? (l.credit | number: '1.0-2' : 'fr') : '' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (a.lignes.length > lignesApercu) {
+              <p class="aide">… et {{ a.lignes.length - lignesApercu }} autres.</p>
+            }
+          }
+
+          <div class="formulaire-compte__actions">
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              (click)="chargerBalance()"
+              [disabled]="occupe() || !!a.erreur || !e.journal"
+            >
+              {{ chargement() ? 'Chargement…' : 'Charger les soldes' }}
+            </button>
+          </div>
+        }
+      }
+    </section>
+
+    <section class="page-card formulaire-compte">
+      <h2>2. Les mois depuis la bascule</h2>
+      @if (!e.piece) {
+        <p class="aide">Les mois apparaîtront une fois les soldes d’ouverture chargés.</p>
+      } @else {
+        <p class="aide">
+          Dans l’ordre, mois par mois : « Reprendre » propose une pièce pour chaque opération de
+          l’ERP du mois qui n’en a pas encore. Contrôlez-les et validez-les dans « À comptabiliser »
+          ; le mois est complet quand plus rien n’attend, et le suivant peut alors être repris.
+          Reprendre deux fois le même mois ne crée rien en double.
+        </p>
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-mois">
+            <thead>
+              <tr>
+                <th scope="col">Mois</th>
+                <th scope="col" class="montant">Sans écriture</th>
+                <th scope="col" class="montant">En attente</th>
+                <th scope="col" class="montant">En erreur</th>
+                <th scope="col" class="montant">Au brouillard</th>
+                <th scope="col">État</th>
+                <th scope="col"><span class="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of e.mois; track m.mois) {
+                <tr>
+                  <td class="mois">{{ m.libelle }}</td>
+                  <td class="montant">{{ m.manquants }}</td>
+                  <td class="montant">{{ m.aTraiter }}</td>
+                  <td class="montant" [class.is-alerte]="m.erreurs > 0">{{ m.erreurs }}</td>
+                  <td class="montant">{{ m.brouillard }}</td>
+                  <td>
+                    <span class="status-pill" [class]="etats[m.etat].classe">{{
+                      etats[m.etat].libelle
+                    }}</span>
+                  </td>
+                  <td class="action">
+                    @if (m.etat === 'a_controler') {
+                      <a mat-button routerLink="/comptabilite/a-comptabiliser">Contrôler</a>
+                    }
+                    @if (peutAdministrer && m.mois === prochainMois()) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="reprendre(m)"
+                        [disabled]="reprise() !== null || e.piece.statut !== 'validee'"
+                      >
+                        <svg lucideHistory aria-hidden="true"></svg>
+                        {{ reprise() === m.mois ? 'Reprise…' : 'Reprendre ce mois' }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (e.piece.statut !== 'validee') {
+          <p class="aide">Validez d’abord la pièce des soldes d’ouverture.</p>
+        }
+      }
+    </section>
+  }
+</div>

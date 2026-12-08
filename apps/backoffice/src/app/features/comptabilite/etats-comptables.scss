@@ -1,0 +1,208 @@
+/* États comptables : filtres, balance, grand livre, journaux et centralisateur. */
+
+.filtres-etat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 16px;
+
+  mat-form-field {
+    width: 170px;
+    --mat-form-field-container-height: 44px;
+    --mat-form-field-container-vertical-padding: 10px;
+  }
+
+  &__large,
+  &__exercice {
+    width: 240px !important;
+  }
+
+  &__court {
+    width: 130px !important;
+  }
+
+  &__exports {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+}
+
+.alerte-etat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--mtm-radius-md, 8px);
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-warning);
+  font-weight: 600;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+}
+
+.etat {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  transition: opacity 0.15s;
+
+  &.is-chargement {
+    opacity: 0.55;
+  }
+
+  &__periode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  &__titre {
+    margin: 12px 0 0;
+    color: var(--mtm-primary);
+    font-size: var(--mtm-fs-lg);
+    font-weight: 700;
+
+    &:first-of-type {
+      margin-top: 4px;
+    }
+  }
+}
+
+.table-etat {
+  width: 100%;
+  font-size: var(--mtm-fs-sm);
+
+  th,
+  td {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  thead th.col-groupe {
+    text-align: center;
+    border-bottom: 1px solid var(--mtm-border);
+  }
+
+  .col-montant {
+    min-width: 96px;
+  }
+
+  .code {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  a.code {
+    color: var(--mtm-primary);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .ligne-titre th {
+    padding-top: 12px;
+    background: var(--mtm-bg-hover);
+    color: var(--mtm-text-dark);
+    font-size: var(--mtm-fs-sm);
+    font-weight: 700;
+    text-align: left;
+    text-transform: none;
+    letter-spacing: 0;
+
+    .status-pill {
+      margin-left: 6px;
+    }
+  }
+
+  .ligne-report td {
+    color: var(--mtm-text-muted);
+    font-style: italic;
+  }
+
+  .ligne-total td {
+    background: var(--mtm-primary-subtle);
+    color: var(--mtm-primary);
+    font-weight: 700;
+  }
+
+  .ligne-total--general td {
+    border-top: 2px solid var(--mtm-primary);
+  }
+
+  .sous-texte-inline {
+    margin-left: 6px;
+    color: var(--mtm-text-muted);
+    font-weight: 400;
+  }
+}
+
+.table-centralisateur {
+  max-width: 720px;
+}
+
+.lien-compte {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mtm-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.controle-etat {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--mtm-radius-md, 8px);
+  background: var(--mtm-bg-hover);
+  color: var(--mtm-text-muted);
+  font-weight: 600;
+
+  &.is-juste {
+    background: var(--mtm-success-bg);
+    color: var(--mtm-success);
+  }
+
+  &.is-ecart {
+    background: var(--mtm-error-bg);
+    color: var(--mtm-error);
+  }
+}
+
+@media (max-width: 720px) {
+  .filtres-etat mat-form-field,
+  .filtres-etat__large,
+  .filtres-etat__court {
+    width: 100% !important;
+  }
+
+  .filtres-etat__exports {
+    margin-left: 0;
+  }
+}
+
+/* Les à-nouveaux provisoires de l'exercice précédent, encore ouvert (étape 16). */
+.etat__provisoire {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-warning);
+  font-size: var(--mtm-fs-sm);
+}

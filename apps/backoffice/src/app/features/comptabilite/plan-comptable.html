@@ -1,0 +1,295 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideScale></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Plan comptable</h1>
+      <p class="page-header__subtitle">
+        Tous les comptes de MTM, rangés selon le SYSCOHADA révisé : la classe 4 pour les tiers
+        (clients, propriétaires, fournisseurs), la 5 pour la banque et la caisse, la 6 pour les
+        charges, la 7 pour les produits. Un compte en gras regroupe des sous-comptes ; les écritures
+        se passent sur les autres.
+      </p>
+    </div>
+    @if (!loading() && !planVide()) {
+      <dl class="tete-plan__chiffres">
+        <div>
+          <dt>Comptes</dt>
+          <dd>{{ totaux().comptes | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+        <div>
+          <dt>Utilisés</dt>
+          <dd>{{ totaux().utilises | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+        <div>
+          <dt>En sommeil</dt>
+          <dd>{{ totaux().enSommeil | number: '1.0-0' : 'fr' }}</dd>
+        </div>
+      </dl>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 620px"></div>
+  } @else if (planVide()) {
+    <div class="page-card empty-state">
+      <svg lucideBookOpen aria-hidden="true"></svg>
+      <h3>Le plan comptable est vide</h3>
+      <p>
+        Chargez le plan SYSCOHADA révisé de référence (environ 1 450 comptes), puis importez
+        par-dessus le plan de votre cabinet. Aucun compte existant n’est jamais écrasé.
+      </p>
+      @if (peutParametrer) {
+        <div class="actions-ligne">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            (click)="chargerPlanDeReference()"
+            [disabled]="completion()"
+          >
+            Charger le plan SYSCOHADA
+          </button>
+          <a mat-stroked-button routerLink="/comptabilite/plan/import"
+            >Importer le plan du cabinet</a
+          >
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="barre-plan">
+      <div class="barre-plan__filtres">
+        <mat-form-field
+          appearance="outline"
+          subscriptSizing="dynamic"
+          class="barre-plan__recherche"
+        >
+          <svg matPrefix class="list-filters__icon" lucideSearch aria-hidden="true"></svg>
+          <input
+            matInput
+            [formControl]="recherche"
+            placeholder="Chercher : 4731, banque…"
+            aria-label="Chercher un compte"
+            autocomplete="off"
+          />
+          @if (recherche.value) {
+            <button
+              matSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Effacer la recherche"
+              (click)="effacerRecherche()"
+            >
+              <svg lucideX aria-hidden="true"></svg>
+            </button>
+          }
+        </mat-form-field>
+        @if (!tri()) {
+          <label class="case">
+            <input type="checkbox" [checked]="sommeil()" (change)="basculerSommeil()" />
+            Comptes en sommeil
+          </label>
+        }
+      </div>
+      @if (peutParametrer) {
+        <div class="barre-plan__actions">
+          <button
+            mat-stroked-button
+            type="button"
+            class="bouton-tri"
+            [class.is-actif]="tri()"
+            [attr.aria-pressed]="tri()"
+            (click)="basculerTri()"
+          >
+            @if (tri()) {
+              <svg class="btn-icon" lucideCheck aria-hidden="true"></svg>Terminer le choix
+            } @else {
+              <svg class="btn-icon" lucideListChecks aria-hidden="true"></svg>Comptes de MTM
+            }
+          </button>
+          <a mat-stroked-button routerLink="/comptabilite/plan/import">
+            <svg class="btn-icon" lucideUpload aria-hidden="true"></svg>Importer un plan
+          </a>
+          <a mat-flat-button color="primary" routerLink="/comptabilite/plan/nouveau">
+            <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouveau compte
+          </a>
+        </div>
+      }
+    </div>
+
+    @if (!enRecherche()) {
+      <div class="onglets" role="tablist" aria-label="Classes du plan comptable">
+        @for (c of classes(); track c.numero) {
+          <button
+            type="button"
+            role="tab"
+            [class.is-actif]="c.numero === classe()"
+            [attr.aria-selected]="c.numero === classe()"
+            [attr.title]="c.intitule"
+            (click)="choisirClasse(c.numero)"
+          >
+            <span class="onglet-classe">{{ c.numero }}</span>
+            {{ nomsCourts[c.numero] }}
+          </button>
+        }
+      </div>
+    }
+
+    <section class="page-section liste-comptes" [class.is-chargement]="chargement()">
+      <header class="liste-comptes__tete">
+        <svg lucideList aria-hidden="true"></svg>
+        @if (enRecherche()) {
+          <h2>Recherche « {{ recherche.value.trim() }} »</h2>
+        } @else if (classeOuverte(); as c) {
+          <h2>Classe {{ c.numero }} – {{ c.intitule }}</h2>
+        }
+        <span class="liste-comptes__nombre"
+          >{{ comptes().length }} compte{{ comptes().length > 1 ? 's' : '' }}</span
+        >
+      </header>
+
+      @if (tri()) {
+        <div class="bandeau-tri" role="note">
+          <svg lucideListChecks aria-hidden="true"></svg>
+          <p>
+            <strong>Cochez les comptes dont MTM se sert, décochez les autres.</strong>
+            Un compte décoché est mis en sommeil avec ses sous-comptes : il reste dans le plan, mais
+            n’est plus proposé à la saisie. Le cocher le réactive, avec ses sous-comptes et les
+            comptes au-dessus de lui. Chaque clic est enregistré aussitôt.
+          </p>
+        </div>
+      }
+
+      @if (comptes().length === 0) {
+        <p class="etat-vide">Aucun compte ne correspond.</p>
+      } @else {
+        <div class="table-defilante">
+          <table class="data-table data-table--douce table-comptes">
+            <thead>
+              <tr>
+                <th scope="col">Numéro</th>
+                <th scope="col">Intitulé</th>
+                <th scope="col" class="col-nature">Nature</th>
+                <th scope="col" class="col-reglages">Réglages</th>
+                <th scope="col" class="col-menu" aria-label="Actions"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of comptesAffiches(); track c.numero) {
+                <tr
+                  [class.is-total]="c.type === 'total'"
+                  [class.is-classe]="c.niveau === 1"
+                  [class.is-sommeil]="c.statut === 'sommeil'"
+                >
+                  <td class="numero">
+                    <span class="numero__contenu">
+                      @if (tri()) {
+                        <input
+                          type="checkbox"
+                          class="case-utilise"
+                          [checked]="utilise(c)"
+                          [disabled]="basculement() !== null"
+                          [attr.aria-label]="
+                            (utilise(c) ? 'Ne plus utiliser le compte ' : 'Utiliser le compte ') +
+                            c.numero
+                          "
+                          (change)="basculerUtilise(c)"
+                        />
+                      }
+                      <a [routerLink]="['/comptabilite/plan', c.numero]">{{ c.numero }}</a>
+                    </span>
+                  </td>
+                  <td>
+                    <a
+                      class="intitule"
+                      [routerLink]="['/comptabilite/plan', c.numero]"
+                      [style.padding-left.px]="retrait(c)"
+                      >{{ c.intitule }}</a
+                    >
+                    @if (c.statut === 'sommeil') {
+                      <span class="status-pill pastille-sommeil">En sommeil</span>
+                    }
+                  </td>
+                  <td class="col-nature">{{ c.libelleNature }}</td>
+                  <td class="col-reglages">
+                    @if (c.collectif) {
+                      <span
+                        class="status-pill status-pill--primary"
+                        title="Regroupe des comptes de tiers"
+                        >Collectif</span
+                      >
+                    }
+                    @if (c.lettrable) {
+                      <span
+                        class="status-pill status-pill--info"
+                        title="Ses lignes se rapprochent une à une"
+                        >Lettrable</span
+                      >
+                    }
+                  </td>
+                  <td class="col-menu">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="bouton-menu"
+                      [matMenuTriggerFor]="menuCompte"
+                      [attr.aria-label]="'Actions sur le compte ' + c.numero"
+                    >
+                      <svg lucideEllipsis aria-hidden="true"></svg>
+                    </button>
+                    <mat-menu #menuCompte="matMenu" xPosition="before">
+                      <a mat-menu-item [routerLink]="['/comptabilite/plan', c.numero]">
+                        <svg class="btn-icon" lucideExternalLink aria-hidden="true"></svg>Ouvrir la
+                        fiche
+                      </a>
+                      @if (peutParametrer) {
+                        <button mat-menu-item type="button" (click)="ajouterSousCompte(c)">
+                          <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter un
+                          sous-compte
+                        </button>
+                        @if (c.niveau > 1) {
+                          <button
+                            mat-menu-item
+                            type="button"
+                            [disabled]="basculement() !== null"
+                            (click)="basculerUtilise(c)"
+                          >
+                            @if (c.statut === 'sommeil') {
+                              <svg class="btn-icon" lucideSun aria-hidden="true"></svg>Réactiver
+                            } @else {
+                              <svg class="btn-icon" lucideMoon aria-hidden="true"></svg>Mettre en
+                              sommeil{{ c.type === 'total' ? ', avec ses sous-comptes' : '' }}
+                            }
+                          </button>
+                        }
+                      }
+                    </mat-menu>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <footer class="liste-comptes__pied">
+        @if (!enRecherche() && classeOuverte()?.modifieeLe; as modifiee) {
+          <p class="liste-comptes__maj">
+            <svg lucideClock aria-hidden="true"></svg>
+            Dernière modification : {{ modifiee | date: "dd/MM/yyyy 'à' HH:mm" }}
+          </p>
+        }
+        <app-pagination
+          [page]="page()"
+          [pageSize]="taillePage()"
+          [total]="comptes().length"
+          [tailles]="tailles"
+          nom="compte"
+          (pageChange)="allerPage($event)"
+          (pageSizeChange)="changerTaille($event)"
+        />
+      </footer>
+    </section>
+  }
+</div>

@@ -1,0 +1,173 @@
+/* Échanges avec Sage : export des écritures, comparaison mensuelle des balances. */
+
+.format-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--mtm-primary);
+    font-weight: 600;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+.choix-export,
+.actions-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.journaux-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+
+  legend {
+    padding: 0 4px;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+}
+
+.option-a-nouveaux {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.par {
+  display: block;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+}
+
+.bilan-parallele {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-bg-surface);
+  font-weight: 600;
+
+  svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  &.is-pret {
+    border-color: var(--mtm-success);
+    background: var(--mtm-success-bg);
+    color: var(--mtm-success);
+  }
+}
+
+.resultat-mois {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &.is-ok {
+    color: var(--mtm-success);
+  }
+
+  &.is-ecart {
+    color: var(--mtm-error);
+  }
+}
+
+.actions-mois {
+  white-space: nowrap;
+  text-align: right;
+
+  > * {
+    vertical-align: middle;
+  }
+}
+
+tr.is-choisie td {
+  background: var(--mtm-primary-subtle);
+}
+
+.table-etat td.negatif {
+  color: var(--mtm-error);
+}
+
+.detail-comparaison {
+  margin-top: 20px;
+}
+
+.rejets {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--mtm-text-muted);
+}
+
+.bouton-fichier {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-pill);
+  color: var(--mtm-primary);
+  font-family: inherit;
+  font-size: var(--mtm-fs-md);
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--mtm-primary-subtle);
+  }
+
+  &.is-desactive {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,0 +1,153 @@
+<div class="compta-page">
+  <header class="page-card tete-plan">
+    <span class="tete-plan__icone" aria-hidden="true"><svg lucideHourglass></svg></span>
+    <div class="tete-plan__texte">
+      <p class="eyebrow">Comptabilité</p>
+      <h1 class="page-header__title">Balance âgée des tiers</h1>
+      <p class="page-header__subtitle">
+        Ce que chaque tiers doit, ou ce qui lui revient, à la date choisie, rangé par ancienneté.
+        Les lignes lettrées sont soldées ; le reste est imputé du plus ancien au plus récent. Un
+        solde « D » est dû par le tiers, un solde « C » lui revient.
+      </p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 52px"></div>
+    <div class="skeleton" style="height: 420px"></div>
+  } @else {
+    <div class="page-card filtres-etat">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Au</mat-label>
+        <input matInput type="date" [value]="au()" (change)="changerDate($event)" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtres-etat__large">
+        <mat-label>Tiers</mat-label>
+        <mat-select [value]="type()" (selectionChange)="changerType($event.value)">
+          <mat-option [value]="null">Tous les tiers</mat-option>
+          @for (t of types; track t[0]) {
+            <mat-option [value]="t[0]">{{ t[1] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <div class="filtres-etat__exports">
+        <a mat-stroked-button routerLink="/comptabilite/lettrage">
+          <svg class="btn-icon" lucideLink aria-hidden="true"></svg>Lettrage
+        </a>
+      </div>
+    </div>
+
+    @if (balance(); as b) {
+      <section class="page-card etat" [class.is-chargement]="lecture()">
+        @if (b.lignes.length === 0) {
+          <p class="etat-vide">Aucun tiers n’a de solde au {{ b.au | date: 'dd/MM/yyyy' }}.</p>
+        } @else {
+          <div class="table-defilante">
+            <table class="data-table data-table--douce table-etat table-agee">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-tiers">Tiers</th>
+                  <th scope="col" class="col-court">Compte</th>
+                  <th scope="col" class="col-montant">Solde</th>
+                  @for (t of b.tranches; track t.cle) {
+                    <th scope="col" class="col-montant" [class.is-ancien]="t.cle === 'plus_90'">
+                      {{ t.libelle }}
+                    </th>
+                  }
+                  <th scope="col">Relances</th>
+                  <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of b.lignes; track l.tiers.code + l.compteNumero) {
+                  <tr>
+                    <td>
+                      <a class="code" [routerLink]="['/comptabilite/tiers', l.tiers.code]">{{
+                        l.tiers.code
+                      }}</a>
+                      {{ l.tiers.intitule }}
+                      <span class="type-tiers">{{ libelleType(l.tiers.type) }}</span>
+                    </td>
+                    <td class="col-court code">{{ l.compteNumero }}</td>
+                    <td class="col-montant solde">{{ solde(l.solde) }}</td>
+                    @for (t of b.tranches; track t.cle) {
+                      <td
+                        class="col-montant"
+                        [class.is-ancien]="t.cle === 'plus_90' && l.tranches[t.cle] !== 0"
+                      >
+                        {{ montant(l.tranches[t.cle]) }}
+                      </td>
+                    }
+                    <td class="relances">
+                      @if (l.relances; as r) {
+                        <a
+                          routerLink="/locatif/relances"
+                          title="Relances de loyer de la gestion locative"
+                        >
+                          <svg lucideBellRing aria-hidden="true"></svg>
+                          @if (r.envoyees > 0) {
+                            {{ r.envoyees }} envoyée{{ r.envoyees > 1 ? 's' : '' }}
+                            @if (r.derniere) {
+                              (dernière le {{ r.derniere | date: 'dd/MM/yyyy' }})
+                            }
+                          }
+                          @if (r.aEnvoyer > 0) {
+                            <span class="status-pill status-pill--warning"
+                              >{{ r.aEnvoyer }} à envoyer</span
+                            >
+                          }
+                          @if (r.envoyees === 0 && r.aEnvoyer === 0) {
+                            Aucune
+                          }
+                        </a>
+                      }
+                    </td>
+                    <td class="col-actions">
+                      <a
+                        mat-button
+                        routerLink="/comptabilite/lettrage"
+                        [queryParams]="{ compte: l.compteNumero, tiers: l.tiers.code }"
+                        >Lettrer</a
+                      >
+                      @if (peutExporter) {
+                        <button
+                          mat-button
+                          type="button"
+                          [disabled]="releve() === l.tiers.code"
+                          (click)="telechargerReleve(l)"
+                          [title]="
+                            l.tiers.type === 'proprietaire'
+                              ? 'Compte rendu de gestion du propriétaire, en PDF'
+                              : 'Relevé de compte du tiers, en PDF'
+                          "
+                        >
+                          <svg class="btn-icon" lucideFileText aria-hidden="true"></svg>
+                          {{ l.tiers.type === 'proprietaire' ? 'Compte rendu' : 'Relevé' }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="ligne-total">
+                  <th scope="row" colspan="2">Total</th>
+                  <td class="col-montant solde">{{ solde(b.totaux.solde) }}</td>
+                  @for (t of b.tranches; track t.cle) {
+                    <td class="col-montant">{{ montant(b.totaux[t.cle], false) }}</td>
+                  }
+                  <td colspan="2"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="aide">
+            Les montants des tranches sont signés comme le solde : un tiers qui a trop versé a ses
+            avances en négatif. Le total mélange les tiers débiteurs et créditeurs : filtrez par
+            type pour une lecture utile.
+          </p>
+        }
+      </section>
+    }
+  }
+</div>

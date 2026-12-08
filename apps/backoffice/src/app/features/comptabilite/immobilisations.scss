@@ -1,0 +1,167 @@
+/* Immobilisations : registre, dotations, fiche et sortie. */
+
+.etat h2 {
+  margin: 0;
+  font-size: var(--mtm-fs-md);
+}
+
+.champ-mois {
+  display: grid;
+  gap: 4px;
+  font-size: var(--mtm-fs-sm);
+  color: var(--mtm-text-muted);
+
+  input {
+    padding: 8px 10px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+    background: var(--mtm-bg-surface);
+    color: var(--mtm-text);
+    font: inherit;
+    font-size: var(--mtm-fs-md);
+  }
+}
+
+.filtres-dotations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+
+  mat-form-field {
+    width: 220px;
+  }
+
+  .controle-etat {
+    margin: 0;
+  }
+}
+
+.resume-dotations {
+  margin: 0 0 8px;
+  color: var(--mtm-text-muted);
+
+  strong {
+    color: var(--mtm-primary);
+    font-size: var(--mtm-fs-lg, 1.125rem);
+  }
+}
+
+.table-dotations {
+  max-width: 880px;
+}
+
+.col-montant {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sous-texte {
+  display: block;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs, 0.75rem);
+}
+
+td .status-pill {
+  margin-left: 6px;
+}
+
+.chiffres-fiche {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 0;
+
+  div {
+    padding: 10px 12px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-md);
+  }
+
+  dt {
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-size: var(--mtm-fs-lg, 1.125rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .is-total {
+    background: var(--mtm-primary-subtle);
+    border-color: transparent;
+  }
+}
+
+.infos-fiche {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 20px;
+  margin: 0;
+
+  dt {
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-xs, 0.75rem);
+  }
+
+  dd {
+    margin: 2px 0 0;
+  }
+}
+
+.ligne-avant td {
+  color: var(--mtm-text-muted);
+}
+
+.formulaire-sortie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+
+  mat-form-field {
+    width: 220px;
+  }
+
+  .motif {
+    flex: 1 1 320px;
+  }
+
+  app-choix-compte {
+    width: 260px;
+  }
+}
+
+.choix-type {
+  display: flex;
+  gap: 16px;
+}
+
+.plan-defilant {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.detail-mensuel {
+  margin-top: 8px;
+
+  summary {
+    cursor: pointer;
+    color: var(--mtm-primary);
+    font-weight: 600;
+    padding: 6px 0;
+  }
+}
+
+.texte-discret {
+  color: var(--mtm-text-muted);
+}
+
+.bouton-seul {
+  justify-self: start;
+  align-self: flex-start;
+}

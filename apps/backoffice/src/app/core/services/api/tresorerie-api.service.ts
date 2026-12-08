@@ -189,6 +189,52 @@ export interface Reversement {
   createdAt: string;
 }
 
+/** Reversement des loyers à un propriétaire (gestion locative). */
+export interface ReversementLoyer {
+  id: string;
+  numero: string;
+  montant: number;
+  motif: string;
+  statut: StatutReversement;
+  modePaiement: string | null;
+  reference: string | null;
+  datePaiement: string | null;
+  motifRejet: string | null;
+  motifAutorisation: string | null;
+  proprietaireId: string;
+  proprietaire: PersonneRef;
+  createdById: string;
+  createdBy: PersonneRef;
+  autorisePar: PersonneRef | null;
+  payePar: PersonneRef | null;
+  justificatifUrl: string | null;
+  createdAt: string;
+}
+
+/** Ce qui revient à un propriétaire sur ses loyers et séjours encaissés, en francs. */
+export interface SituationLoyers {
+  proprietaireId: string;
+  proprietaire: string;
+  matricule: string;
+  biens: number;
+  encaisse: number;
+  /** Honoraires de gestion retenus, TVA comprise. */
+  honoraires: number;
+  /** Frais que MTM a avancés pour lui, à déduire de ce reversement. */
+  frais: number;
+  du: number;
+  reverse: number;
+  enCours: number;
+  disponible: number;
+}
+
+export interface SituationsLoyers {
+  proprietaires: SituationLoyers[];
+  totaux: Pick<SituationLoyers, 'encaisse' | 'honoraires' | 'frais' | 'du' | 'reverse' | 'enCours' | 'disponible'>;
+  /** Taux de la TVA sur les honoraires (règle comptable « Honoraires de gestion ») ; 0 sans TVA. */
+  tauxTva: number;
+}
+
 export type StatutRemboursement = 'demandee' | 'acceptee' | 'refusee' | 'payee';
 
 export interface Remboursement {
@@ -608,6 +654,49 @@ export class TresorerieApiService {
   }
   joindreReversement(id: string, file: File): Observable<Reversement> {
     return this.televerser(`reversements/${id}/justificatif`, file);
+  }
+
+  // --- reversements des loyers (gestion locative) ---
+  situationsLoyers(proprietaireId?: string): Observable<SituationsLoyers> {
+    return this.http.get<SituationsLoyers>(`${this.baseUrl}/proprietaires/situation-loyers`, {
+      params: this.params({ proprietaireId }),
+    });
+  }
+  reversementsLoyers(query: {
+    statut?: string;
+    proprietaireId?: string;
+    page?: number;
+    pageSize?: number;
+  }): Observable<Page<ReversementLoyer>> {
+    return this.http.get<Page<ReversementLoyer>>(`${this.baseUrl}/reversements-loyers`, {
+      params: this.params(query),
+    });
+  }
+  creerReversementLoyer(payload: {
+    proprietaireId: string;
+    montant: number;
+    motif: string;
+  }): Observable<ReversementLoyer> {
+    return this.http.post<ReversementLoyer>(`${this.baseUrl}/reversements-loyers`, payload);
+  }
+  autoriserReversementLoyer(id: string, motif?: string): Observable<ReversementLoyer> {
+    return this.http.post<ReversementLoyer>(`${this.baseUrl}/reversements-loyers/${id}/autoriser`, {
+      motif,
+    });
+  }
+  rejeterReversementLoyer(id: string, motif: string): Observable<ReversementLoyer> {
+    return this.http.post<ReversementLoyer>(`${this.baseUrl}/reversements-loyers/${id}/rejeter`, {
+      motif,
+    });
+  }
+  payerReversementLoyer(
+    id: string,
+    payload: { modePaiement: string; reference: string; datePaiement: string },
+  ): Observable<ReversementLoyer> {
+    return this.http.post<ReversementLoyer>(`${this.baseUrl}/reversements-loyers/${id}/payer`, payload);
+  }
+  joindreReversementLoyer(id: string, file: File): Observable<ReversementLoyer> {
+    return this.televerser(`reversements-loyers/${id}/justificatif`, file);
   }
 
   // --- désistements ---

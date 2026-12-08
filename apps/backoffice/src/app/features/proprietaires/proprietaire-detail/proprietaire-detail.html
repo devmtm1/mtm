@@ -197,11 +197,21 @@
                 Biens que MTM loue pour ce propriétaire, au mois ou en courte durée.
               </p>
             </div>
-            @if (canCreateBienLocatif) {
-              <button mat-stroked-button type="button" (click)="newBienLocatif()">
-                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter un bien en gestion
-              </button>
-            }
+            <div class="detail-section__actions">
+              @if (canSeeReversements && (biensLocatifs()?.length ?? 0) > 0) {
+                <a
+                  mat-button
+                  routerLink="/finances/reversements"
+                  [queryParams]="{ onglet: 'loyers', proprietaireId: p.id }"
+                  >Loyers à reverser</a
+                >
+              }
+              @if (canCreateBienLocatif) {
+                <button mat-stroked-button type="button" (click)="newBienLocatif()">
+                  <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Ajouter un bien en gestion
+                </button>
+              }
+            </div>
           </div>
           @if (biensLocatifs() === null) {
             <div class="skeleton" style="height: 48px"></div>

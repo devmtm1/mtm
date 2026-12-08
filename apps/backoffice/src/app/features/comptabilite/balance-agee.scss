@@ -1,0 +1,66 @@
+/* Balance âgée : tiers, tranches d'ancienneté, relances et relevés. */
+
+.table-agee {
+  .col-tiers {
+    min-width: 240px;
+  }
+
+  .type-tiers {
+    display: block;
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-xs, 0.75rem);
+  }
+
+  .solde {
+    font-weight: 700;
+  }
+
+  .is-ancien {
+    color: var(--mtm-error);
+    font-weight: 600;
+  }
+
+  .relances a {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--mtm-text);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--mtm-primary);
+    }
+
+    svg {
+      width: 14px;
+      height: 14px;
+      color: var(--mtm-text-muted);
+    }
+  }
+
+  .col-actions {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .ligne-total th,
+  .ligne-total td {
+    border-top: 2px solid var(--mtm-border);
+    font-weight: 700;
+  }
+
+  .ligne-total th {
+    text-align: right;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

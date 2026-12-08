@@ -1,0 +1,136 @@
+/* Clôture du mois : la liste des contrôles et la fermeture. */
+
+.filtres-etat .choix-mois {
+  width: 280px;
+}
+
+.etat h2 {
+  margin: 0;
+  font-size: var(--mtm-fs-md);
+}
+
+.tete-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+
+  .controle-etat {
+    margin: 0;
+  }
+}
+
+.controles {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.controle {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-bg-surface);
+
+  &.is-bloquant {
+    border-color: var(--mtm-danger);
+    background: var(--mtm-danger-subtle);
+  }
+}
+
+.controle__icone {
+  display: inline-flex;
+  padding-top: 2px;
+  color: var(--mtm-success);
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .is-bloquant & {
+    color: var(--mtm-danger);
+  }
+}
+
+.controle__texte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.controle__libelle {
+  font-weight: 700;
+}
+
+.controle__resume {
+  color: var(--mtm-text-muted);
+}
+
+.controle__details {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: var(--mtm-fs-sm);
+
+  li {
+    margin: 2px 0;
+  }
+}
+
+.controle__valeur {
+  margin-left: 6px;
+  color: var(--mtm-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.controle__action {
+  align-self: center;
+}
+
+.controle__fleche {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+}
+
+.mois-cloture {
+  p {
+    margin: 0;
+  }
+}
+
+.mois-cloture__titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: var(--mtm-fs-md);
+
+  svg {
+    width: 20px;
+    height: 20px;
+    color: var(--mtm-primary);
+  }
+}
+
+.formulaire-rouvrir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+
+  mat-form-field {
+    flex: 1 1 360px;
+  }
+}
