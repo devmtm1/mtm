@@ -125,3 +125,27 @@
   border-radius: 50%;
   background: var(--mtm-accent);
 }
+
+/* Ligne grisée : visible mais pas encore ouverte aux utilisateurs. */
+.nav-item--desactive {
+  opacity: 0.55;
+  cursor: not-allowed;
+
+  &:hover {
+    background-color: transparent;
+
+    .nav-item__icon {
+      color: inherit;
+    }
+  }
+}
+
+.nav-item__bientot {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--mtm-fs-xs);
+  font-weight: 600;
+  line-height: 1.3;
+}

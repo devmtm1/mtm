@@ -7,6 +7,7 @@ import { LucideArrowLeft, LucideCheck, LucideChevronDown, LucideChevronsUpDown, 
 import { filter } from 'rxjs';
 import { SessionService } from '../../core/services/session.service';
 import { NavCompteursService, texteCompteur } from '../nav-compteurs.service';
+import { environment } from '../../../environments/environment';
 import {
   ESPACE_COMPTABILITE,
   NAVIGATION_SECTIONS,
@@ -75,7 +76,7 @@ export class Sidebar implements OnInit {
 
   /** Les applications que la personne peut ouvrir : le sélecteur n'apparaît que s'il y en a plusieurs. */
   protected readonly applications = computed(() => {
-    const liste: { espace: Espace; libelle: string; aide: string; route: string }[] = [
+    const liste: { espace: Espace; libelle: string; aide: string; route: string; desactivee?: boolean }[] = [
       { espace: 'erp', libelle: 'ERP & Gestion immobilière', aide: 'Ventes, location, biens, finances', route: '/dashboard' },
     ];
     if (this.sessionService.hasPermission('comptabilite:consulter')) {
@@ -84,6 +85,7 @@ export class Sidebar implements OnInit {
         libelle: 'Comptabilité',
         aide: 'Saisie, états, clôtures',
         route: '/comptabilite/tableau-de-bord',
+        desactivee: !environment.comptabiliteOuverte,
       });
     }
     return liste;

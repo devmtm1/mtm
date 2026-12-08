@@ -1,4 +1,19 @@
-@if (hasChildren()) {
+@if (item().desactive) {
+  <!-- Page pas encore ouverte aux utilisateurs : visible, grisée, sans lien -->
+  <span
+    class="nav-item nav-item--desactive"
+    role="link"
+    aria-disabled="true"
+    [matTooltip]="collapsed() ? item().label + ' — bientôt disponible' : 'Bientôt disponible'"
+    matTooltipPosition="right"
+  >
+    <svg [lucideIcon]="item().icon" class="nav-item__icon" aria-hidden="true"></svg>
+    @if (!collapsed()) {
+      <span class="nav-item__label">{{ item().libelleMenu ?? item().label }}</span>
+      <span class="nav-item__bientot">Bientôt</span>
+    }
+  </span>
+} @else if (hasChildren()) {
   <!-- Sujet à plusieurs pages : une ligne, les pages sont en onglets dans l'écran -->
   <a
     class="nav-item"
