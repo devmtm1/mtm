@@ -10,4 +10,6 @@ export const environment = {
   apiUrl: 'https://mtm-2-v2wo.onrender.com/api',
   /** Site public de test : base des liens transmis aux clients. */
   publicWebUrl: 'https://mtm-public-web.onrender.com',
+  /** L'espace Comptabilité est-il ouvert aux utilisateurs ? Ouvert en test. */
+  comptabiliteOuverte: true,
 };

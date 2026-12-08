@@ -1,4 +1,5 @@
 import type { LucideIcon } from '@lucide/angular';
+import { environment } from '../../environments/environment';
 import {
   LucideArrowLeftRight,
   LucideBanknote,
@@ -100,6 +101,8 @@ export interface NavLeaf {
   libelleMenu?: string;
   /** Pastille : le nombre de choses qui attendent la personne sur cette page. */
   compteur?: CompteurNavigation;
+  /** Ligne visible mais grisée : on ne peut pas encore y entrer (page pas ouverte aux utilisateurs). */
+  desactive?: boolean;
 }
 
 /** Page d'un sujet, affichée en onglet. */
@@ -255,6 +258,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         icon: LucideLandmark,
         permission: 'comptabilite:consulter',
         racines: ['/comptabilite'],
+        desactive: !environment.comptabiliteOuverte,
       },
     ],
   },
@@ -413,7 +417,7 @@ export function pagesNavigables(): PageNavigable[] {
       }
     }
   }
-  for (const section of ESPACE_COMPTABILITE) {
+  for (const section of environment.comptabiliteOuverte ? ESPACE_COMPTABILITE : []) {
     const ou = section.title ? `Comptabilité · ${section.title}` : 'Comptabilité';
     for (const item of section.items) {
       if (item.route === '/comptabilite/tableau-de-bord') continue; // déjà là : la ligne « Comptabilité » du menu
