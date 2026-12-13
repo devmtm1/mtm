@@ -97,7 +97,13 @@ const TYPES_JUSTIFICATIF = 'application/pdf,image/jpeg,image/png,image/webp';
             @if (form.controls.proprietaireId.touched && form.controls.proprietaireId.invalid) {
               <mat-error>Choisissez le propriétaire.</mat-error>
             }
-        </mat-form-field>
+        </mat-form-field>        @if (form.controls.sens.value === 'depense') {
+          <mat-form-field appearance="outline">
+            <mat-label>Accord du propriétaire</mat-label>
+            <input matInput formControlName="accordProprietaire" maxlength="200" autocomplete="off" placeholder="Ex. Accord écrit du 12/12, ou message WhatsApp du 12/12" />
+            <mat-hint>Exigé pour valider des frais de plus de 100 000 FCFA : quand et comment il l’a donné.</mat-hint>
+          </mat-form-field>
+        }
       }
       <mat-form-field appearance="outline">
         <mat-label>Catégorie</mat-label>
@@ -249,6 +255,7 @@ export class OperationDialog implements OnInit {
     reference: [this.data.existante?.reference ?? ''],
     tiers: [this.data.existante?.tiers ?? ''],
     proprietaireId: [this.data.existante?.entityType === 'proprietaire' ? (this.data.existante.entityId ?? '') : ''],
+    accordProprietaire: [this.data.existante?.accordProprietaire ?? ''],
   });
 
   protected readonly categories = computed(() => {
@@ -334,7 +341,9 @@ export class OperationDialog implements OnInit {
       reference: v.reference.trim() || undefined,
       tiers: v.tiers.trim() || undefined,
       nature: v.nature,
-      ...(v.nature === 'frais_proprietaire' ? { proprietaireId: v.proprietaireId } : {}),
+      ...(v.nature === 'frais_proprietaire'
+        ? { proprietaireId: v.proprietaireId, accordProprietaire: v.accordProprietaire.trim() }
+        : {}),
     };
     this.enCours.set(true);
     const existante = this.data.existante;
