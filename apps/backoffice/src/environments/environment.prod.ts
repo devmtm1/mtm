@@ -9,6 +9,6 @@ export const environment = {
   apiUrl: 'https://api.mtm-immobilier.com/api',
   /** Site public de production (projet Cloudflare Pages). */
   publicWebUrl: 'https://www.mtm-immobilier.com',
-  /** L'espace Comptabilité est-il ouvert aux utilisateurs ? Fermé en production tant que la comptabilité n'est pas validée : passer à true pour l'ouvrir. */
-  comptabiliteOuverte: false,
+  /** L'espace Comptabilité est-il ouvert aux utilisateurs ? Ouvert en production depuis le 13 déc. 2026 : repasser à false pour le refermer. */
+  comptabiliteOuverte: true,
 };
