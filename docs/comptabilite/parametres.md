@@ -18,6 +18,21 @@ Rien ne se supprime : ce qui ne sert plus se met en sommeil. Un compte du plan q
 
 Aucune donnée n'est chargée en production. Les journaux et les sections usuels se créent d'un clic, depuis l'écran. Les comptes de la colonne « Proposé » ne sont que des suggestions : rien n'est rattaché sans un clic.
 
+### Le paramétrage MTM, en un clic
+
+Le haut de l'onglet « À rattacher » montre le **paramétrage MTM** : les choix retenus le 13 décembre 2026 (questionnaire « Compta MTM : ce qui reste à valider »). Un aperçu dit ce qui sera fait ; le bouton **Appliquer** (droit « administrer la comptabilité ») le fait, en passant par les mêmes contrôles que l'écran :
+
+- les sous-comptes à six chiffres : 411110 clients, 411120 locataires, 473100 mandants (propriétaires), 401100 et 401700 fournisseurs, 421100 et 422100 personnel, 165200 cautions reçues, 706110 honoraires de gestion, 706120 missions, 706130 construction, 707200 commissions sur terrains confiés, et les comptes de TVA et d'impôts retenus (4432, 4441, 4449, 4451, 4452, 4454, 4472, 4478, en …00) ;
+- les journaux et les sections usuels ;
+- la TVA à 18 % : TVA18 (collectée), TVAD18A, TVAD18S et TVAD18I (récupérable sur achats, services, immobilisations). **Aucun taux de retenue à la source** n'est fixé ;
+- les articles HONGES, MISSION, CONSTR et COMVTE ;
+- les comptes collectifs des cinq types de tiers ;
+- un compte pour chaque caisse, banque ou portefeuille qui n'en a pas : Wave 552100, Orange Money 552200 (journaux MM1 et MM2), banques 521100, 521110…, caisse 571100 ;
+- les règles des honoraires de gestion, commissions de vente, missions, chantiers et cautions ;
+- un fournisseur « Fournisseurs divers ».
+
+Il **ne remplit que ce qui est vide** : un compte, une taxe ou une règle déjà réglés restent tels quels, et l'application peut se relancer. Il ne crée jamais un sous-compte sous un compte qui sert déjà (il en ferait un compte de total) : la ligne est alors laissée, avec la raison. Les choix marqués « à confirmer » (états financiers, fiscalité) restent à valider par l'expert-comptable avant la première clôture. Ce qui reste à l'écran : les catégories de Finances, les règles sans choix (avances, remboursements, remises de fonds, frais de transfert, dépenses de chantier, terrains de MTM, appel des loyers), les taux de retenue, et la mise en sommeil des comptes inutiles.
+
 | Élément | Proposition | À valider |
 | --- | --- | --- |
 | Caisse | 5711 | Compte de la caisse du siège |

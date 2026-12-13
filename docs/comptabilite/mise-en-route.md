@@ -39,7 +39,7 @@ flowchart TD
 |---|---|---|
 | 1 | Paramétrage › Exercices | Ouvrir l'année comptable |
 | 2 | Paramétrage › Plan comptable | Vérifier que les comptes existent |
-| 3 | Paramétrage › Paramètres comptables | Dire quel compte va avec quelle caisse, catégorie, type de tiers |
+| 3 | Paramétrage › Paramètres comptables | Appliquer le paramétrage MTM en un clic, puis dire quel compte va avec chaque catégorie |
 | 4 | Saisie et contrôle › À comptabiliser › onglet Règles | Régler les cas particuliers, dont les honoraires |
 | 5 | Saisie et contrôle › À comptabiliser | Retraiter les erreurs, puis valider |
 
@@ -81,6 +81,8 @@ Le **plan comptable** est la liste de tous les comptes. Vérifiez qu'il contient
 Ouvrez **Paramétrage › Paramètres comptables**. L'onglet **À rattacher** montre un **compteur orange** : c'est le nombre d'éléments qui n'ont pas encore de compte. Votre objectif est de le **faire tomber à zéro**.
 
 ![Paramètres comptables : onglet À rattacher](img/mise-en-route/03-rattachements.png)
+
+**Le plus rapide :** en haut de l'onglet, le cadre **Paramétrage MTM** applique d'un clic les choix retenus le 13 décembre 2026 (comptes, TVA, tiers, caisses et banques, règles des honoraires et des cautions). Il ne touche à rien de ce qui est déjà réglé ; voir [Paramètres](parametres.md#le-paramétrage-mtm-en-un-clic). Il reste ensuite surtout les catégories de dépenses et de recettes.
 
 L'écran a trois blocs, du haut vers le bas.
 

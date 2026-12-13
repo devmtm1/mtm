@@ -1,6 +1,8 @@
 import type { LigneJournal } from './finances.calculs';
 import {
   SEUILS_DEFAUT,
+  SEUIL_ACCORD_PROPRIETAIRE_DEFAUT,
+  accordProprietaireManquant,
   ajouterMois,
   calculRemboursement,
   commissionReconnue,
@@ -9,6 +11,7 @@ import {
   ficheChantier,
   fluxParCompte,
   lireReglesDesistement,
+  lireSeuilAccordProprietaire,
   lireSeuils,
   niveauValidation,
   normaliserMode,
@@ -298,5 +301,40 @@ describe('fiche financière d’un chantier', () => {
   it('ne projette pas sur un chantier à peine commencé', () => {
     const f = ficheChantier({ ...base, avancement: 5, coutReel: 1_000_000 });
     expect(f.coutFinalEstime).toBe(8_000_000);
+  });
+});
+
+describe('frais avancés pour un propriétaire : son accord', () => {
+  const frais = {
+    sens: 'depense',
+    nature: 'frais_proprietaire',
+    montant: 150_000,
+    accordProprietaire: null as string | null,
+  };
+
+  it('lit le seuil réglé, ou retombe sur 100 000 F', () => {
+    expect(SEUIL_ACCORD_PROPRIETAIRE_DEFAUT).toBe(100_000);
+    expect(lireSeuilAccordProprietaire(undefined)).toBe(100_000);
+    expect(lireSeuilAccordProprietaire('abc')).toBe(100_000);
+    expect(lireSeuilAccordProprietaire(0)).toBe(100_000);
+    expect(lireSeuilAccordProprietaire(250_000)).toBe(250_000);
+    expect(lireSeuilAccordProprietaire('75000')).toBe(75_000);
+  });
+
+  it('demande l’accord au-delà du seuil, pas au seuil', () => {
+    expect(accordProprietaireManquant(frais, 100_000)).toBe(true);
+    expect(accordProprietaireManquant({ ...frais, montant: 100_000 }, 100_000)).toBe(false);
+  });
+
+  it('se satisfait d’un accord indiqué, pas d’un blanc', () => {
+    expect(
+      accordProprietaireManquant({ ...frais, accordProprietaire: 'Accord WhatsApp du 12/12' }, 100_000),
+    ).toBe(false);
+    expect(accordProprietaireManquant({ ...frais, accordProprietaire: '  ' }, 100_000)).toBe(true);
+  });
+
+  it('ne concerne que les frais avancés', () => {
+    expect(accordProprietaireManquant({ ...frais, nature: 'definitive' }, 100_000)).toBe(false);
+    expect(accordProprietaireManquant({ ...frais, sens: 'recette' }, 100_000)).toBe(false);
   });
 });

@@ -962,3 +962,111 @@ export function noteImmobilisations(
     l.cloture = l.ouverture + l.augmentations - l.diminutions;
   return [...lignes.values()];
 }
+
+// ---------------------------------------------------------------- notes annexes du bilan
+
+/**
+ * Les notes annexes qui détaillent les créances, la trésorerie, les capitaux propres et les dettes, compte par compte,
+ * avec l'exercice précédent. Numérotation du SYSCOHADA révisé, à confirmer par l'expert-comptable avant la clôture.
+ */
+export const NOTES_ANNEXES: ReadonlyArray<{
+  numero: string;
+  titre: string;
+  postes: ReadonlyArray<string>;
+}> = [
+  { numero: '7', titre: 'Clients', postes: ['BI'] },
+  { numero: '8', titre: 'Autres créances', postes: ['BJ'] },
+  { numero: '11', titre: 'Disponibilités', postes: ['BS'] },
+  { numero: '13', titre: 'Capital', postes: ['CA', 'CB'] },
+  {
+    numero: '14',
+    titre: 'Primes, écarts de réévaluation et réserves',
+    postes: ['CD', 'CE', 'CF', 'CG', 'CH'],
+  },
+  { numero: '17', titre: 'Fournisseurs d’exploitation', postes: ['DJ'] },
+  { numero: '18', titre: 'Dettes fiscales et sociales', postes: ['DK'] },
+  {
+    numero: '19',
+    titre: 'Autres dettes et provisions pour risques à court terme',
+    postes: ['DM', 'DN'],
+  },
+  {
+    numero: '20',
+    titre: 'Banques, crédits d’escompte et de trésorerie',
+    postes: ['DQ', 'DR'],
+  },
+];
+
+export interface LigneNoteAnnexe {
+  poste: string;
+  numero: string;
+  intitule: string;
+  montant: number;
+  /** null sans exercice précédent. */
+  precedent: number | null;
+}
+
+export interface NoteAnnexe {
+  numero: string;
+  titre: string;
+  lignes: LigneNoteAnnexe[];
+  total: number;
+  precedent: number | null;
+}
+
+/**
+ * Les notes annexes, à partir du détail des postes de l'exercice et de l'exercice précédent : une ligne par compte qui
+ * a un montant sur l'un ou l'autre, rangée par poste puis par numéro. Une note sans aucun compte est quand même
+ * rendue, à zéro, pour que l'annexe reste complète. Les dépréciations des créances (49…) et de la trésorerie (59…)
+ * viennent en moins : la note donne le net, comme le bilan.
+ */
+export function notesAnnexes(
+  detail: ReadonlyMap<string, ReadonlyArray<DetailPoste>>,
+  detailPrecedent: ReadonlyMap<string, ReadonlyArray<DetailPoste>> | null,
+): NoteAnnexe[] {
+  return NOTES_ANNEXES.map((note) => {
+    const lignes: LigneNoteAnnexe[] = [];
+    for (const poste of note.postes) {
+      const parCompte = new Map<string, LigneNoteAnnexe>();
+      const actif = POSTES_DETAIL.get(poste)?.etat === 'actif';
+      const signe = (numero: string) =>
+        actif && (numero.startsWith('49') || numero.startsWith('59')) ? -1 : 1;
+      for (const c of detail.get(poste) ?? []) {
+        const l = parCompte.get(c.numero) ?? {
+          poste,
+          numero: c.numero,
+          intitule: c.intitule,
+          montant: 0,
+          precedent: detailPrecedent ? 0 : null,
+        };
+        l.montant += signe(c.numero) * c.montant;
+        parCompte.set(c.numero, l);
+      }
+      for (const c of detailPrecedent?.get(poste) ?? []) {
+        const l = parCompte.get(c.numero) ?? {
+          poste,
+          numero: c.numero,
+          intitule: c.intitule,
+          montant: 0,
+          precedent: 0,
+        };
+        l.precedent = (l.precedent ?? 0) + signe(c.numero) * c.montant;
+        parCompte.set(c.numero, l);
+      }
+      lignes.push(
+        ...[...parCompte.values()]
+          .filter((l) => l.montant !== 0 || (l.precedent ?? 0) !== 0)
+          .sort((a, b) => a.numero.localeCompare(b.numero)),
+      );
+    }
+    return {
+      numero: note.numero,
+      titre: note.titre,
+      lignes,
+      total: lignes.reduce((t, l) => t + l.montant, 0),
+      precedent: detailPrecedent
+        ? lignes.reduce((t, l) => t + (l.precedent ?? 0), 0)
+        : null,
+    };
+  });
+}

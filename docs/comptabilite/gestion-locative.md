@@ -40,7 +40,9 @@ Quand MTM paie une dépense à la place du propriétaire (une réparation dans s
 - **Hors résultat** : la saisie n'apparaît pas comme une dépense dans les tableaux de gestion.
 - **Quand le propriétaire rembourse** (virement ou espèces), on saisit une **recette** de type « Remboursement de frais par un propriétaire », avec le même propriétaire : la pièce débite la caisse ou la banque et crédite son compte, et les frais ne sont plus déduits de son reversement. Règle : « Remboursement de frais par un propriétaire ».
 
-Point à confirmer par l'expert-comptable (questionnaire, section E) : le compte de la créance (le compte du propriétaire lui-même, ou un compte dédié) et le seuil au-dessus duquel un accord écrit du propriétaire est exigé. Le seuil n'est pas encore contrôlé par l'outil.
+- **Accord du propriétaire** : au-delà de **100 000 FCFA**, la saisie ne se valide qu'avec son accord, noté dans le champ « Accord du propriétaire » (quand et comment il l'a donné : écrit, message…). Le seuil se règle avec le paramètre `finances.seuilAccordProprietaire` ; sans réglage, c'est 100 000 FCFA (choix retenu le 13 décembre 2026).
+
+Point à confirmer par l'expert-comptable (questionnaire, section E) : le compte de la créance (retenu par défaut : le compte du propriétaire lui-même, 473100) et le seuil de 100 000 FCFA.
 
 ## À régler avant la mise en service
 

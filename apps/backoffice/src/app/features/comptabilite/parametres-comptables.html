@@ -51,6 +51,7 @@
 
     @switch (onglet()) {
       @case ('rattachements') {
+        <app-parametrage-mtm [peutParametrer]="peutParametrer" (termine)="rechargerTout()" />
         @if (aRattacher() > 0) {
           <div class="alert-banner" role="note">
             <svg lucideCircleAlert aria-hidden="true"></svg>
