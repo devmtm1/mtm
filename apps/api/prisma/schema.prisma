@@ -2958,6 +2958,9 @@ model OperationFinanciere {
   corrige              OperationFinanciere?  @relation("OperationCorrection", fields: [corrigeId], references: [id], onDelete: Restrict)
   corrections          OperationFinanciere[] @relation("OperationCorrection")
   motifCorrection      String?
+  /// Frais avancés pour un propriétaire : quand et comment il a donné son accord. Exigé au-delà du seuil
+  /// `finances.seuilAccordProprietaire` (100 000 F par défaut) pour valider la saisie.
+  accordProprietaire   String?
 
   @@index([date])
   @@index([statut])

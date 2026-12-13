@@ -277,6 +277,50 @@ export const ACTIVITES: { valeur: Activite; libelle: string }[] = [
   { valeur: 'general', libelle: 'Général' },
 ];
 
+/** Une étape du paramétrage par défaut de MTM (choix du 13 décembre 2026). */
+export interface ActionParametrageMtm {
+  domaine:
+    | 'compte'
+    | 'journal'
+    | 'section'
+    | 'taxe'
+    | 'article'
+    | 'collectif'
+    | 'tresorerie'
+    | 'regle'
+    | 'fournisseur';
+  cle: string;
+  libelle: string;
+  /** a_faire et bloque à l'aperçu ; fait et echec après l'application ; deja_fait dans les deux cas. */
+  etat: 'a_faire' | 'deja_fait' | 'bloque' | 'fait' | 'echec';
+  raison?: string;
+  compteNumero?: string;
+  creerCompte?: boolean;
+  aConfirmer?: boolean;
+}
+
+export interface ParametrageMtm {
+  date: string;
+  resume: Partial<Record<ActionParametrageMtm['etat'], number>>;
+  actions: ActionParametrageMtm[];
+  restes: { regles: string[]; autres: string[] };
+}
+
+/** Une note annexe du bilan (créances, trésorerie, capitaux propres, dettes), compte par compte. */
+export interface NoteAnnexe {
+  numero: string;
+  titre: string;
+  lignes: {
+    poste: string;
+    numero: string;
+    intitule: string;
+    montant: number;
+    precedent: number | null;
+  }[];
+  total: number;
+  precedent: number | null;
+}
+
 export interface CompteLie {
   numero: string;
   intitule: string;
@@ -1131,6 +1175,8 @@ export interface EtatsFinanciers {
       libelle: string;
       comptes: { numero: string; intitule: string; montant: number }[];
     }[];
+    /** Notes 7 à 20 (absentes des états archivés avant leur ajout). */
+    annexes?: NoteAnnexe[];
   };
   controles: {
     equilibre: { actif: number; passif: number; juste: boolean };
@@ -1768,6 +1814,16 @@ export class ComptabiliteApiService {
 
   creerJournauxUsuels(): Observable<{ crees: number }> {
     return this.http.post<{ crees: number }>(`${this.baseUrl}/journaux/usuels`, {});
+  }
+
+  /** Ce que le paramétrage par défaut de MTM ferait, sans rien changer. */
+  parametrageMtm(): Observable<ParametrageMtm> {
+    return this.http.get<ParametrageMtm>(`${this.baseUrl}/parametrage-mtm`);
+  }
+
+  /** Applique le paramétrage par défaut de MTM : ne remplit que ce qui est vide. */
+  appliquerParametrageMtm(): Observable<ParametrageMtm> {
+    return this.http.post<ParametrageMtm>(`${this.baseUrl}/parametrage-mtm`, {});
   }
 
   taxes(): Observable<CodeTaxe[]> {

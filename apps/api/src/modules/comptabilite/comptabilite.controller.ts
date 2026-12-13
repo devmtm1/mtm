@@ -119,6 +119,7 @@ import {
   TableauSageDto,
 } from './dto/sage.dto';
 import { SageService } from './sage.service';
+import { ParametrageMtmService } from './parametrage-mtm.service';
 
 @ApiTags('comptabilite')
 @Controller('comptabilite')
@@ -142,7 +143,22 @@ export class ComptabiliteController {
     private readonly etatsFinanciers: EtatsFinanciersService,
     private readonly analytiqueService: AnalytiqueService,
     private readonly sage: SageService,
+    private readonly parametrageMtm: ParametrageMtmService,
   ) {}
+
+  /** Le paramétrage par défaut de MTM (choix du 13 décembre 2026) : ce que son application ferait, sans rien changer. */
+  @Get('parametrage-mtm')
+  @RequirePermissions('comptabilite:consulter')
+  apercuParametrageMtm() {
+    return this.parametrageMtm.apercu();
+  }
+
+  /** Applique le paramétrage par défaut de MTM : ne remplit que ce qui est vide, et peut se relancer. */
+  @Post('parametrage-mtm')
+  @RequirePermissions('comptabilite:administrer')
+  appliquerParametrageMtm(@CurrentUser() user: AuthenticatedUser) {
+    return this.parametrageMtm.appliquer(user);
+  }
 
   @Get('exercices')
   @RequirePermissions('comptabilite:consulter')

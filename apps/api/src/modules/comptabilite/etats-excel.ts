@@ -454,6 +454,42 @@ export async function excelEtatsFinanciers(
     'Reprises et sorties',
   );
 
+  // Les états archivés avant l'ajout des notes 7 à 20 ne les ont pas.
+  const annexes =
+    (e.notes as { annexes?: typeof e.notes.annexes }).annexes ?? [];
+  if (annexes.length) {
+    const f = feuille(
+      classeur,
+      'Notes 7 à 20',
+      'Notes annexes : créances, trésorerie, capitaux propres et dettes (à confirmer par l’expert-comptable)',
+      p,
+      [
+        { header: 'Note', key: 'note', width: 7 },
+        { header: 'Compte', key: 'numero', width: 12 },
+        { header: 'Intitulé', key: 'intitule', width: 50 },
+        { header: p.exercice.code, key: 'montant', width: 17, montant: true },
+        {
+          header: e.precedent?.code ?? 'Exercice précédent',
+          key: 'precedent',
+          width: 17,
+          montant: true,
+        },
+      ],
+    );
+    for (const note of annexes) {
+      total(
+        f.addRow({
+          note: note.numero,
+          numero: '',
+          intitule: `Note ${note.numero} — ${note.titre}`,
+          montant: note.total,
+          precedent: note.precedent,
+        }),
+      );
+      for (const l of note.lignes) f.addRow({ note: note.numero, ...l });
+    }
+  }
+
   const postes = feuille(
     classeur,
     'Détail des postes',

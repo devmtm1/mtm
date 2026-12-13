@@ -138,6 +138,12 @@ export class CreateOperationDto {
   @IsOptional()
   @IsUUID()
   proprietaireId?: string;
+
+  /** Frais avancés pour un propriétaire : quand et comment il a donné son accord (exigé au-delà du seuil). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  accordProprietaire?: string;
 }
 
 export class UpdateOperationDto {
@@ -198,6 +204,11 @@ export class UpdateOperationDto {
   @IsOptional()
   @IsUUID()
   proprietaireId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  accordProprietaire?: string;
 }
 
 export class QueryOperationsDto {

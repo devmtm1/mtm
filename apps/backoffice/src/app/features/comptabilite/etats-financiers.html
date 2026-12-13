@@ -230,6 +230,59 @@
                 }
               "
             />
+            @if (e.notes.annexes?.length) {
+              <h2 class="etat__titre">Notes 7 à 20 — Créances, trésorerie, capitaux propres et dettes</h2>
+              <p class="aide">
+                Le détail, compte par compte, des postes du bilan. Numérotation du SYSCOHADA révisé, à
+                confirmer par l’expert-comptable avant la clôture.
+              </p>
+              <div class="table-defilante">
+                <table class="data-table data-table--douce table-etat table-financier">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="col-ref">Note</th>
+                      <th scope="col">Compte</th>
+                      <th scope="col" class="col-montant">{{ e.periode.exercice.code }}</th>
+                      @if (e.precedent; as pr) {
+                        <th scope="col" class="col-montant">{{ pr.code }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (n of e.notes.annexes; track n.numero) {
+                      <tr class="ligne-titre">
+                        <th scope="row" class="col-ref">{{ n.numero }}</th>
+                        <th scope="row">{{ n.titre }}</th>
+                        <td class="col-montant">{{ total(n.total) }}</td>
+                        @if (e.precedent) {
+                          <td class="col-montant">{{ total(n.precedent ?? 0) }}</td>
+                        }
+                      </tr>
+                      @for (l of n.lignes; track l.poste + l.numero) {
+                        <tr>
+                          <td></td>
+                          <td>
+                            <a class="code" [routerLink]="['/comptabilite/plan', l.numero]">{{
+                              l.numero
+                            }}</a>
+                            {{ l.intitule }}
+                          </td>
+                          <td class="col-montant">{{ total(l.montant) }}</td>
+                          @if (e.precedent) {
+                            <td class="col-montant">{{ total(l.precedent ?? 0) }}</td>
+                          }
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td></td>
+                          <td class="aide" [attr.colspan]="e.precedent ? 3 : 2">Aucun compte.</td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
             <h2 class="etat__titre">Détail des postes</h2>
             <p class="aide">
               Les comptes qui alimentent chaque ligne du bilan et du compte de résultat.
