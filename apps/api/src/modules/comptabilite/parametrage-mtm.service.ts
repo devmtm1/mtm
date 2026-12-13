@@ -87,7 +87,10 @@ export class ParametrageMtmService {
     switch (a.domaine) {
       case 'compte': {
         const c = COMPTES_MTM.find((x) => x.numero === a.cle)!;
-        await this.comptes.creer({ numero: c.numero, intitule: c.intitule }, user);
+        await this.comptes.creer(
+          { numero: c.numero, intitule: c.intitule },
+          user,
+        );
         return;
       }
       case 'journal':

@@ -25,26 +25,86 @@ export interface CompteMtm {
 
 /** Les sous-comptes de MTM, à six chiffres. */
 export const COMPTES_MTM: readonly CompteMtm[] = [
-  { numero: '411110', intitule: 'Clients (ventes, missions, chantiers)', aConfirmer: false },
+  {
+    numero: '411110',
+    intitule: 'Clients (ventes, missions, chantiers)',
+    aConfirmer: false,
+  },
   { numero: '411120', intitule: 'Locataires', aConfirmer: false },
   { numero: '473100', intitule: 'Mandants (propriétaires)', aConfirmer: true },
   { numero: '401100', intitule: 'Fournisseurs', aConfirmer: false },
-  { numero: '401700', intitule: 'Fournisseurs, retenues de garantie', aConfirmer: false },
-  { numero: '421100', intitule: 'Personnel, avances et acomptes', aConfirmer: false },
-  { numero: '422100', intitule: 'Personnel, rémunérations dues', aConfirmer: false },
-  { numero: '165200', intitule: 'Cautionnements reçus des locataires', aConfirmer: true },
-  { numero: '706110', intitule: 'Honoraires de gestion locative', aConfirmer: true },
+  {
+    numero: '401700',
+    intitule: 'Fournisseurs, retenues de garantie',
+    aConfirmer: false,
+  },
+  {
+    numero: '421100',
+    intitule: 'Personnel, avances et acomptes',
+    aConfirmer: false,
+  },
+  {
+    numero: '422100',
+    intitule: 'Personnel, rémunérations dues',
+    aConfirmer: false,
+  },
+  {
+    numero: '165200',
+    intitule: 'Cautionnements reçus des locataires',
+    aConfirmer: true,
+  },
+  {
+    numero: '706110',
+    intitule: 'Honoraires de gestion locative',
+    aConfirmer: true,
+  },
   { numero: '706120', intitule: 'Missions de démarches', aConfirmer: true },
-  { numero: '706130', intitule: 'Prestations de construction', aConfirmer: true },
-  { numero: '707200', intitule: 'Commissions sur ventes de terrains confiés', aConfirmer: true },
-  { numero: '443200', intitule: 'TVA facturée sur prestations de services', aConfirmer: true },
-  { numero: '445100', intitule: 'TVA récupérable sur immobilisations', aConfirmer: true },
-  { numero: '445200', intitule: 'TVA récupérable sur achats', aConfirmer: true },
-  { numero: '445400', intitule: 'TVA récupérable sur services extérieurs', aConfirmer: true },
+  {
+    numero: '706130',
+    intitule: 'Prestations de construction',
+    aConfirmer: true,
+  },
+  {
+    numero: '707200',
+    intitule: 'Commissions sur ventes de terrains confiés',
+    aConfirmer: true,
+  },
+  {
+    numero: '443200',
+    intitule: 'TVA facturée sur prestations de services',
+    aConfirmer: true,
+  },
+  {
+    numero: '445100',
+    intitule: 'TVA récupérable sur immobilisations',
+    aConfirmer: true,
+  },
+  {
+    numero: '445200',
+    intitule: 'TVA récupérable sur achats',
+    aConfirmer: true,
+  },
+  {
+    numero: '445400',
+    intitule: 'TVA récupérable sur services extérieurs',
+    aConfirmer: true,
+  },
   { numero: '444100', intitule: 'État, TVA due', aConfirmer: true },
-  { numero: '444900', intitule: 'État, crédit de TVA à reporter', aConfirmer: true },
-  { numero: '447200', intitule: 'Impôts retenus sur salaires', aConfirmer: true },
-  { numero: '447800', intitule: 'Autres impôts retenus à la source', aConfirmer: true },
+  {
+    numero: '444900',
+    intitule: 'État, crédit de TVA à reporter',
+    aConfirmer: true,
+  },
+  {
+    numero: '447200',
+    intitule: 'Impôts retenus sur salaires',
+    aConfirmer: true,
+  },
+  {
+    numero: '447800',
+    intitule: 'Autres impôts retenus à la source',
+    aConfirmer: true,
+  },
 ];
 
 /** Le compte collectif de chaque type de tiers. */
@@ -291,9 +351,23 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
       if (existant.statut !== 'actif') {
         const raison = `Le compte ${numero} existe mais est en sommeil : réactivez-le dans le plan comptable.`;
         indisponibles.set(numero, raison);
-        return { domaine, cle, libelle: `${numero} ${intitule}`, etat: 'bloque', raison, compteNumero: numero };
+        return {
+          domaine,
+          cle,
+          libelle: `${numero} ${intitule}`,
+          etat: 'bloque',
+          raison,
+          compteNumero: numero,
+        };
       }
-      return { domaine, cle, libelle: `${numero} ${intitule}`, etat: 'deja_fait', compteNumero: numero, aConfirmer };
+      return {
+        domaine,
+        cle,
+        libelle: `${numero} ${intitule}`,
+        etat: 'deja_fait',
+        compteNumero: numero,
+        aConfirmer,
+      };
     }
     const parent = parentDe(numero, new Set(prevus.keys()));
     let raison: string | null = null;
@@ -307,7 +381,14 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
     }
     if (raison) {
       indisponibles.set(numero, raison);
-      return { domaine, cle, libelle: `${numero} ${intitule}`, etat: 'bloque', raison, compteNumero: numero };
+      return {
+        domaine,
+        cle,
+        libelle: `${numero} ${intitule}`,
+        etat: 'bloque',
+        raison,
+        compteNumero: numero,
+      };
     }
     prevus.set(numero, { statut: 'actif' });
     return {
@@ -332,7 +413,9 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
 
   // 1. Les sous-comptes de MTM.
   for (const c of COMPTES_MTM) {
-    actions.push(creerCompte(c.numero, c.intitule, 'compte', c.numero, c.aConfirmer));
+    actions.push(
+      creerCompte(c.numero, c.intitule, 'compte', c.numero, c.aConfirmer),
+    );
   }
 
   // 2. Les journaux et les sections usuels.
@@ -344,7 +427,10 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
       etat: e.journaux.has(j.code) ? 'deja_fait' : 'a_faire',
     });
   }
-  const journauxPrevus = new Set([...e.journaux, ...JOURNAUX_USUELS.map((j) => j.code)]);
+  const journauxPrevus = new Set([
+    ...e.journaux,
+    ...JOURNAUX_USUELS.map((j) => j.code),
+  ]);
   for (const s of SECTIONS_USUELLES) {
     actions.push({
       domaine: 'section',
@@ -353,7 +439,10 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
       etat: e.sections.has(s.code) ? 'deja_fait' : 'a_faire',
     });
   }
-  const sectionsPrevues = new Set([...e.sections, ...SECTIONS_USUELLES.map((s) => s.code)]);
+  const sectionsPrevues = new Set([
+    ...e.sections,
+    ...SECTIONS_USUELLES.map((s) => s.code),
+  ]);
 
   // 3. Les taxes.
   const taxesPrevues = new Set(e.taxes.keys());
@@ -401,9 +490,17 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
     }
     const raison =
       compteDisponible(a.compteNumero) ??
-      (taxesPrevues.has(a.taxeCode) ? null : `La taxe ${a.taxeCode} n’existe pas.`) ??
-      (sectionsPrevues.has(a.sectionCode) ? null : `La section ${a.sectionCode} n’existe pas.`);
-    actions.push(raison ? { ...base, etat: 'bloque', raison } : { ...base, etat: 'a_faire' });
+      (taxesPrevues.has(a.taxeCode)
+        ? null
+        : `La taxe ${a.taxeCode} n’existe pas.`) ??
+      (sectionsPrevues.has(a.sectionCode)
+        ? null
+        : `La section ${a.sectionCode} n’existe pas.`);
+    actions.push(
+      raison
+        ? { ...base, etat: 'bloque', raison }
+        : { ...base, etat: 'a_faire' },
+    );
   }
 
   // 5. Les comptes collectifs des tiers.
@@ -429,7 +526,11 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
       continue;
     }
     const raison = compteDisponible(numero);
-    actions.push(raison ? { ...base, etat: 'bloque', raison } : { ...base, etat: 'a_faire' });
+    actions.push(
+      raison
+        ? { ...base, etat: 'bloque', raison }
+        : { ...base, etat: 'a_faire' },
+    );
   }
 
   // 6. Les caisses, banques et portefeuilles qui n'ont pas de compte.
@@ -450,7 +551,10 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
       if (suivis.has(n)) return true;
       const existant = prevus.get(n);
       if (existant) return existant.statut !== 'actif' || e.utilises.has(n);
-      return !!ancetreUtilise(n, e.comptes, e.utilises) || !parentDe(n, new Set(prevus.keys()));
+      return (
+        !!ancetreUtilise(n, e.comptes, e.utilises) ||
+        !parentDe(n, new Set(prevus.keys()))
+      );
     });
     if (!numero) {
       actions.push({
@@ -504,7 +608,11 @@ export function planifier(e: EtatParametrage): ActionParametrage[] {
       (r.journalCode && !journauxPrevus.has(r.journalCode)
         ? `Le journal ${r.journalCode} n’existe pas.`
         : null);
-    actions.push(raison ? { ...base, etat: 'bloque', raison } : { ...base, etat: 'a_faire' });
+    actions.push(
+      raison
+        ? { ...base, etat: 'bloque', raison }
+        : { ...base, etat: 'a_faire' },
+    );
   }
 
   // 8. Le fournisseur des achats ponctuels.

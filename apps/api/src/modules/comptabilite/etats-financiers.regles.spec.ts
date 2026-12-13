@@ -223,30 +223,78 @@ describe('notes annexes du bilan', () => {
     new Map(
       entrees.map(([poste, comptes]) => [
         poste,
-        comptes.map(([numero, intitule, montant]) => ({ numero, intitule, montant })),
+        comptes.map(([numero, intitule, montant]) => ({
+          numero,
+          intitule,
+          montant,
+        })),
       ]),
     );
 
   it('rend les neuf notes, même vides, sans colonne N-1 sans exercice précédent', () => {
     const notes = notesAnnexes(new Map(), null);
-    expect(notes.map((n) => n.numero)).toEqual(['7', '8', '11', '13', '14', '17', '18', '19', '20']);
-    expect(notes.every((n) => n.lignes.length === 0 && n.total === 0 && n.precedent === null)).toBe(true);
+    expect(notes.map((n) => n.numero)).toEqual([
+      '7',
+      '8',
+      '11',
+      '13',
+      '14',
+      '17',
+      '18',
+      '19',
+      '20',
+    ]);
+    expect(
+      notes.every(
+        (n) => n.lignes.length === 0 && n.total === 0 && n.precedent === null,
+      ),
+    ).toBe(true);
   });
 
   it('détaille chaque compte, avec l’exercice précédent, et totalise', () => {
     const n = detail([
-      ['BI', [['411110', 'Clients', 500 * M], ['411120', 'Locataires', 200 * M]]],
+      [
+        'BI',
+        [
+          ['411110', 'Clients', 500 * M],
+          ['411120', 'Locataires', 200 * M],
+        ],
+      ],
       ['DK', [['443200', 'TVA facturée', 90 * M]]],
     ]);
     const p = detail([
-      ['BI', [['411110', 'Clients', 300 * M], ['411900', 'Clients divers', 50 * M]]],
+      [
+        'BI',
+        [
+          ['411110', 'Clients', 300 * M],
+          ['411900', 'Clients divers', 50 * M],
+        ],
+      ],
     ]);
     const notes = notesAnnexes(n, p);
     const clients = notes.find((x) => x.numero === '7')!;
     expect(clients.lignes).toEqual([
-      { poste: 'BI', numero: '411110', intitule: 'Clients', montant: 500 * M, precedent: 300 * M },
-      { poste: 'BI', numero: '411120', intitule: 'Locataires', montant: 200 * M, precedent: 0 },
-      { poste: 'BI', numero: '411900', intitule: 'Clients divers', montant: 0, precedent: 50 * M },
+      {
+        poste: 'BI',
+        numero: '411110',
+        intitule: 'Clients',
+        montant: 500 * M,
+        precedent: 300 * M,
+      },
+      {
+        poste: 'BI',
+        numero: '411120',
+        intitule: 'Locataires',
+        montant: 200 * M,
+        precedent: 0,
+      },
+      {
+        poste: 'BI',
+        numero: '411900',
+        intitule: 'Clients divers',
+        montant: 0,
+        precedent: 50 * M,
+      },
     ]);
     expect(clients.total).toBe(700 * M);
     expect(clients.precedent).toBe(350 * M);
@@ -256,8 +304,20 @@ describe('notes annexes du bilan', () => {
   it('retranche les dépréciations des créances et de la trésorerie', () => {
     const notes = notesAnnexes(
       detail([
-        ['BI', [['411110', 'Clients', 500 * M], ['491100', 'Dépréciation clients', 100 * M]]],
-        ['BS', [['521100', 'Banque', 800 * M], ['590000', 'Dépréciation', 20 * M]]],
+        [
+          'BI',
+          [
+            ['411110', 'Clients', 500 * M],
+            ['491100', 'Dépréciation clients', 100 * M],
+          ],
+        ],
+        [
+          'BS',
+          [
+            ['521100', 'Banque', 800 * M],
+            ['590000', 'Dépréciation', 20 * M],
+          ],
+        ],
       ]),
       null,
     );

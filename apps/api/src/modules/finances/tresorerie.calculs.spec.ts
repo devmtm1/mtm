@@ -323,18 +323,32 @@ describe('frais avancés pour un propriétaire : son accord', () => {
 
   it('demande l’accord au-delà du seuil, pas au seuil', () => {
     expect(accordProprietaireManquant(frais, 100_000)).toBe(true);
-    expect(accordProprietaireManquant({ ...frais, montant: 100_000 }, 100_000)).toBe(false);
+    expect(
+      accordProprietaireManquant({ ...frais, montant: 100_000 }, 100_000),
+    ).toBe(false);
   });
 
   it('se satisfait d’un accord indiqué, pas d’un blanc', () => {
     expect(
-      accordProprietaireManquant({ ...frais, accordProprietaire: 'Accord WhatsApp du 12/12' }, 100_000),
+      accordProprietaireManquant(
+        { ...frais, accordProprietaire: 'Accord WhatsApp du 12/12' },
+        100_000,
+      ),
     ).toBe(false);
-    expect(accordProprietaireManquant({ ...frais, accordProprietaire: '  ' }, 100_000)).toBe(true);
+    expect(
+      accordProprietaireManquant(
+        { ...frais, accordProprietaire: '  ' },
+        100_000,
+      ),
+    ).toBe(true);
   });
 
   it('ne concerne que les frais avancés', () => {
-    expect(accordProprietaireManquant({ ...frais, nature: 'definitive' }, 100_000)).toBe(false);
-    expect(accordProprietaireManquant({ ...frais, sens: 'recette' }, 100_000)).toBe(false);
+    expect(
+      accordProprietaireManquant({ ...frais, nature: 'definitive' }, 100_000),
+    ).toBe(false);
+    expect(
+      accordProprietaireManquant({ ...frais, sens: 'recette' }, 100_000),
+    ).toBe(false);
   });
 });
