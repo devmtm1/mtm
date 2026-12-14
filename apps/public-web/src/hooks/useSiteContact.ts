@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import { useContentBlocks } from './useContentBlocks';
 import { afficherNumero, NUMEROS_MTM } from '../utils/numeros';
 
@@ -56,11 +57,54 @@ function coordonnee(valeur: string, secours: number, limite: number): number {
   return valeur !== '' && Number.isFinite(nombre) && Math.abs(nombre) <= limite ? nombre : secours;
 }
 
+/**
+ * Les dernières coordonnées reçues du back-office, gardées dans le navigateur. Sans elles, chaque visite affichait
+ * d'abord les valeurs de repli, puis celles du back-office une fraction de seconde plus tard : le visiteur voyait
+ * changer l'e-mail, le téléphone et l'adresse sous ses yeux.
+ */
+const CLE_MEMOIRE = 'mtm.contact';
+
+function lireMemoire(): Record<string, string> {
+  try {
+    const brut = window.localStorage.getItem(CLE_MEMOIRE);
+    const valeur: unknown = brut ? JSON.parse(brut) : null;
+    if (!valeur || typeof valeur !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(valeur as Record<string, unknown>).filter(
+        (entree): entree is [string, string] => entree[0].startsWith('contact.') && typeof entree[1] === 'string',
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function ecrireMemoire(valeurs: Record<string, string>): void {
+  try {
+    window.localStorage.setItem(CLE_MEMOIRE, JSON.stringify(valeurs));
+  } catch {
+    // Stockage plein ou refusé (navigation privée) : on s'en passe.
+  }
+}
+
 export function useSiteContact(): SiteContact {
   const { data } = useContentBlocks();
+  const recus = useMemo<Record<string, string> | null>(() => {
+    if (!data) return null;
+    return Object.fromEntries(
+      data
+        .filter((block) => block.key.startsWith('contact.') && block.content?.trim())
+        .map((block) => [block.key, block.content.trim()]),
+    );
+  }, [data]);
+  const [memoire] = useState(lireMemoire);
 
-  const get = (key: string, fallback: string): string =>
-    data?.find((block) => block.key === key)?.content?.trim() || fallback;
+  useEffect(() => {
+    if (recus) ecrireMemoire(recus);
+  }, [recus]);
+
+  const valeurs = recus ?? memoire;
+  const get = (key: string, fallback: string): string => valeurs[key] || fallback;
 
   const whatsapp = get('contact.whatsapp', FALLBACK.whatsapp);
   const telephone = get('contact.telephone', FALLBACK.telephone);
