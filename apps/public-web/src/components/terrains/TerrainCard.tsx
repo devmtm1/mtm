@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { MapPin, Ruler, ShieldCheck } from 'lucide-react';
 import type { Terrain } from '../../types/terrain';
 import { formatMoney, formatSuperficie } from '../../utils/format';
+import { estVerifie } from '../../utils/verification';
 import { estBienBati, typeBienLabel } from '../../utils/bienLabels';
 import { StatutJuridiqueChip } from './StatutJuridiqueChip';
 import { MediaImage } from '../ui/MediaImage';
@@ -33,7 +34,7 @@ export function TerrainCard({ terrain, compact = false, masquerMisEnAvant = fals
   const photos = terrain.medias.filter((media) => media.type === 'photo');
   const covers = (photos.length > 0 ? photos : terrain.medias).map((media) => media.secureUrl);
   const location = [terrain.commune, terrain.region].filter(Boolean).join(', ');
-  const verified = /v[ée]rifi[ée]/i.test(terrain.niveauVerification) && !/non/i.test(terrain.niveauVerification);
+  const verified = estVerifie(terrain.niveauVerification);
   const bati = estBienBati(terrain);
 
   return (

@@ -11,10 +11,14 @@ interface CartePrixBienProps {
   onInfos: () => void;
   /** Une phrase de contexte sous le prix (ex. le lot et son lotissement), facultative. */
   contexte?: ReactNode;
+  /** Ce que l'on réserve, tel qu'on le nomme au visiteur : « ce terrain », « cette villa »… */
+  objetReservation?: string;
+  /** Le bien a-t-il été vérifié par MTM ? Sans cela, la carte ne promet pas un contrôle qui n'a pas eu lieu. */
+  verifie?: boolean;
 }
 
+const GARANTIE_CONTROLE = { icone: ShieldCheck, texte: 'Bien contrôlé par nos équipes avant publication' };
 const GARANTIES = [
-  { icone: ShieldCheck, texte: 'Terrain contrôlé par nos équipes avant publication' },
   { icone: Globe2, texte: 'Suivi à distance pour la diaspora' },
   { icone: Handshake, texte: 'Un interlocuteur dédié jusqu’à la signature' },
 ];
@@ -34,7 +38,16 @@ function Vague() {
  * action principale (la visite), la réservation avec ce qu'elle engage, un lien discret pour les questions, puis ce qui
  * rassure. Même famille visuelle que la carte d'achat d'un lotissement.
  */
-export function CartePrixBien({ prix, onVisite, onReservation, onInfos, contexte }: CartePrixBienProps) {
+export function CartePrixBien({
+  prix,
+  onVisite,
+  onReservation,
+  onInfos,
+  contexte,
+  objetReservation = 'ce bien',
+  verifie = false,
+}: CartePrixBienProps) {
+  const garanties = verifie ? [GARANTIE_CONTROLE, ...GARANTIES] : GARANTIES;
   return (
     <aside className="h-fit rounded-3xl bg-mtm-surface shadow-[0_20px_50px_-24px_rgba(10,33,66,0.45)] ring-1 ring-mtm-border lg:sticky lg:top-24">
       <div className="relative rounded-t-3xl bg-mtm-primary-dark px-6 pb-10 pt-6 text-white">
@@ -57,7 +70,7 @@ export function CartePrixBien({ prix, onVisite, onReservation, onInfos, contexte
           </Button>
           <Button variant="secondary" onClick={onReservation} className="min-h-12 w-full justify-center rounded-xl text-[15px]">
             <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
-            Réserver ce terrain
+            Réserver {objetReservation}
           </Button>
           <p className="text-center text-xs text-mtm-muted">Sans engagement : un conseiller vous rappelle pour l’acompte.</p>
           <button
@@ -70,7 +83,7 @@ export function CartePrixBien({ prix, onVisite, onReservation, onInfos, contexte
           </button>
         </div>
         <ul className="mt-5 space-y-3.5 border-t border-mtm-border pt-5">
-          {GARANTIES.map(({ icone: Icone, texte }) => (
+          {garanties.map(({ icone: Icone, texte }) => (
             <li key={texte} className="flex items-center gap-3 text-sm text-mtm-text">
               <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mtm-primary-subtle text-mtm-primary">
                 <Icone className="h-5 w-5" />

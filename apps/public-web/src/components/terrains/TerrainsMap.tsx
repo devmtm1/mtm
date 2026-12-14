@@ -9,6 +9,7 @@ import { markerIcon } from './leaflet-icon';
 import { observeMapResize } from './map-resize';
 import { installBaseLayers } from './map-layers';
 import { EmptyState } from '../ui/EmptyState';
+import { dansLeSenegal } from '../../utils/geo';
 
 /**
  * Vue cartographique du catalogue : localise l'ensemble des terrains publiés
@@ -21,9 +22,8 @@ export function TerrainsMap({ terrains }: { terrains: Terrain[] }) {
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
 
-  const located = terrains.filter(
-    (terrain) => terrain.latitude !== null && terrain.longitude !== null,
-  );
+  // Un point saisi hors du Sénégal (coordonnées inversées, signe oublié) fausserait tout le cadrage de la carte.
+  const located = terrains.filter((terrain) => dansLeSenegal(terrain.latitude, terrain.longitude));
 
   useEffect(() => {
     if (!containerRef.current || located.length === 0) return;

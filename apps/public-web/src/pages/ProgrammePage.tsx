@@ -123,9 +123,9 @@ export function ProgrammePage() {
         <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-5 sm:px-6 sm:pb-24 lg:pb-36">
           <div className="flex items-center justify-between gap-3">
             <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-white/80">
-              <Link to={ROUTES.catalog} className="inline-flex items-center gap-1.5 font-semibold hover:text-white">
+              <Link to={ROUTES.lotissements} className="inline-flex items-center gap-1.5 font-semibold hover:text-white">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Nos biens
+                Lotissements
               </Link>
               <span aria-hidden="true">/</span>
               <span className="truncate font-semibold text-white">{programme.nom}</span>
