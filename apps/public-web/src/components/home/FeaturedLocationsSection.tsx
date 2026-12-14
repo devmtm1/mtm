@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
 import { Home } from 'lucide-react';
-import { useLocationsCatalog } from '../../hooks/useLocations';
+import { useLocationsAccueil } from '../../hooks/useLocations';
 import { LocationCard } from '../locations/LocationCard';
 import { FEATURED_GRID } from '../terrains/terrain-grid';
 import { SectionHeading } from '../ui/SectionHeading';
@@ -10,20 +9,19 @@ import { Carousel } from '../ui/Carousel';
 import { ROUTES } from '../../routes';
 
 /**
- * Locations à la une de l'accueil. La section disparaît entièrement quand il
- * n'y a rien à montrer (aucune annonce publiée, ou API indisponible) : un
- * encadré « aucune location » sur la page d'accueil nuirait plus qu'il
- * n'aiderait, la page Locations explique déjà l'absence d'annonces.
+ * Locations à la une de l'accueil, et à défaut les dernières annonces publiées.
+ * La section ne disparaît que s'il n'y a vraiment rien à montrer (aucune
+ * annonce publiée, ou API indisponible) : un encadré « aucune location » sur la
+ * page d'accueil nuirait plus qu'il n'aiderait.
  */
 export function FeaturedLocationsSection() {
-  // Seules les annonces mises à la une figurent ici ; les autres sont sur la page Locations.
-  const filters = useMemo(() => ({ misEnAvant: true, pageSize: 6 }), []);
-  const { data, loading, error } = useLocationsCatalog(filters);
+  const { data, loading, error } = useLocationsAccueil(6);
+  const aLaUne = data?.aLaUne ?? true;
   // Grille de 3 colonnes : on n'affiche que des rangées complètes, pour ne jamais laisser une carte seule sur la
   // dernière ligne (4 annonces → 3).
   const items = data ? data.items.slice(0, data.items.length < 3 ? data.items.length : data.items.length - (data.items.length % 3)) : [];
 
-  // Aucune annonce à la une (ou API indisponible) : la section disparaît, la page Locations explique déjà l'absence d'annonces.
+  // Aucune annonce publiée (ou API indisponible) : la section disparaît, la page Locations explique déjà l'absence d'annonces.
   if (!loading && (error || items.length === 0)) return null;
 
   return (
@@ -32,7 +30,7 @@ export function FeaturedLocationsSection() {
         <div className="flex items-end justify-between gap-4">
           <SectionHeading
             eyebrow="Location"
-            title="Locations à la une"
+            title={aLaUne ? 'Locations à la une' : 'Nos dernières locations'}
             description="Une sélection d'appartements, de villas et de studios gérés par MTM, prêts à accueillir leur prochain locataire."
           />
           <LinkButton to={ROUTES.locations} variant="accent" className="hidden shrink-0 sm:inline-flex">
@@ -45,12 +43,12 @@ export function FeaturedLocationsSection() {
           {!loading && items.length > 0 && (
             <>
               <Carousel
-                ariaLabel="Locations à la une"
+                ariaLabel={aLaUne ? 'Locations à la une' : 'Nos dernières locations'}
                 itemClassName="w-[72%] sm:w-[46%] lg:w-auto"
                 lgClassName="lg:grid lg:grid-cols-3 lg:gap-6"
               >
                 {items.map((location) => (
-                  <LocationCard key={location.id} location={location} compact masquerALaUne />
+                  <LocationCard key={location.id} location={location} compact masquerALaUne={aLaUne} />
                 ))}
               </Carousel>
               <div className="mt-6 sm:hidden">

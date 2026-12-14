@@ -39,6 +39,7 @@ const ICONS: Record<string, LucideIcon> = {
   [ROUTES.gestionLocative]: KeyRound,
   [ROUTES.construction]: Hammer,
   [ROUTES.demarches]: FileSearch,
+  [ROUTES.contact]: Mail,
 };
 
 const MAIN_LINKS = [
@@ -50,6 +51,7 @@ const MAIN_LINKS = [
   { to: ROUTES.projetsAVenir, label: 'Projets à venir' },
   { to: ROUTES.about, label: 'À propos' },
   { to: ROUTES.actualites, label: 'Actualités' },
+  { to: ROUTES.contact, label: 'Contact' },
 ];
 
 const SERVICE_LINKS = [

@@ -31,7 +31,9 @@ import { usePageMetadata } from '../hooks/usePageMetadata';
 import { descriptionDe, donneesTerrain, premierePhoto } from '../utils/seo';
 import { useVueFiche } from '../hooks/useSuiviVisites';
 import { formatMoney } from '../utils/format';
-import { estBienBati, etatBienLabel, typeBienLabel, vocationLabel } from '../utils/bienLabels';
+import { ceBien, duBien, estBienBati, leBien, etatBienLabel, typeBienLabel, vocationLabel } from '../utils/bienLabels';
+import { estVerifie } from '../utils/verification';
+import { dansLeSenegal } from '../utils/geo';
 
 type ActiveModal = 'visite' | 'infos' | 'reservation' | null;
 
@@ -61,6 +63,7 @@ export function TerrainDetailPage() {
   const etatLabel = terrain ? etatBienLabel(terrain.etatBien) : null;
   // Un bien vendu, affiché comme référence : fiche réduite, aucune demande possible.
   const vendu = terrain ? estVendu(terrain) : false;
+  const verifie = terrain ? estVerifie(terrain.niveauVerification) : false;
 
   // Titre dynamique : le nom du bien (et sa localisation) identifie la
   // fiche dans les onglets, l'historique et les résultats de recherche.
@@ -97,9 +100,9 @@ export function TerrainDetailPage() {
       {terrain.programme ? (
         /* Un lot de lotissement : le fil d'Ariane remonte au lotissement, pas seulement au catalogue. */
         <nav aria-label="Fil d’Ariane" className="mb-6 hidden flex-wrap items-center gap-x-2 gap-y-1 text-sm text-mtm-muted lg:flex">
-          <Link to={ROUTES.catalog} className="inline-flex items-center gap-1.5 font-semibold transition-colors hover:text-mtm-primary">
+          <Link to={ROUTES.lotissements} className="inline-flex items-center gap-1.5 font-semibold transition-colors hover:text-mtm-primary">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Nos biens
+            Lotissements
           </Link>
           <span aria-hidden="true">/</span>
           <Link to={ROUTES.programme(terrain.programme.id)} className="font-semibold transition-colors hover:text-mtm-primary">
@@ -168,10 +171,12 @@ export function TerrainDetailPage() {
               {bati && terrain.nombrePieces && (
                 <Badge tone="primary">{terrain.nombrePieces}</Badge>
               )}
-              <Badge tone="success">
-                <BadgeCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                {terrain.niveauVerification}
-              </Badge>
+              {terrain.niveauVerification && (
+                <Badge tone={verifie ? 'success' : 'neutral'}>
+                  {verifie && <BadgeCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+                  {terrain.niveauVerification}
+                </Badge>
+              )}
               {etatLabel && <Badge tone="neutral">{etatLabel}</Badge>}
               {terrain.vocation && <Badge tone="neutral">{vocationLabel(terrain.vocation)}</Badge>}
             </div>
@@ -208,7 +213,7 @@ export function TerrainDetailPage() {
 
           <TerrainCaracteristiques terrain={terrain} />
 
-          {terrain.latitude !== null && terrain.longitude !== null && (
+          {terrain.latitude !== null && terrain.longitude !== null && dansLeSenegal(terrain.latitude, terrain.longitude) && (
             <section>
               <h2 className="font-display text-lg font-bold text-mtm-text">Localisation</h2>
               <div className="mt-3 overflow-hidden rounded-2xl border border-mtm-border/70 shadow-card lg:rounded-lg">
@@ -279,6 +284,8 @@ export function TerrainDetailPage() {
             onReservation={() => setActiveModal('reservation')}
             onInfos={() => setActiveModal('infos')}
             contexte={terrain.programme ? `Lot ${terrain.numeroLot ?? terrain.referenceInterne} · ${terrain.programme.nom}` : undefined}
+            objetReservation={terrain.programme ? 'ce lot' : ceBien(terrain.typeBien)}
+            verifie={verifie}
           />
         )}
       </div>
@@ -306,7 +313,7 @@ export function TerrainDetailPage() {
           title="Demander une visite"
           demandeType="visite"
           terrainId={terrain.id}
-          initialSujet={`Visite du terrain ${terrain.referenceInterne}`}
+          initialSujet={`Visite ${duBien(terrain.typeBien)} ${terrain.referenceInterne}`}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -317,7 +324,7 @@ export function TerrainDetailPage() {
           initialSujet={
             vendu
               ? `Recherche d'un bien similaire à ${terrain.nom}`
-              : `Informations sur le terrain ${terrain.referenceInterne}`
+              : `Informations sur ${leBien(terrain.typeBien)} ${terrain.referenceInterne}`
           }
           onClose={() => setActiveModal(null)}
         />
