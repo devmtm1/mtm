@@ -171,6 +171,68 @@ describe('BauxService', () => {
     });
   });
 
+  describe('date de fin raccourcie', () => {
+    beforeEach(() => {
+      prismaMock.bienLocatif.findFirst.mockResolvedValue({ id: 'bien-1' });
+      prismaMock.bailLocatif.findUnique.mockResolvedValue({
+        id: 'bail-1',
+        bienLocatifId: 'bien-1',
+        statut: 'actif',
+        loyerMensuel: 150000,
+        jourEcheance: 5,
+        dateDebut: new Date('2026-01-01T00:00:00Z'),
+        dateFin: null,
+      });
+      // Les mois au-delà de la nouvelle date de fin, encore impayés (la lecture qui précède leur retrait).
+      prismaMock.echeanceLoyer.findMany.mockResolvedValueOnce([
+        { id: 'ech-nov', periode: new Date('2026-11-01T00:00:00Z') },
+        { id: 'ech-dec', periode: new Date('2026-12-01T00:00:00Z') },
+      ]);
+      prismaMock.echeanceLoyer.deleteMany.mockResolvedValue({ count: 2 });
+      prismaMock.bailLocatif.findUniqueOrThrow.mockResolvedValue({
+        id: 'bail-1',
+        cautionMontant: 0,
+      });
+    });
+
+    it('refuse de retirer un mois dont le loyer est déjà appelé en comptabilité', async () => {
+      prismaMock.evenementComptable.findMany.mockResolvedValue([
+        { sourceId: 'ech-dec', type: 'emission' },
+      ]);
+
+      await expect(
+        baux.update('bail-1', { dateFin: '2026-10-31' }, responsable),
+      ).rejects.toThrow(/loyer de 12\/2026 est déjà appelé en comptabilité/);
+      // Le locataire resterait débité d'un loyer dont l'échéance n'existe plus.
+      expect(prismaMock.echeanceLoyer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('retire les mois non appelés, ou dont l’appel est déjà contre-passé', async () => {
+      prismaMock.evenementComptable.findMany.mockResolvedValue([
+        { sourceId: 'ech-nov', type: 'emission' },
+        { sourceId: 'ech-nov', type: 'annulation-1' },
+      ]);
+
+      await baux.update('bail-1', { dateFin: '2026-10-31' }, responsable);
+
+      expect(prismaMock.echeanceLoyer.deleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ['ech-nov', 'ech-dec'] } },
+      });
+    });
+
+    it('refuse aussi quand l’appel a été refait après une annulation', async () => {
+      prismaMock.evenementComptable.findMany.mockResolvedValue([
+        { sourceId: 'ech-nov', type: 'emission' },
+        { sourceId: 'ech-nov', type: 'annulation-1' },
+        { sourceId: 'ech-nov', type: 'emission-2' },
+      ]);
+
+      await expect(
+        baux.update('bail-1', { dateFin: '2026-10-31' }, responsable),
+      ).rejects.toThrow(/loyer de 11\/2026/);
+    });
+  });
+
   describe('sortie', () => {
     beforeEach(() => {
       prismaMock.bienLocatif.findFirst.mockResolvedValue({ id: 'bien-1' });
