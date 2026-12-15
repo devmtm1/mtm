@@ -1,9 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { CloudinaryService } from '../../common/storage/cloudinary.service';
 import { createPrismaMock } from '../../../test/helpers/prisma-mock';
 import { ConstructionAccessService } from './construction-access.service';
-import { ConstructionOptionsService } from './construction-options.service';
 import { ProjetsService, raisonDeGarderLeChantier } from './projets.service';
 
 describe('ProjetsService — suppression d’un chantier', () => {
@@ -22,8 +20,8 @@ describe('ProjetsService — suppression d’un chantier', () => {
     projets = new ProjetsService(
       prisma,
       new ConstructionAccessService(prisma),
-      {} as ConstructionOptionsService,
-      {} as CloudinaryService,
+      {} as never,
+      {} as never,
     );
     prismaMock.projetConstruction.findFirst.mockResolvedValue({ id: 'ch-1' });
     prismaMock.projetConstruction.delete.mockResolvedValue({ id: 'ch-1' });
