@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { createDemarchesTestContext } from './demarches.test-support';
+import { raisonDeGarderLaMission } from './demarches.service';
 
 describe('DemarchesService', () => {
   it('refuse de publier une mission sans la permission dédiée', async () => {
@@ -296,5 +298,67 @@ describe('DemarchesService', () => {
     await expect(
       missions.transition('m1', { statut: 'cloturee' }, responsable),
     ).rejects.toThrow(/obtenu ou livré/);
+  });
+
+  describe('suppression d’une mission passée en comptabilité', () => {
+    beforeEach(() => {
+      prismaMock.missionVerification.findFirst.mockResolvedValue({ id: 'm1' });
+      prismaMock.missionVerification.delete.mockResolvedValue({ id: 'm1' });
+    });
+
+    it('refuse de supprimer une mission qui porte des règlements', async () => {
+      prismaMock.missionVerification.findUnique.mockResolvedValue({
+        factureReference: null,
+        _count: { paiements: 2 },
+      });
+
+      await expect(missions.remove('m1', responsable)).rejects.toThrow(
+        ConflictException,
+      );
+      // Les règlements partiraient avec la mission : leurs écritures resteraient sans origine.
+      expect(prismaMock.missionVerification.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuse de supprimer une mission facturée, même sans règlement', async () => {
+      prismaMock.missionVerification.findUnique.mockResolvedValue({
+        factureReference: 'MTM-FAC-2026-0007',
+        _count: { paiements: 0 },
+      });
+
+      await expect(missions.remove('m1', responsable)).rejects.toThrow(
+        /facture émise \(MTM-FAC-2026-0007\)/,
+      );
+      expect(prismaMock.missionVerification.delete).not.toHaveBeenCalled();
+    });
+
+    it('supprime une mission ni facturée ni réglée, après l’avoir verrouillée', async () => {
+      prismaMock.missionVerification.findUnique.mockResolvedValue({
+        factureReference: null,
+        _count: { paiements: 0 },
+      });
+
+      await missions.remove('m1', responsable);
+
+      expect(prismaMock.$queryRaw).toHaveBeenCalled();
+      expect(prismaMock.missionVerification.delete).toHaveBeenCalledWith({
+        where: { id: 'm1' },
+      });
+    });
+
+    it('dit pourquoi la mission reste, et comment la sortir du suivi', () => {
+      expect(
+        raisonDeGarderLaMission({ factureReference: null, reglements: 0 }),
+      ).toBeNull();
+      expect(
+        raisonDeGarderLaMission({ factureReference: null, reglements: 1 }),
+      ).toBe(
+        'Cette mission porte un règlement, déjà en comptabilité : elle s’abandonne (statut « abandonnée »), elle ne se supprime pas',
+      );
+      expect(
+        raisonDeGarderLaMission({ factureReference: 'F-1', reglements: 3 }),
+      ).toMatch(
+        /^Cette mission porte une facture émise \(F-1\) et 3 règlements,/,
+      );
+    });
   });
 });

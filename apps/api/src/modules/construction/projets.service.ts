@@ -536,17 +536,29 @@ export class ProjetsConstructionService {
     return this.findOne(id, user);
   }
 
+  /**
+   * Un chantier dont des dépenses ou des paiements du client sont validés est passé en comptabilité : le supprimer
+   * effacerait ces opérations par cascade et laisserait leurs écritures sans origine. Il s'archive (statut
+   * « abandonné »).
+   */
   async remove(id: string, user: ConstructionUser): Promise<void> {
     await this.access.ensureAccessible(id, user);
-    const depenses = await this.prisma.depenseChantier.count({
-      where: { projetId: id, statut: 'valide' },
+    await this.prisma.$transaction(async (tx) => {
+      // Verrous sur le chantier, ses dépenses et ses paiements : une saisie ou une validation en cours attend la fin de
+      // la suppression, au lieu de passer entre la vérification et l'effacement.
+      await tx.$queryRaw`SELECT "id" FROM "projets_construction" WHERE "id" = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "depenses_chantier" WHERE "projetId" = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "paiements_chantier" WHERE "projetId" = ${id} FOR UPDATE`;
+      const depenses = await tx.depenseChantier.count({
+        where: { projetId: id, statut: 'valide' },
+      });
+      const paiements = await tx.paiementChantier.count({
+        where: { projetId: id, statut: 'valide' },
+      });
+      const raison = raisonDeGarderLeChantier({ depenses, paiements });
+      if (raison) throw new ConflictException(raison);
+      await tx.projetConstruction.delete({ where: { id } });
     });
-    if (depenses > 0) {
-      throw new ConflictException(
-        'Ce chantier porte des dépenses validées : il s’archive (statut « abandonné »), il ne se supprime pas',
-      );
-    }
-    await this.prisma.projetConstruction.delete({ where: { id } });
   }
 
   /**
@@ -624,4 +636,26 @@ export class ProjetsConstructionService {
   static get jalonsTypeParDefaut(): readonly string[] {
     return CONSTRUCTION_DEFAULTS.jalonsType;
   }
+}
+
+/** Pourquoi un chantier ne se supprime pas, ou null : ses opérations validées sont en comptabilité. */
+export function raisonDeGarderLeChantier(chantier: {
+  depenses: number;
+  paiements: number;
+}): string | null {
+  const motifs: string[] = [];
+  if (chantier.depenses > 0)
+    motifs.push(
+      chantier.depenses === 1
+        ? 'une dépense validée'
+        : `${chantier.depenses} dépenses validées`,
+    );
+  if (chantier.paiements > 0)
+    motifs.push(
+      chantier.paiements === 1
+        ? 'un paiement du client validé'
+        : `${chantier.paiements} paiements du client validés`,
+    );
+  if (motifs.length === 0) return null;
+  return `Ce chantier porte ${motifs.join(' et ')}, déjà en comptabilité : il s’archive (statut « abandonné »), il ne se supprime pas`;
 }
