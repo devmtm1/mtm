@@ -21,11 +21,14 @@ describe('ProjetsService — suppression d’un chantier', () => {
   beforeEach(() => {
     prismaMock = createPrismaMock();
     const prisma = prismaMock as unknown as PrismaService;
+    const cloudinary = createCloudinaryMock(
+      'chantiers/ch-1',
+    ) as unknown as CloudinaryService;
     projets = new ProjetsService(
       prisma,
       new ConstructionAccessService(prisma),
       new ConstructionOptionsService(new SettingsService(prisma)),
-      createCloudinaryMock('chantiers/ch-1') as unknown as CloudinaryService,
+      cloudinary,
     );
     prismaMock.projetConstruction.findFirst.mockResolvedValue({ id: 'ch-1' });
     prismaMock.projetConstruction.delete.mockResolvedValue({ id: 'ch-1' });
