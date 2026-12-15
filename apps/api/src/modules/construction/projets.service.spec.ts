@@ -6,9 +6,12 @@ import { createCloudinaryMock } from '../../../test/helpers/cloudinary-mock';
 import { SettingsService } from '../settings/settings.service';
 import { ConstructionAccessService } from './construction-access.service';
 import { ConstructionOptionsService } from './construction-options.service';
-import { ProjetsService, raisonDeGarderLeChantier } from './projets.service';
+import {
+  ProjetsConstructionService,
+  raisonDeGarderLeChantier,
+} from './projets.service';
 
-describe('ProjetsService — suppression d’un chantier', () => {
+describe('ProjetsConstructionService — suppression d’un chantier', () => {
   const directeur = {
     id: 'u-dg',
     roles: ['direction'],
@@ -16,7 +19,7 @@ describe('ProjetsService — suppression d’un chantier', () => {
   };
 
   let prismaMock: ReturnType<typeof createPrismaMock>;
-  let projets: ProjetsService;
+  let projets: ProjetsConstructionService;
 
   beforeEach(() => {
     prismaMock = createPrismaMock();
@@ -24,7 +27,7 @@ describe('ProjetsService — suppression d’un chantier', () => {
     const cloudinary = createCloudinaryMock(
       'chantiers/ch-1',
     ) as unknown as CloudinaryService;
-    projets = new ProjetsService(
+    projets = new ProjetsConstructionService(
       prisma,
       new ConstructionAccessService(prisma),
       new ConstructionOptionsService(new SettingsService(prisma)),
