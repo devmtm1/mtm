@@ -357,3 +357,212 @@ export function activitesChart(points: PointActivite[]): EChartsCoreOption {
     ],
   };
 }
+
+// ---------------------------------------------------------------------------
+// Tableau de bord de la comptabilité : tuiles, répartition, cascade, trésorerie
+// ---------------------------------------------------------------------------
+
+/** Une courbe minuscule sans axes, pour une tuile de chiffre : la forme de l'année d'un coup d'œil. */
+export function sparklineChart(valeurs: (number | null)[], couleur: string): EChartsCoreOption {
+  return {
+    animation: false,
+    grid: { left: 2, right: 2, top: 4, bottom: 2 },
+    xAxis: { type: 'category', show: false, data: valeurs.map((_, i) => i) },
+    yAxis: { type: 'value', show: false, scale: true },
+    series: [
+      {
+        type: 'line',
+        data: valeurs,
+        smooth: true,
+        symbol: 'none',
+        lineStyle: { width: 2, color: couleur },
+        areaStyle: { color: couleur, opacity: 0.12 },
+      },
+    ],
+  };
+}
+
+export interface PointRepartition {
+  intitule: string;
+  montant: number;
+}
+
+const COULEURS_REPARTITION = ['#1A4974', '#B52C36', '#5EA8C7', '#B45309'];
+const GRIS_AUTRES = '#9CA3AF';
+
+/**
+ * Où va l'argent : un anneau de quatre familles au plus, le reste regroupé en « Autres ». Le total est au centre,
+ * et la légende donne la part de chacune.
+ */
+export function repartitionChargesChart(points: PointRepartition[]): EChartsCoreOption {
+  const garde = points.slice(0, 4);
+  const reste = points.slice(4).reduce((t, p) => t + p.montant, 0);
+  const parts = reste > 0 ? [...garde, { intitule: 'Autres charges', montant: reste }] : garde;
+  const total = parts.reduce((t, p) => t + p.montant, 0);
+  const couleurs = parts.map((p, i) => (p.intitule === 'Autres charges' && reste > 0 ? GRIS_AUTRES : COULEURS_REPARTITION[i]));
+  return {
+    color: couleurs,
+    textStyle: { fontFamily: FONT },
+    tooltip: {
+      trigger: 'item',
+      formatter: (p: unknown) => {
+        const { name, value, percent } = p as { name: string; value: number; percent: number };
+        return `<strong>${name}</strong><br/>${nombreFr(Math.round(value))} F · ${Math.round(percent)} %`;
+      },
+    },
+    legend: {
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 0,
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 14,
+      textStyle: { color: TEXT_COLOR, fontSize: 12 },
+      formatter: (nom: string) => {
+        const part = parts.find((p) => p.intitule === nom);
+        const pourcent = part && total > 0 ? Math.round((part.montant / total) * 100) : 0;
+        const court = nom.length > 18 ? `${nom.slice(0, 17)}…` : nom;
+        return `${court}  ${pourcent} %`;
+      },
+    },
+    title: {
+      text: compactNumber(total),
+      subtext: 'de charges',
+      left: 'center',
+      top: '28%',
+      itemGap: 2,
+      textStyle: { color: ENCRE, fontSize: 18, fontWeight: 700, fontFamily: FONT },
+      subtextStyle: { color: TEXT_COLOR, fontSize: 12, fontFamily: FONT },
+    },
+    series: [
+      {
+        type: 'pie',
+        radius: ['52%', '74%'],
+        center: ['50%', '38%'],
+        avoidLabelOverlap: true,
+        label: { show: false },
+        itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+        data: parts.map((p) => ({ name: p.intitule, value: p.montant })),
+      },
+    ],
+  };
+}
+
+/**
+ * De ce que MTM encaisse à ce qu'il garde : une barre de produits, une barre de charges qui en retire une part,
+ * puis le résultat. Si les charges dépassent les produits, le résultat est une perte, en rouge.
+ */
+export function cascadeResultatChart(produits: number, charges: number): EChartsCoreOption {
+  const resultat = produits - charges;
+  const format = (v: number) => `${nombreFr(Math.round(v))} F`;
+  const base = resultat >= 0 ? resultat : 0;
+  return {
+    textStyle: { fontFamily: FONT },
+    grid: { left: 8, right: 8, top: 28, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'none' },
+      formatter: (params: unknown) => {
+        const p = (Array.isArray(params) ? params[0] : params) as { dataIndex: number };
+        const lignes = [
+          `Produits : <strong>${format(produits)}</strong>`,
+          `Charges : <strong>${format(charges)}</strong>`,
+          `${resultat < 0 ? 'Perte' : 'Résultat'} : <strong>${format(Math.abs(resultat))}</strong>`,
+        ];
+        return lignes[p.dataIndex] ?? '';
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: ['Produits', 'Charges', resultat < 0 ? 'Perte' : 'Résultat'],
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#9CA3AF', width: 1 } },
+      axisLabel: { color: TEXT_COLOR, fontSize: 12, interval: 0 },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: GRID_LINE, type: 'dashed' } },
+      axisLabel: { color: TEXT_COLOR, fontSize: 11, formatter: (value: number) => compactNumber(value) },
+    },
+    series: [
+      // La partie invisible qui fait « flotter » la barre des charges.
+      { type: 'bar', stack: 'cascade', silent: true, itemStyle: { color: 'transparent' }, data: [0, base, 0] },
+      {
+        type: 'bar',
+        stack: 'cascade',
+        barMaxWidth: 44,
+        data: [
+          { value: produits, itemStyle: { color: '#1A4974', borderRadius: [4, 4, 0, 0] } },
+          { value: charges, itemStyle: { color: '#B52C36', borderRadius: [4, 4, 0, 0] } },
+          { value: Math.abs(resultat), itemStyle: { color: resultat < 0 ? '#83191D' : ENCRE, borderRadius: [4, 4, 0, 0] } },
+        ],
+        label: {
+          show: true,
+          position: 'top',
+          color: ENCRE,
+          fontSize: 12,
+          fontWeight: 700,
+          formatter: (p: { dataIndex: number }) => compactNumber([produits, -charges, resultat][p.dataIndex] ?? 0),
+        },
+      },
+    ],
+  };
+}
+
+export interface PointTresorerie {
+  periode: string;
+  solde: number;
+}
+
+/** L'argent disponible à la fin de chaque mois : une aire douce, avec le dernier solde en repère. */
+export function tresorerieComptaChart(points: PointTresorerie[], dernierMois: string): EChartsCoreOption {
+  const connus = points.filter((p) => p.periode <= dernierMois);
+  const format = (v: number) => `${nombreFr(Math.round(v))} F`;
+  const dernier = connus.length - 1;
+  return {
+    color: ['#1A4974'],
+    textStyle: { fontFamily: FONT },
+    grid: { left: 8, right: 56, top: 24, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'line', lineStyle: { color: GRID_LINE, width: 1.5 } },
+      formatter: (params: unknown) => {
+        const p = (Array.isArray(params) ? params[0] : params) as { dataIndex: number };
+        const l = connus[p.dataIndex];
+        return l ? `<strong>${periodeLabel(l.periode)}</strong><br/>Argent disponible : <strong>${format(l.solde)}</strong>` : '';
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: connus.map((l, i) => axisLabel(l.periode, i === 0)),
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: '#9CA3AF', width: 1 } },
+      axisLabel: { color: TEXT_COLOR, fontSize: 11, interval: 0, hideOverlap: true },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: GRID_LINE, type: 'dashed' } },
+      axisLabel: { color: TEXT_COLOR, fontSize: 11, formatter: (value: number) => compactNumber(value) },
+    },
+    series: [
+      {
+        type: 'line',
+        data: connus.map((l, i) =>
+          i === dernier
+            ? {
+                value: l.solde,
+                label: { show: true, position: 'right', color: ENCRE, fontSize: 12, fontWeight: 700, formatter: () => compactNumber(l.solde) },
+              }
+            : l.solde,
+        ),
+        smooth: true,
+        lineStyle: { width: 2 },
+        areaStyle: { opacity: 0.12 },
+        symbol: 'circle',
+        symbolSize: (_valeur: unknown, p: { dataIndex: number }) => (p.dataIndex === dernier ? 9 : 0),
+        itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 },
+      },
+    ],
+  };
+}

@@ -146,6 +146,13 @@ describeE2e('Comptabilité — analytique et tableau de bord (e2e)', () => {
       comptesSansRubrique: 0,
       etatsJustes: true,
     });
+    // Les graphiques : charges par famille (total = charges du résultat), argent à fin de mois, dernières pièces.
+    const totalCharges = t.accueil.chargesParCategorie.reduce((x: number, c: { montant: number }) => x + c.montant, 0);
+    expect(totalCharges).toBe(300_000);
+    expect(t.accueil.tresorerieMensuelle).toHaveLength(12);
+    expect(t.accueil.tresorerieMensuelle.at(-1).solde).toBe(1_300_000);
+    expect(t.accueil.dernieresPieces.length).toBeGreaterThan(0);
+    expect(t.accueil.dernieresPieces.length).toBeLessThanOrEqual(5);
     expect(t.bilan).toMatchObject({ statut: 'ouvert', moisClotures: 0, moisTotal: 12, totalBilan: 1_300_000 });
     expect(t.finDeMois?.libelle).toMatch(/Janvier/i);
 
