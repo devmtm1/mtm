@@ -134,6 +134,7 @@ export interface OperationFinanciere {
   autorisationDistance: boolean;
   corrigeId: string | null;
   motifCorrection: string | null;
+  accordProprietaire: string | null;
   compte: { id: string; code: string; nom: string } | null;
 }
 
@@ -158,6 +159,8 @@ export interface OperationPayload {
   compteId?: string;
   /** Pour la nature « frais_proprietaire » : le propriétaire qui rembourse. */
   proprietaireId?: string;
+  /** Pour la nature « frais_proprietaire » : quand et comment il a donné son accord. */
+  accordProprietaire?: string;
 }
 
 export interface MoisCloture {

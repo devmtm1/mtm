@@ -6,14 +6,11 @@ import { FeaturedLocationsSection } from './FeaturedLocationsSection';
 
 const etat = vi.hoisted(() => ({
   items: [] as unknown[],
-  filtres: undefined as unknown,
+  aLaUne: true,
 }));
 
 vi.mock('../../hooks/useLocations', () => ({
-  useLocationsCatalog: (filtres: unknown) => {
-    etat.filtres = filtres;
-    return { data: { items: etat.items, total: etat.items.length, page: 1, pageSize: 6 }, loading: false, error: null };
-  },
+  useLocationsAccueil: () => ({ data: { items: etat.items, aLaUne: etat.aLaUne }, loading: false, error: null }),
 }));
 vi.mock('../mobile/FavoriteButton', () => ({ FavoriteButton: () => null }));
 
@@ -63,14 +60,21 @@ function afficher() {
 describe('FeaturedLocationsSection', () => {
   beforeEach(() => {
     etat.items = [];
-    etat.filtres = undefined;
+    etat.aLaUne = true;
   });
 
-  it('ne demande que les annonces mises à la une', () => {
+  it('présente les annonces mises à la une', () => {
     etat.items = [annonce(1), annonce(2), annonce(3)];
     afficher();
-    expect(etat.filtres).toMatchObject({ misEnAvant: true });
     expect(screen.getByRole('heading', { name: 'Locations à la une' })).toBeTruthy();
+  });
+
+  it('montre les dernières annonces quand aucune n’est à la une, plutôt que de disparaître', () => {
+    etat.items = [annonce(1), annonce(2), annonce(3)];
+    etat.aLaUne = false;
+    afficher();
+    expect(screen.getByRole('heading', { name: 'Nos dernières locations' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Locations à la une' })).toBeNull();
   });
 
   it('n’affiche que des rangées complètes de trois, sans étiquette « À la une » redondante', () => {
@@ -81,7 +85,7 @@ describe('FeaturedLocationsSection', () => {
     expect(screen.queryAllByText('À la une')).toHaveLength(0);
   });
 
-  it('disparaît quand aucune annonce n’est à la une', () => {
+  it('disparaît quand aucune annonce n’est publiée', () => {
     etat.items = [];
     afficher();
     expect(screen.queryByRole('heading', { name: 'Locations à la une' })).toBeNull();

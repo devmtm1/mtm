@@ -19,6 +19,11 @@ import {
 import { TerrainPointInteretDto } from './terrain-point-interet.dto';
 import { versBooleen } from '../../../common/utils/booleen.transform';
 
+const MESSAGE_LATITUDE =
+  'La latitude doit se situer au Sénégal (entre 12 et 16,9). Vérifiez que latitude et longitude ne sont pas inversées.';
+const MESSAGE_LONGITUDE =
+  'La longitude doit se situer au Sénégal (entre -17,8 et -11,2) : au Sénégal, elle commence toujours par un signe moins.';
+
 export class CreateTerrainDto {
   /** Matricule interne : attribué automatiquement à la création ; une valeur fournie (import, reprise) est conservée. */
   @ApiPropertyOptional()
@@ -40,16 +45,19 @@ export class CreateTerrainDto {
   @ApiPropertyOptional() @IsOptional() @IsString() commune?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() localisationDetail?: string;
   @ApiPropertyOptional()
+  // Emprise du Sénégal, avec une marge : un point hors de cette zone est une
+  // erreur de saisie (signe oublié, latitude et longitude inversées) qui
+  // plaçait un terrain de Ndayane au Tchad sur la carte du site.
   @IsOptional()
   @IsNumber()
-  @Min(-90)
-  @Max(90)
+  @Min(12, { message: MESSAGE_LATITUDE })
+  @Max(16.9, { message: MESSAGE_LATITUDE })
   latitude?: number;
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
-  @Min(-180)
-  @Max(180)
+  @Min(-17.8, { message: MESSAGE_LONGITUDE })
+  @Max(-11.2, { message: MESSAGE_LONGITUDE })
   longitude?: number;
   @ApiPropertyOptional({
     description: 'Nature du bien : terrain, villa, appartement…',

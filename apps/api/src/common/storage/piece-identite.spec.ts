@@ -41,7 +41,7 @@ describe('pièce d’identité', () => {
   });
 
   it('refuse une copie qui n’est pas un PDF', () => {
-    const image = { ...pdf, mimetype: 'image/png' } as Express.Multer.File;
+    const image = { ...pdf, mimetype: 'image/png' };
     expect(() => validerPiecePdf(image)).toThrow(BadRequestException);
     expect(() => validerPiecePdf(undefined as never)).toThrow(
       BadRequestException,
@@ -102,7 +102,7 @@ describe('pièce d’identité', () => {
         service.deposerPiece('p1', {
           ...pdf,
           mimetype: 'image/png',
-        } as Express.Multer.File),
+        }),
       ).rejects.toThrow(BadRequestException);
       expect(cloudinary.upload).not.toHaveBeenCalled();
     });

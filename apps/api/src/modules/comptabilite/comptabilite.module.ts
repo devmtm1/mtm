@@ -24,6 +24,7 @@ import { TiersService } from './tiers.service';
 import { EtatsFinanciersService } from './etats-financiers.service';
 import { AnalytiqueService } from './analytique.service';
 import { SageService } from './sage.service';
+import { ParametrageMtmService } from './parametrage-mtm.service';
 
 /** Comptabilité générale SYSCOHADA révisé. Exercices et périodes, plan comptable, journaux, taxes, sections analytiques, articles, rattachements, plan tiers, saisie des pièces, états (journaux, grand livre, balance), moteur de comptabilisation des opérations de l'ERP, et reprise à la date de bascule. */
 @Module({
@@ -51,6 +52,7 @@ import { SageService } from './sage.service';
     EtatsFinanciersService,
     AnalytiqueService,
     SageService,
+    ParametrageMtmService,
     CloudinaryService,
   ],
   exports: [

@@ -39,6 +39,37 @@ export function lireSeuils(valeur: unknown): Seuils {
   return coherents ? seuils : { ...SEUILS_DEFAUT };
 }
 
+// ---------------------------------------------------------------------------
+// Frais avancés pour un propriétaire : son accord au-delà d'un seuil
+// ---------------------------------------------------------------------------
+
+/** Au-delà de ce montant, des frais avancés pour un propriétaire se valident avec son accord (choix du 13 déc. 2026). */
+export const SEUIL_ACCORD_PROPRIETAIRE_DEFAUT = 100_000;
+
+/** Lit le seuil réglé (`finances.seuilAccordProprietaire`) ; une valeur absente ou incohérente retombe sur 100 000 F. */
+export function lireSeuilAccordProprietaire(valeur: unknown): number {
+  const n = nombre(valeur);
+  return n > 0 ? n : SEUIL_ACCORD_PROPRIETAIRE_DEFAUT;
+}
+
+/** Faut-il l'accord du propriétaire, et manque-t-il ? Seule une dépense de frais avancés au-delà du seuil le demande. */
+export function accordProprietaireManquant(
+  operation: {
+    sens: string;
+    nature: string;
+    montant: number;
+    accordProprietaire: string | null;
+  },
+  seuil: number,
+): boolean {
+  return (
+    operation.sens === 'depense' &&
+    operation.nature === 'frais_proprietaire' &&
+    operation.montant > seuil &&
+    !operation.accordProprietaire?.trim()
+  );
+}
+
 export type NiveauValidation = 0 | 1 | 2 | 3;
 
 /**

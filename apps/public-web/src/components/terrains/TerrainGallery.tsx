@@ -4,6 +4,7 @@ import { Expand, Play } from 'lucide-react';
 import type { TerrainMedia } from '../../types/terrain';
 import { MediaImage } from '../ui/MediaImage';
 import { PhotoLightbox } from '../ui/PhotoLightbox';
+import { texteAlternatif } from '../../utils/texteAlternatif';
 
 interface TerrainGalleryProps {
   medias: TerrainMedia[];
@@ -76,7 +77,7 @@ export function TerrainGallery({ medias, alt, className = '', overlay, badge }: 
           >
             <MediaImage
               src={active.secureUrl}
-              alt={active.title ?? alt}
+              alt={texteAlternatif(active.title, alt)}
               loading="eager"
               sizes="(min-width: 1024px) 60vw, 100vw"
               fallbackLabel="Photo indisponible"

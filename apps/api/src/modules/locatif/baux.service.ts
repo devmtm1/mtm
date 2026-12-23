@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { derniereVersion } from '../comptabilite/comptabilisation.regles';
 import {
   PrismaService,
   type PrismaTransaction,
@@ -671,12 +672,30 @@ export class BauxService {
     },
   ): Promise<void> {
     if (params.dateFin) {
-      await transaction.echeanceLoyer.deleteMany({
+      const aRetirer = await transaction.echeanceLoyer.findMany({
         where: {
           bailLocatifId: params.bailLocatifId,
           periode: { gt: params.dateFin },
           montantPaye: 0,
         },
+        select: { id: true, periode: true },
+        orderBy: { periode: 'asc' },
+      });
+      if (aRetirer.length === 0) return;
+      // Un loyer déjà appelé en comptabilité (le locataire y est débité) ne s'efface pas avec son échéance : l'appel
+      // resterait sans origine. Le départ anticipé passe par la sortie du locataire.
+      const appeles = await loyersAppeles(
+        transaction,
+        aRetirer.map((e) => e.id),
+      );
+      const premier = aRetirer.find((e) => appeles.has(e.id));
+      if (premier) {
+        throw new ConflictException(
+          `Le loyer de ${moisAnnee(premier.periode)} est déjà appelé en comptabilité : la date de fin ne peut pas le retirer. Pour un départ anticipé, enregistrez la sortie du locataire.`,
+        );
+      }
+      await transaction.echeanceLoyer.deleteMany({
+        where: { id: { in: aRetirer.map((e) => e.id) } },
       });
       return;
     }
@@ -726,4 +745,37 @@ export class BauxService {
         throw error;
       });
   }
+}
+
+/** « 03/2027 » : le mois d'une échéance, comme l'écrit la référence de son appel. */
+function moisAnnee(periode: Date): string {
+  return `${String(periode.getUTCMonth() + 1).padStart(2, '0')}/${periode.getUTCFullYear()}`;
+}
+
+/**
+ * Les échéances dont l'appel de loyer est en comptabilité : sa dernière version n'est pas annulée. Une échéance dont
+ * l'appel est annulé (net à zéro) peut disparaître sans rien laisser en suspens.
+ */
+export async function loyersAppeles(
+  transaction: PrismaTransaction,
+  echeanceIds: string[],
+): Promise<Set<string>> {
+  if (echeanceIds.length === 0) return new Set();
+  const evenements =
+    (await transaction.evenementComptable.findMany({
+      where: { source: 'appel_loyer', sourceId: { in: echeanceIds } },
+      select: { sourceId: true, type: true },
+    })) ?? [];
+  const parEcheance = new Map<string, string[]>();
+  for (const e of evenements)
+    parEcheance.set(e.sourceId, [
+      ...(parEcheance.get(e.sourceId) ?? []),
+      e.type,
+    ]);
+  const appeles = new Set<string>();
+  for (const [id, types] of parEcheance) {
+    const n = derniereVersion(types, 'emission');
+    if (n > 0 && !types.includes(`annulation-${n}`)) appeles.add(id);
+  }
+  return appeles;
 }

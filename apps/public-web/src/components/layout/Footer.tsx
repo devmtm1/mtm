@@ -156,7 +156,7 @@ export function Footer() {
                     </span>
                     <span className="sm:hidden">{label}</span>
                     <span className="hidden sm:inline">
-                      {label === 'Appeler' ? 'Appeler MTM' : label === 'E-mail' ? contact.email : 'WhatsApp'}
+                      {label === 'Appeler' ? contact.telephone : label === 'E-mail' ? contact.email : 'WhatsApp'}
                     </span>
                   </a>
                 </li>

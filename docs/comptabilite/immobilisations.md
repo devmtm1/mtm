@@ -87,7 +87,7 @@ Pour annuler une sortie, on contre-passe sa pièce : la fiche revient en service
 - L'arrondi au franc, avec le reste sur le dernier mois.
 - Les comptes proposés :
   - pour un bien du compte 2X : amortissement 28X ;
-  - pour les bâtiments (21…) : 6812, 811, 821 et 4851 ;
+  - pour les immobilisations incorporelles (21…) : 6812, 811, 821 et 4851 ;
   - pour les autres biens : 6813, 812, 822 et 4852.
 - Les durées d'amortissement à retenir pour chaque type de bien. Le logiciel n'en impose aucune.
 

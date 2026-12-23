@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -498,9 +499,32 @@ export class DemarchesService {
     return this.avecLiens(misAJour);
   }
 
+  /**
+   * Une mission facturée ou réglée est passée en comptabilité : la supprimer effacerait, par cascade, des encaissements
+   * comptabilisés et laisserait une facture numérotée sans mission. Elle s'abandonne alors (statut « abandonnée », avec
+   * son motif) ; un règlement saisi par erreur se supprime seul, et son écriture est contre-passée.
+   */
   async remove(id: string, user: DemarchesUser) {
     await this.access.ensureAccessible(id, user);
-    await this.prisma.missionVerification.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      // Verrou sur la mission : un règlement ou une facture enregistrés pendant la vérification attendent la fin de la
+      // suppression, au lieu de disparaître avec elle.
+      await tx.$queryRaw`SELECT "id" FROM "missions_verification" WHERE "id" = ${id} FOR UPDATE`;
+      const mission = await tx.missionVerification.findUnique({
+        where: { id },
+        select: {
+          factureReference: true,
+          _count: { select: { paiements: true } },
+        },
+      });
+      if (!mission) throw new NotFoundException('Mission introuvable');
+      const raison = raisonDeGarderLaMission({
+        factureReference: mission.factureReference,
+        reglements: mission._count.paiements,
+      });
+      if (raison) throw new ConflictException(raison);
+      await tx.missionVerification.delete({ where: { id } });
+    });
   }
 
   /**
@@ -712,4 +736,25 @@ export class DemarchesService {
     });
     if (!terrain) throw new BadRequestException('Bien introuvable');
   }
+}
+
+/**
+ * Pourquoi une mission ne se supprime pas, ou null. Ses règlements et sa facture sont en comptabilité : les effacer
+ * avec elle laisserait des écritures sans opération, et un trou dans la numérotation des factures.
+ */
+export function raisonDeGarderLaMission(mission: {
+  factureReference: string | null;
+  reglements: number;
+}): string | null {
+  const motifs: string[] = [];
+  if (mission.factureReference)
+    motifs.push(`une facture émise (${mission.factureReference})`);
+  if (mission.reglements > 0)
+    motifs.push(
+      mission.reglements === 1
+        ? 'un règlement'
+        : `${mission.reglements} règlements`,
+    );
+  if (motifs.length === 0) return null;
+  return `Cette mission porte ${motifs.join(' et ')}, déjà en comptabilité : elle s’abandonne (statut « abandonnée »), elle ne se supprime pas`;
 }

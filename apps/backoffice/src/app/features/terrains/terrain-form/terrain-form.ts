@@ -192,8 +192,9 @@ export class TerrainForm implements OnInit, AvecModifications {
     region: [''],
     commune: [''],
     localisationDetail: [''],
-    latitude: [null as number | null, [Validators.min(-90), Validators.max(90)]],
-    longitude: [null as number | null, [Validators.min(-180), Validators.max(180)]],
+    // Emprise du Sénégal (mêmes bornes que l'API) : un signe oublié ou des valeurs inversées sont refusés à la saisie.
+    latitude: [null as number | null, [Validators.min(12), Validators.max(16.9)]],
+    longitude: [null as number | null, [Validators.min(-17.8), Validators.max(-11.2)]],
     typeBien: ['terrain'],
     superficie: [null as number | null, Validators.min(0)],
     uniteSuperficie: ['m²'],

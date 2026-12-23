@@ -3,15 +3,26 @@ import type { ReactNode } from 'react';
 import { PageIntro } from '../components/layout/PageIntro';
 import { useSiteContact } from '../hooks/useSiteContact';
 import { usePageMetadata } from '../hooks/usePageMetadata';
+import { useContentBlocks } from '../hooks/useContentBlocks';
 
 /**
  * Pages légales. Les informations d'identification de la société que seule
- * MTM connaît (NINEA, RCCM, directeur de publication) restent signalées
- * « à compléter » : elles ne doivent pas être inventées. Le texte est à faire
- * valider par un juriste sénégalais avant l'ouverture au public (cahier des
- * charges, section 28).
+ * MTM connaît (NINEA, RCCM, directeur de publication) se saisissent au
+ * back-office (blocs de contenu `legal.ninea`, `legal.rccm`,
+ * `legal.directeur`) : elles ne doivent pas être inventées. Tant qu'un bloc
+ * est vide, la ligne n'est pas affichée, plutôt que de montrer au public un
+ * texte de chantier. Le texte est à faire valider par un juriste sénégalais
+ * (cahier des charges, section 28).
  */
-const A_COMPLETER = '[à compléter par MTM]';
+function useIdentificationSociete(): { label: string; valeur: string }[] {
+  const { data } = useContentBlocks();
+  const lire = (cle: string): string => data?.find((block) => block.key === cle)?.content?.trim() ?? '';
+  return [
+    { label: 'NINEA', valeur: lire('legal.ninea') },
+    { label: 'RCCM', valeur: lire('legal.rccm') },
+    { label: 'Directeur de la publication', valeur: lire('legal.directeur') },
+  ].filter((ligne) => ligne.valeur !== '');
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -33,6 +44,7 @@ function LegalLayout({ eyebrow, title, children }: { eyebrow: string; title: str
 
 export function MentionsLegalesPage() {
   const contact = useSiteContact();
+  const identification = useIdentificationSociete();
   usePageMetadata({
     title: 'Mentions légales',
     description: 'Éditeur, hébergement et propriété intellectuelle du site MTM Immobilier.',
@@ -50,13 +62,16 @@ export function MentionsLegalesPage() {
           <br />
           E-mail : {contact.email}
         </p>
-        <p>
-          NINEA : {A_COMPLETER}
-          <br />
-          RCCM : {A_COMPLETER}
-          <br />
-          Directeur de la publication : {A_COMPLETER}
-        </p>
+        {identification.length > 0 && (
+          <p>
+            {identification.map((ligne, index) => (
+              <span key={ligne.label}>
+                {index > 0 && <br />}
+                {ligne.label} : {ligne.valeur}
+              </span>
+            ))}
+          </p>
+        )}
       </Section>
 
       <Section title="Hébergement">
@@ -135,7 +150,8 @@ export function ConfidentialitePage() {
         <p>
           Les demandes de contact sont conservées le temps de leur traitement puis pendant la durée
           nécessaire au suivi commercial. Les documents contractuels et comptables sont conservés pour
-          la durée imposée par la loi. Durées détaillées : {A_COMPLETER}.
+          la durée imposée par la loi. Pour connaître la durée qui s’applique à vos données,
+          écrivez-nous à l’adresse indiquée ci-dessous.
         </p>
       </Section>
 

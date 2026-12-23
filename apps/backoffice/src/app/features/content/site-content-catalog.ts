@@ -117,6 +117,16 @@ export const SITE_CONTENT_SECTIONS: ContentSection[] = [
     ],
   },
   {
+    id: 'legal',
+    title: 'Mentions légales',
+    where: 'Page « Mentions légales », rubrique « Éditeur du site »',
+    slots: [
+      { key: 'legal.ninea', label: 'NINEA', help: 'Numéro d’identification de la société. Laissé vide, la ligne n’apparaît pas sur le site.' },
+      { key: 'legal.rccm', label: 'RCCM', help: 'Numéro d’immatriculation au registre du commerce. Laissé vide, la ligne n’apparaît pas sur le site.' },
+      { key: 'legal.directeur', label: 'Directeur de la publication', help: 'Prénom et nom de la personne responsable du contenu du site. Laissé vide, la ligne n’apparaît pas sur le site.' },
+    ],
+  },
+  {
     id: 'services',
     title: 'Page « Nos services »',
     where: 'Bandeau en haut de la page « Nos services » (les pôles eux-mêmes se gèrent dans Pôles et services)',

@@ -20,6 +20,36 @@ import { filtreCategorie } from './terrain-categories';
  * `publicVenduSelect` : ce service est le seul point de sortie des données
  * terrain vers le site vitrine.
  */
+/**
+ * Zones saisies librement au back-office : « Ndayane », « NDAYANE » et
+ * « Ndayane  » ne doivent faire qu'une seule option dans les filtres du site.
+ * On garde l'écriture la plus fréquente, en évitant les majuscules pleines.
+ */
+export function zonesDistinctes(values: (string | null)[]): string[] {
+  const groupes = new Map<string, Map<string, number>>();
+  for (const brute of values) {
+    const valeur = brute?.replace(/\s+/g, ' ').trim();
+    if (!valeur) continue;
+    const cle = valeur.toLocaleLowerCase('fr');
+    const groupe = groupes.get(cle) ?? new Map<string, number>();
+    groupe.set(valeur, (groupe.get(valeur) ?? 0) + 1);
+    groupes.set(cle, groupe);
+  }
+  const majuscules = (valeur: string): boolean =>
+    valeur === valeur.toLocaleUpperCase('fr') && /\p{L}/u.test(valeur);
+  return [...groupes.values()]
+    .map(
+      (groupe) =>
+        [...groupe.entries()].sort(
+          ([a, na], [b, nb]) =>
+            Number(majuscules(a)) - Number(majuscules(b)) ||
+            nb - na ||
+            a.localeCompare(b, 'fr'),
+        )[0][0],
+    )
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+}
+
 @Injectable()
 export class TerrainsPublicService {
   constructor(
@@ -65,8 +95,24 @@ export class TerrainsPublicService {
       ...(query.niveauVerification
         ? { niveauVerification: query.niveauVerification }
         : {}),
-      ...(query.region ? { region: query.region } : {}),
-      ...(query.commune ? { commune: query.commune } : {}),
+      // Sans casse, comme pour les lotissements : « Ndayane » retrouve aussi
+      // une fiche saisie « NDAYANE », que les options ne proposent plus à part.
+      ...(query.region
+        ? {
+            region: {
+              equals: query.region.trim(),
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+      ...(query.commune
+        ? {
+            commune: {
+              equals: query.commune.trim(),
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
       ...(query.vocation ? { vocation: query.vocation } : {}),
       ...(query.typeBien ? { typeBien: query.typeBien } : {}),
       // « Nos hectares » ou « Terrains et villas » : en AND, pour ne pas écraser la recherche libre (OR).
@@ -165,7 +211,13 @@ export class TerrainsPublicService {
           {
             OR: [
               { programmeId: null },
-              { programme: { publie: true, type: 'lotissement', archiveLe: null } },
+              {
+                programme: {
+                  publie: true,
+                  type: 'lotissement',
+                  archiveLe: null,
+                },
+              },
             ],
           },
         ],
@@ -233,11 +285,11 @@ export class TerrainsPublicService {
         legal,
         DEFAULT_TERRAIN_OPTIONS.statutJuridique,
       ),
-      region: distinct([
+      region: zonesDistinctes([
         ...published.map((terrain) => terrain.region),
         ...zonesProgrammes.map((programme) => programme.region),
       ]),
-      commune: distinct([
+      commune: zonesDistinctes([
         ...published.map((terrain) => terrain.commune),
         ...zonesProgrammes.map((programme) => programme.commune),
       ]),

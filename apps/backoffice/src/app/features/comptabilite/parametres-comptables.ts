@@ -52,6 +52,7 @@ import {
 import { SessionService } from '../../core/services/session.service';
 import { NotificationService } from '../../shared/services/notification.service';
 import { ChoixCompte } from './choix-compte';
+import { ParametrageMtmPanel } from './parametrage-mtm';
 
 export type OngletParametres = 'rattachements' | 'journaux' | 'taxes' | 'sections' | 'articles';
 
@@ -100,6 +101,7 @@ interface Formulaire {
     MatMenuModule,
     MatSelectModule,
     ChoixCompte,
+    ParametrageMtmPanel,
     LucideBookOpen,
     LucideCheck,
     LucideCircleAlert,
@@ -253,6 +255,11 @@ export class ParametresComptablesPage implements OnInit {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Après le paramétrage MTM : tout a pu changer. */
+  protected rechargerTout(): void {
+    this.charger();
   }
 
   private charger(): void {

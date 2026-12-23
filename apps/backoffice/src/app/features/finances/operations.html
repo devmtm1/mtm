@@ -72,6 +72,9 @@
                 @if (operation.justificatifManquant) {
                   <span class="mtm-badge mtm-badge--red">Pièce manquante</span>
                 }
+                @if (operation.accordProprietaire) {
+                  <span class="mtm-badge mtm-badge--info">Accord : {{ operation.accordProprietaire }}</span>
+                }
                 @if (operation.corrigeId) {
                   <span class="mtm-badge mtm-badge--warning">Correction : {{ operation.motifCorrection }}</span>
                 }

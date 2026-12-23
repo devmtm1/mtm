@@ -25,6 +25,8 @@ import {
   LIBELLES_NIVEAU,
   type NiveauValidation,
   type Seuils,
+  accordProprietaireManquant,
+  lireSeuilAccordProprietaire,
   lireSeuils,
   niveauValidation,
   numeroOperation,
@@ -220,6 +222,10 @@ export class OperationsFinancieresService {
         modePaiement: dto.modePaiement?.trim() || null,
         reference: dto.reference?.trim() || null,
         tiers: dto.tiers?.trim() || null,
+        accordProprietaire:
+          (dto.nature ?? 'definitive') === NATURE_FRAIS_PROPRIETAIRE
+            ? dto.accordProprietaire?.trim() || null
+            : null,
         createdById: user.id,
       },
       include: INCLUDE,
@@ -291,6 +297,11 @@ export class OperationsFinancieresService {
           ? { reference: dto.reference.trim() || null }
           : {}),
         ...(dto.tiers !== undefined ? { tiers: dto.tiers.trim() || null } : {}),
+        ...(natureFinale !== NATURE_FRAIS_PROPRIETAIRE
+          ? { accordProprietaire: null }
+          : dto.accordProprietaire !== undefined
+            ? { accordProprietaire: dto.accordProprietaire.trim() || null }
+            : {}),
         // Une opération rejetée puis corrigée repart en validation.
         statut: 'en_attente',
         motifRejet: null,
@@ -576,6 +587,19 @@ export class OperationsFinancieresService {
           'Une dépense se valide avec sa pièce justificative (facture, reçu ou bon de dépense) : joignez-la d’abord',
         );
       }
+    }
+    const seuilAccord = lireSeuilAccordProprietaire(
+      await this.settings.getRawValue('finances.seuilAccordProprietaire'),
+    );
+    if (
+      accordProprietaireManquant(
+        { ...operation, montant: Number(operation.montant) },
+        seuilAccord,
+      )
+    ) {
+      throw new BadRequestException(
+        `Au-delà de ${seuilAccord.toLocaleString('fr-FR')} FCFA, des frais avancés pour un propriétaire se valident avec son accord : indiquez dans la saisie quand et comment il l’a donné`,
+      );
     }
     if (operation.niveauValidation >= 1 && !operation.autoriseParId) {
       throw new ConflictException(

@@ -70,3 +70,44 @@ export function estBienBati(
     bien.nombreChambres !== null
   );
 }
+
+/** Le bien avec son déterminant, pour un bouton ou un sujet de message : « ce terrain », « cette villa »… */
+const CE_BIEN: Record<string, string> = {
+  terrain: 'ce terrain',
+  villa: 'cette villa',
+  appartement: 'cet appartement',
+  studio: 'ce studio',
+  commerce: 'ce local',
+  bureau: 'ce bureau',
+};
+
+export function ceBien(value: string | null | undefined): string {
+  return (value && CE_BIEN[value]) || 'ce bien';
+}
+
+/** Le nom du bien pour un sujet de message : « le terrain », « la villa »… */
+const LE_BIEN: Record<string, string> = {
+  terrain: 'du terrain',
+  villa: 'de la villa',
+  appartement: 'de l’appartement',
+  studio: 'du studio',
+  commerce: 'du local',
+  bureau: 'du bureau',
+};
+
+export function duBien(value: string | null | undefined): string {
+  return (value && LE_BIEN[value]) || 'du bien';
+}
+
+const LE: Record<string, string> = {
+  terrain: 'le terrain',
+  villa: 'la villa',
+  appartement: 'l’appartement',
+  studio: 'le studio',
+  commerce: 'le local',
+  bureau: 'le bureau',
+};
+
+export function leBien(value: string | null | undefined): string {
+  return (value && LE[value]) || 'le bien';
+}

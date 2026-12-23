@@ -9,7 +9,7 @@ Les états se calculent sur les **pièces validées** d'un exercice, arrêtés �
 - **Bilan** : l'actif (brut, amortissements et dépréciations, net) et le passif.
 - **Compte de résultat** : en cascade, de la marge commerciale (XA) au résultat net (XI). Les produits sont positifs, les charges négatives.
 - **Flux de trésorerie** : de la trésorerie du début (ZA) à celle de la fin (ZH).
-- **Notes annexes** : la note 3A (immobilisations brutes : ouverture, acquisitions, sorties, clôture), la note 3C (amortissements), et le détail des comptes de chaque poste.
+- **Notes annexes** : la note 3A (immobilisations brutes : ouverture, acquisitions, sorties, clôture), la note 3C (amortissements), les notes 7 à 20 (clients, autres créances, disponibilités, capital, primes et réserves, fournisseurs, dettes fiscales et sociales, autres dettes, crédits de trésorerie : compte par compte, avec l'exercice précédent ; les dépréciations 49… et 59… en moins), et le détail des comptes de chaque poste.
 
 Chaque état montre l'**exercice précédent** à côté, s'il existe dans l'ERP.
 
@@ -61,7 +61,7 @@ L'archivage est refusé si un compte n'a pas de rubrique. Il ne se fait qu'une f
 
 ## L'export pour le cabinet
 
-« Excel pour le cabinet » donne un classeur. Il contient le bilan actif, le bilan passif, le compte de résultat, les flux, les notes 3A et 3C, et le détail des postes. Il contient aussi **la balance avec la rubrique de chaque compte**, pour la liasse fiscale. Si les états sont archivés, l'export reprend l'archive et son empreinte.
+« Excel pour le cabinet » donne un classeur. Il contient le bilan actif, le bilan passif, le compte de résultat, les flux, les notes 3A et 3C, les notes 7 à 20, et le détail des postes. Il contient aussi **la balance avec la rubrique de chaque compte**, pour la liasse fiscale. Si les états sont archivés, l'export reprend l'archive et son empreinte.
 
 ## À confirmer avec l'expert-comptable
 
@@ -71,7 +71,7 @@ L'archivage est refusé si un compte n'a pas de rubrique. Il ne se fait qu'une f
   - 4081, 4181 ;
   - 70 par défaut en TC (services vendus).
 - Le contenu de la capacité d'autofinancement, et les deux écarts du tableau des flux.
-- Les notes annexes à pré-remplir en plus de 3A et 3C.
+- La numérotation et le contenu des notes 7 à 20, et les autres notes annexes à pré-remplir.
 
 ## Pour essayer en local
 

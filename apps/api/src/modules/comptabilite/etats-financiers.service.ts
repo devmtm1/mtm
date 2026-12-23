@@ -21,6 +21,7 @@ import {
   fluxDeTresorerie,
   libellePoste,
   noteImmobilisations,
+  notesAnnexes,
   rubriqueDuCompte,
   rubriqueEnClair,
   ventiler,
@@ -234,6 +235,17 @@ export class EtatsFinanciersService {
           augmentations: francs(l.augmentations),
           diminutions: francs(l.diminutions),
           cloture: francs(l.cloture),
+        })),
+        /** Notes 7 à 20 : créances, trésorerie, capitaux propres et dettes, compte par compte (à confirmer). */
+        annexes: notesAnnexes(n.detail, prec?.detail ?? null).map((note) => ({
+          ...note,
+          total: francs(note.total),
+          precedent: note.precedent === null ? null : francs(note.precedent),
+          lignes: note.lignes.map((l) => ({
+            ...l,
+            montant: francs(l.montant),
+            precedent: l.precedent === null ? null : francs(l.precedent),
+          })),
         })),
         postes: [...POSTES_ACTIF, ...POSTES_PASSIF, ...POSTES_RESULTAT]
           .filter((poste) => n.detail.has(poste.code))

@@ -116,6 +116,54 @@ describe('TerrainsPublicService', () => {
     expect(options.typeBien).toEqual(['terrain', 'villa']);
   });
 
+  it('ne propose qu’une fois une zone saisie avec une casse ou des espaces différents', async () => {
+    prismaMock.systemSetting.findUnique.mockResolvedValue(null);
+    prismaMock.terrain.findMany.mockResolvedValue([
+      {
+        region: 'Thiès',
+        commune: 'Ndayane',
+        vocation: null,
+        typeBien: 'terrain',
+      },
+      {
+        region: 'THIÈS',
+        commune: 'NDAYANE ',
+        vocation: null,
+        typeBien: 'terrain',
+      },
+      {
+        region: 'Thiès ',
+        commune: 'Ndayane',
+        vocation: null,
+        typeBien: 'terrain',
+      },
+    ]);
+    prismaMock.programmeLotissement.findMany.mockResolvedValue([]);
+
+    const options = await publicCatalog.getPublicFilterOptions();
+
+    expect(options.region).toEqual(['Thiès']);
+    expect(options.commune).toEqual(['Ndayane']);
+  });
+
+  it('filtre les zones sans tenir compte de la casse', async () => {
+    prismaMock.terrain.findMany.mockResolvedValue([]);
+    prismaMock.terrain.count.mockResolvedValue(0);
+
+    await publicCatalog.findPublic({
+      region: 'Thiès',
+      commune: ' Ndayane ',
+      page: 1,
+      pageSize: 12,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    });
+
+    const where = prismaMock.terrain.findMany.mock.calls[0][0].where;
+    expect(where.region).toEqual({ equals: 'Thiès', mode: 'insensitive' });
+    expect(where.commune).toEqual({ equals: 'Ndayane', mode: 'insensitive' });
+  });
+
   it('une fiche de lot renvoie à son programme, sauf s’il n’est plus publié', () => {
     const base = {
       id: 't1',
@@ -445,7 +493,13 @@ describe('TerrainsPublicService', () => {
           {
             OR: [
               { programmeId: null },
-              { programme: { publie: true, type: 'lotissement', archiveLe: null } },
+              {
+                programme: {
+                  publie: true,
+                  type: 'lotissement',
+                  archiveLe: null,
+                },
+              },
             ],
           },
         ],

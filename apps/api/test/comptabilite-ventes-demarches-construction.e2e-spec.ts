@@ -128,10 +128,12 @@ describeE2e('Comptabilité — ventes, démarches et construction (e2e)', () => 
         'demarches:modifier',
         'demarches:valider',
         'demarches:administrer',
+        'demarches:supprimer',
         'construction:consulter',
         'construction:modifier',
         'construction:payer',
         'construction:administrer',
+        'construction:supprimer',
       ]),
       compta: await data.seedRoleWithPermissions('comptable_compta9', [
         'finances:consulter',
@@ -532,6 +534,26 @@ describeE2e('Comptabilité — ventes, démarches et construction (e2e)', () => 
       expect(await soldeTiers(codeClient, false)).toBe(0);
     });
 
+    it('refuse de supprimer la mission facturée et réglée : son règlement reste', async () => {
+      const reponse = await api(
+        'delete',
+        `/demarches/missions/${missionId}`,
+        tokenMetier,
+      );
+      expect(reponse.status).toBe(409);
+      expect(JSON.stringify(reponse.body)).toMatch(
+        /facture émise \(MTM-FAC-[^)]+\) et un règlement, déjà en comptabilité/,
+      );
+      expect(
+        await context.prisma.paiementMission.count({ where: { missionId } }),
+      ).toBe(1);
+      expect(
+        await context.prisma.missionVerification.count({
+          where: { id: missionId },
+        }),
+      ).toBe(1);
+    });
+
     it('refait les écritures quand le prix et le règlement sont corrigés', async () => {
       await ok(
         api(
@@ -746,6 +768,77 @@ describeE2e('Comptabilité — ventes, démarches et construction (e2e)', () => 
         lien: `/finances/chantiers/${projetId}`,
       });
       expect(proposee.montant).toBe(2_000_000);
+    });
+
+    describe('suppression du chantier', () => {
+      const nouveauChantier = async (reference: string) => {
+        const client = await context.prisma.prospect.create({
+          data: {
+            nom: 'Sarr',
+            prenom: 'Fatou',
+            statutPipeline: 'construction',
+          },
+        });
+        return (
+          await context.prisma.projetConstruction.create({
+            data: {
+              referenceInterne: reference,
+              clientId: client.id,
+              intitule: 'Clôture de parcelle',
+              typeProjet: 'cloture',
+              responsableId: metierId,
+            },
+          })
+        ).id;
+      };
+      const paiementClient = (id: string) =>
+        context.prisma.paiementChantier.create({
+          data: {
+            projetId: id,
+            montant: 500_000,
+            date: new Date(`${aujourdhui}T00:00:00Z`),
+            mode: 'especes',
+            recordedById: metierId,
+          },
+        });
+
+      it('refuse de supprimer un chantier dont le paiement du client est validé', async () => {
+        const id = await nouveauChantier('CH-COMPTA9-2');
+        const paiement = await paiementClient(id);
+        await ok(
+          api(
+            'post',
+            `/finances/chantiers/paiements/${paiement.id}/valider`,
+            tokenDg,
+          ),
+        );
+
+        const reponse = await api(
+          'delete',
+          `/construction/chantiers/${id}`,
+          tokenMetier,
+        );
+        expect(reponse.status).toBe(409);
+        expect(JSON.stringify(reponse.body)).toMatch(
+          /un paiement du client validé, déjà en comptabilité/,
+        );
+        // Le paiement et son événement comptable sont toujours là.
+        expect(
+          await context.prisma.paiementChantier.count({
+            where: { id: paiement.id },
+          }),
+        ).toBe(1);
+        await evenement('paiement_chantier', paiement.id, 'validation');
+      });
+
+      it('supprime un chantier dont rien n’est passé en comptabilité', async () => {
+        const id = await nouveauChantier('CH-COMPTA9-3');
+
+        await ok(api('delete', `/construction/chantiers/${id}`, tokenMetier));
+        expect(
+          await context.prisma.projetConstruction.count({ where: { id } }),
+        ).toBe(0);
+      });
     });
   });
 });
