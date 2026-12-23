@@ -74,7 +74,7 @@
 
 .grille-saisie {
   width: 100%;
-  min-width: 1040px;
+  min-width: 0;
   border-collapse: collapse;
   font-size: var(--mtm-fs-md);
 
@@ -118,23 +118,23 @@
 }
 
 .col-compte {
-  width: 150px;
-}
-
-.col-tiers {
-  width: 150px;
-}
-
-.col-section {
-  width: 120px;
-}
-
-.col-somme {
   width: 130px;
 }
 
+.col-tiers {
+  width: 130px;
+}
+
+.col-section {
+  width: 100px;
+}
+
+.col-somme {
+  width: 110px;
+}
+
 .col-echeance {
-  width: 140px;
+  width: 130px;
 }
 
 .col-action {

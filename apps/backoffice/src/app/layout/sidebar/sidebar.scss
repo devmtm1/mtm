@@ -85,9 +85,12 @@
   overflow-x: hidden;
   padding: 10px 12px;
 
-  /* Scrollbar discrète */
-  scrollbar-width: thin;
-  scrollbar-color: var(--mtm-sb-sep) transparent;
+  /* Le menu défile à la molette ou au doigt, sans barre visible. */
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .sidebar__section + .sidebar__section {

@@ -1,8 +1,21 @@
 /* Balance âgée : tiers, tranches d'ancienneté, relances et relevés. */
 
 .table-agee {
+  th,
+  td {
+    padding-inline: 6px;
+  }
+
+  th {
+    white-space: normal;
+  }
+
   .col-tiers {
-    min-width: 240px;
+    min-width: 150px;
+  }
+
+  .col-montant {
+    min-width: 80px;
   }
 
   .type-tiers {
@@ -41,8 +54,16 @@
 
   .col-actions {
     width: 1%;
-    white-space: nowrap;
+    min-width: 150px;
     text-align: right;
+
+    a,
+    button {
+      display: flex;
+      justify-content: flex-end;
+      min-width: 0;
+      padding-inline: 6px;
+    }
   }
 
   .ligne-total th,
