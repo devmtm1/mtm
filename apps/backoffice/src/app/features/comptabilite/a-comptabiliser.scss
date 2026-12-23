@@ -81,27 +81,143 @@ tr.is-refusee td {
   }
 }
 
-.table-regles {
-  td {
-    vertical-align: top;
+.regles-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--mtm-warning);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-warning-bg);
+  color: var(--mtm-text);
+
+  &.is-ok {
+    border-color: var(--mtm-border);
+    background: var(--mtm-bg-surface);
   }
 
-  tr.is-incomplete td:first-child {
+  &__texte {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-weight: 600;
+
+    svg {
+      width: 18px;
+      height: 18px;
+      color: var(--mtm-warning);
+    }
+  }
+
+  &.is-ok &__texte svg {
+    color: var(--mtm-success);
+  }
+}
+
+.liste-regles {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regle {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  align-items: start;
+  padding: 14px 16px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-bg-surface);
+
+  &.is-incomplete {
     box-shadow: inset 3px 0 0 var(--mtm-warning);
   }
 
-  .status-pill {
+  &__texte .status-pill {
     margin-left: 6px;
+  }
+
+  &__compte {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+  }
+
+  &__actions {
+    display: grid;
+    gap: 8px;
+    justify-items: end;
+  }
+
+  &__options {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--mtm-border);
+
+    .champ-regle {
+      max-width: none;
+    }
+  }
+}
+
+.lien-options {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mtm-primary);
+  font: inherit;
+  font-size: var(--mtm-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.15s;
+  }
+
+  svg.is-ouvert {
+    transform: rotate(180deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .regle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .regle__actions {
+    justify-items: start;
+  }
+
+  .regle__options {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .champ-regle {
-  width: 220px;
+  width: 100%;
+  max-width: 220px;
+  min-width: 0;
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 8px;
 
   &--court {
-    width: 130px;
+    width: 100%;
+    max-width: 200px;
   }
 
   &--taxe {
@@ -120,10 +236,6 @@ tr.is-refusee td {
 
 .table-etat td.col-court {
   white-space: nowrap;
-}
-
-.table-regles td:first-child {
-  min-width: 320px;
 }
 
 .champ-depuis {

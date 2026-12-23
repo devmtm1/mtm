@@ -7,7 +7,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
+  LucideChevronDown,
   LucideCircleAlert,
+  LucideCircleCheck,
   LucideEyeOff,
   LucideInbox,
   LucideListChecks,
@@ -60,7 +62,9 @@ type FormRegle = FormGroup<{
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    LucideChevronDown,
     LucideCircleAlert,
+    LucideCircleCheck,
     LucideEyeOff,
     LucideInbox,
     LucideListChecks,
@@ -120,6 +124,26 @@ export class AComptabiliserPage implements OnInit, AvecModifications {
   protected readonly reglesIncompletes = computed(
     () => this.regles().filter((r) => r.incomplete).length,
   );
+
+  /** Ne montrer que les règles qui attendent un compte. */
+  protected readonly seulementARegler = signal(false);
+  /** Les règles à régler d'abord, puis les autres, chacune dans son ordre d'origine. */
+  protected readonly reglesAffichees = computed(() => {
+    const liste = this.regles();
+    const aRegler = liste.filter((r) => r.incomplete);
+    return this.seulementARegler() ? aRegler : [...aRegler, ...liste.filter((r) => !r.incomplete)];
+  });
+
+  /** Options (journal, tiers, section) ouvertes ou fermées par la personne ; sinon ouvertes si l'une est déjà réglée. */
+  private readonly choixOptions = signal<Record<string, boolean>>({});
+  protected optionsOuvertes(r: RegleComptabilisation): boolean {
+    return this.choixOptions()[r.code] ?? !!(r.journal || r.tiers || r.section);
+  }
+  protected basculerOptions(code: string): void {
+    const regle = this.regles().find((r) => r.code === code);
+    const actuel = regle ? this.optionsOuvertes(regle) : false;
+    this.choixOptions.update((c) => ({ ...c, [code]: !actuel }));
+  }
 
   ngOnInit(): void {
     const o = this.route.snapshot.queryParamMap.get('onglet') as Onglet | null;
