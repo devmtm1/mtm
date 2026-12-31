@@ -143,27 +143,40 @@ export class AnalytiqueService {
       exerciceId: f.exerciceId,
       au: f.au ?? (await this.aujourdhuiDans(f)),
     });
-    const [ef, an, brouillard, evenements, tiers, finDeMois, mois] =
-      await Promise.all([
-        this.etatsFinanciers.construire(p),
-        this.analytique({ exerciceId: p.exercice.id, au: p.au }),
-        this.prisma.pieceComptable.aggregate({
-          where: { statut: 'brouillard' },
-          _count: true,
-          _sum: { totalDebit: true },
-        }),
-        this.prisma.evenementComptable.groupBy({
-          by: ['statut'],
-          where: { statut: { in: ['erreur', 'a_traiter'] } },
-          _count: true,
-        }),
-        this.soldesTiers(p),
-        this.finDeMois(),
-        this.prisma.periodeComptable.findMany({
-          where: { exerciceId: p.exercice.id },
-          select: { statut: true },
-        }),
-      ]);
+    const [
+      ef,
+      an,
+      brouillard,
+      evenements,
+      tiers,
+      finDeMois,
+      mois,
+      chargesParCategorie,
+      tresorerieMensuelle,
+      dernieresPieces,
+    ] = await Promise.all([
+      this.etatsFinanciers.construire(p),
+      this.analytique({ exerciceId: p.exercice.id, au: p.au }),
+      this.prisma.pieceComptable.aggregate({
+        where: { statut: 'brouillard' },
+        _count: true,
+        _sum: { totalDebit: true },
+      }),
+      this.prisma.evenementComptable.groupBy({
+        by: ['statut'],
+        where: { statut: { in: ['erreur', 'a_traiter'] } },
+        _count: true,
+      }),
+      this.soldesTiers(p),
+      this.finDeMois(),
+      this.prisma.periodeComptable.findMany({
+        where: { exerciceId: p.exercice.id },
+        select: { statut: true },
+      }),
+      this.chargesParCategorie(p),
+      this.tresorerieMensuelle(p),
+      this.dernieresPieces(p),
+    ]);
     const cr = new Map(ef.resultat.map((l) => [l.code, l.montant]));
     const passif = new Map(ef.bilan.passif.map((l) => [l.code, l.montant]));
     const precedent = ef.precedent
@@ -190,6 +203,9 @@ export class AnalytiqueService {
         tresorerie: c.tresorerie.bilan,
         precedent,
         mensuel: an.mensuel,
+        chargesParCategorie,
+        tresorerieMensuelle,
+        dernieresPieces,
         parActivite: an.parSection.lignes
           .filter((s) => s.produits !== 0 || s.charges !== 0)
           .map((s) => ({
@@ -230,6 +246,95 @@ export class AnalytiqueService {
         precedent,
       },
     };
+  }
+
+  /**
+   * Ce que MTM dépense, par grande famille de charges (les comptes à deux chiffres de la classe 6 : achats,
+   * transports, services extérieurs, personnel…), sur l'exercice à ce jour. Classées de la plus lourde à la plus légère.
+   */
+  private async chargesParCategorie(p: PeriodeEtat) {
+    const lignes = await this.prisma.$queryRaw<
+      {
+        famille: string;
+        intitule: string | null;
+        montant: { toString(): string };
+      }[]
+    >`
+      SELECT left(l."compteNumero", 2) AS "famille", f."intitule" AS "intitule",
+             SUM(l."debit" - l."credit") AS "montant"
+        FROM "compta_lignes" l
+        JOIN "compta_pieces" p ON p."id" = l."pieceId"
+        JOIN "compta_comptes" c ON c."numero" = l."compteNumero"
+        LEFT JOIN "compta_comptes" f ON f."numero" = left(l."compteNumero", 2)
+       WHERE p."exerciceId" = ${p.exercice.id} AND p."statut" = 'validee'
+         AND p."date" >= ${lireJour(p.du)!} AND p."date" <= ${lireJour(p.au)!}
+         AND c."classe" = 6
+       GROUP BY 1, 2`;
+    return lignes
+      .map((l) => ({
+        code: l.famille,
+        intitule: l.intitule ?? `Comptes ${l.famille}`,
+        montant: francs(centimesSignes(l.montant)),
+      }))
+      .filter((l) => l.montant > 0)
+      .sort((a, b) => b.montant - a.montant);
+  }
+
+  /**
+   * L'argent disponible (banques, caisses, portefeuilles) à la fin de chaque mois de l'exercice, report à nouveau
+   * compris, jusqu'au dernier mois de la période.
+   */
+  private async tresorerieMensuelle(p: PeriodeEtat) {
+    const mois = moisEntre(p.du, p.au);
+    const lignes = await this.prisma.$queryRaw<
+      { mois: string; montant: { toString(): string } }[]
+    >`
+      SELECT to_char(p."date", 'YYYY-MM') AS "mois", SUM(l."debit" - l."credit") AS "montant"
+        FROM "compta_lignes" l
+        JOIN "compta_pieces" p ON p."id" = l."pieceId"
+       WHERE p."statut" = 'validee' AND p."date" <= ${lireJour(p.au)!}
+         AND l."compteNumero" LIKE '5%' AND l."compteNumero" NOT LIKE '59%'
+       GROUP BY 1`;
+    const parMois = new Map(
+      lignes.map((l) => [l.mois, centimesSignes(l.montant)]),
+    );
+    // Ce qui précède l'exercice s'ajoute au premier mois : l'argent déjà là à l'ouverture.
+    let cumul = lignes
+      .filter((l) => l.mois < mois[0])
+      .reduce((somme, l) => somme + centimesSignes(l.montant), 0);
+    return mois.map((m) => {
+      cumul += parMois.get(m) ?? 0;
+      return { periode: m, solde: francs(cumul) };
+    });
+  }
+
+  /** Les cinq dernières pièces validées de l'exercice, avec leur montant. */
+  private async dernieresPieces(p: PeriodeEtat) {
+    const pieces = await this.prisma.pieceComptable.findMany({
+      where: {
+        exerciceId: p.exercice.id,
+        statut: 'validee',
+        date: { lte: lireJour(p.au)! },
+      },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 5,
+      select: {
+        id: true,
+        date: true,
+        numero: true,
+        libelle: true,
+        totalDebit: true,
+        journal: { select: { code: true } },
+      },
+    });
+    return pieces.map((x) => ({
+      id: x.id,
+      date: isoJour(x.date),
+      journal: x.journal.code,
+      numero: x.numero,
+      libelle: x.libelle,
+      montant: Number(x.totalDebit.toString()),
+    }));
   }
 
   /** Pour le tableau de bord de la Direction : le résultat comptable de l'exercice en cours, à ce jour. */

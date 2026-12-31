@@ -11,7 +11,14 @@ import {
   type ExerciceResume,
   type TableauDeBordComptable,
 } from '../../core/services/api/comptabilite-api.service';
-import { activitesChart, evolutionComptaChart } from '../../shared/charts/mtm-charts';
+import {
+  activitesChart,
+  cascadeResultatChart,
+  evolutionComptaChart,
+  repartitionChargesChart,
+  sparklineChart,
+  tresorerieComptaChart,
+} from '../../shared/charts/mtm-charts';
 import { NotificationService } from '../../shared/services/notification.service';
 import { montantEtat } from './etats.regles';
 
@@ -79,6 +86,89 @@ export class TableauDeBordComptablePage implements OnInit {
           serie.map((m) => ({ periode: m.periode, produits: m.produits, charges: m.charges })),
           au.slice(0, 7),
         )
+      : null;
+  });
+
+  /** Les quatre tuiles du haut : le chiffre, et la forme de l'année en petit. */
+  protected readonly tuiles = computed(() => {
+    const a = this.donnees()?.accueil;
+    if (!a) return [];
+    const au = (this.donnees()?.periode.au ?? '').slice(0, 7);
+    const connus = a.mensuel.filter((m) => m.periode <= au);
+    const charges = connus.reduce((t, m) => t + m.charges, 0);
+    let pc = 0;
+    const produitsCumules = connus.map((m) => (pc += m.produits));
+    let cc = 0;
+    const chargesCumulees2 = connus.map((m) => (cc += m.charges));
+    let cumul = 0;
+    const resultatCumule = connus.map((m) => (cumul += m.produits - m.charges));
+    let produits = 0;
+    let chargesCumulees = 0;
+    const margeCumulee = connus.map((m) => {
+      produits += m.produits;
+      chargesCumulees += m.charges;
+      return produits > 0 ? Math.round(((produits - chargesCumulees) / produits) * 100) : null;
+    });
+    const precedent = a.precedent;
+    const marge = this.marge();
+    return [
+      {
+        cle: 'produits',
+        titre: 'Chiffre d’affaires',
+        valeur: this.f(a.chiffreAffaires),
+        note: precedent ? `Exercice ${precedent.code} entier : ${this.f(precedent.chiffreAffaires)}` : 'Ce que MTM a facturé',
+        ton: 'bleu',
+        courbe: sparklineChart(produitsCumules, '#1A4974'),
+      },
+      {
+        cle: 'charges',
+        titre: 'Charges',
+        valeur: this.f(charges),
+        note: 'Ce que MTM a dépensé',
+        ton: 'rouge',
+        courbe: sparklineChart(chargesCumulees2, '#B52C36'),
+      },
+      {
+        cle: 'resultat',
+        titre: a.resultat < 0 ? 'Perte' : 'Résultat net',
+        valeur: this.f(a.resultat),
+        note: precedent ? `Exercice ${precedent.code} entier : ${this.f(precedent.resultat)}` : 'Ce que MTM a gagné',
+        ton: a.resultat < 0 ? 'rouge' : 'vert',
+        courbe: sparklineChart(resultatCumule, a.resultat < 0 ? '#B52C36' : '#047857'),
+      },
+      {
+        cle: 'marge',
+        titre: 'Taux de marge',
+        valeur: marge === null ? '—' : `${marge} %`,
+        note: 'Part du chiffre d’affaires gardée',
+        ton: 'ciel',
+        courbe: sparklineChart(margeCumulee, '#5EA8C7'),
+      },
+    ];
+  });
+
+  /** Où va l'argent : les charges par famille, en anneau. */
+  protected readonly graphiqueCharges = computed(() => {
+    const familles = this.donnees()?.accueil.chargesParCategorie ?? [];
+    return familles.length > 0
+      ? repartitionChargesChart(familles.map((c) => ({ intitule: c.intitule, montant: c.montant })))
+      : null;
+  });
+
+  /** De ce que MTM encaisse à ce qu'il garde. */
+  protected readonly graphiqueCascade = computed(() => {
+    const a = this.donnees()?.accueil;
+    if (!a) return null;
+    const produits = a.mensuel.reduce((t, m) => t + m.produits, 0);
+    const charges = a.mensuel.reduce((t, m) => t + m.charges, 0);
+    return produits !== 0 || charges !== 0 ? cascadeResultatChart(produits, charges) : null;
+  });
+
+  /** L'argent disponible, mois après mois. */
+  protected readonly graphiqueTresorerie = computed(() => {
+    const serie = this.donnees()?.accueil.tresorerieMensuelle ?? [];
+    return serie.some((p) => p.solde !== 0)
+      ? tresorerieComptaChart(serie, (this.donnees()?.periode.au ?? '').slice(0, 7))
       : null;
   });
 

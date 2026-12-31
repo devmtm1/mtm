@@ -1,0 +1,347 @@
+<div class="coop-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Site web</p>
+      <h1 class="page-header__title">Coopératives d’habitat</h1>
+      <p class="page-header__subtitle">
+        La page « Coopérative d’habitat » du site : les terrains proposés aux coopératives, les réalisations avec elles et les
+        demandes de partenariat reçues. Rien n’apparaît sur le site avant d’être publié ; les textes de la page se modifient
+        dans Contenus du site.
+      </p>
+    </div>
+    @if (siteUrl) {
+      <div class="page-header__actions">
+        <a mat-stroked-button [href]="siteUrl + '/cooperative-habitat'" target="_blank" rel="noopener">
+          <svg class="btn-icon" lucideExternalLink aria-hidden="true"></svg>Voir la page
+        </a>
+      </div>
+    }
+  </header>
+
+  <section class="kpi-row" aria-label="Synthèse">
+    @if (loading()) {
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="kpi skeleton" aria-hidden="true"></div>
+      }
+    } @else {
+      <div class="kpi kpi--primary">
+        <span class="kpi__icon"><svg lucideLandPlot aria-hidden="true"></svg></span>
+        <span class="kpi__body">
+          <strong>{{ terrainsPublies() }}<span class="kpi__of">/ {{ terrains().length }}</span></strong>
+          <span>Terrains en ligne</span>
+          <small>Titre Foncier ou Bail</small>
+        </span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__icon"><svg lucideUsers aria-hidden="true"></svg></span>
+        <span class="kpi__body">
+          <strong>{{ realisationsPubliees() }}<span class="kpi__of">/ {{ realisations().length }}</span></strong>
+          <span>Réalisations en ligne</span>
+          <small>Coopératives accompagnées</small>
+        </span>
+      </div>
+      @if (synthese(); as s) {
+        <button type="button" class="kpi" [class.kpi--warning]="s.demandesNouvelles > 0" [class.kpi--success]="s.demandesNouvelles === 0" [disabled]="!canSeeDemandes" (click)="setFiltreStatut('nouvelle'); ouvrirOnglet('demandes')">
+          <span class="kpi__icon"><svg lucideInbox aria-hidden="true"></svg></span>
+          <span class="kpi__body">
+            <strong>{{ s.demandesNouvelles }}</strong>
+            <span>Demandes à traiter</span>
+            <small>{{ s.demandes30Jours }} reçue{{ s.demandes30Jours > 1 ? 's' : '' }} en 30 jours · {{ s.demandesTotal }} au total</small>
+          </span>
+        </button>
+        <div class="kpi kpi--violet">
+          <span class="kpi__icon"><svg lucideMousePointerClick aria-hidden="true"></svg></span>
+          <span class="kpi__body">
+            <strong>{{ s.clicsWhatsapp30Jours }}</strong>
+            <span>Clics WhatsApp (30 jours)</span>
+            <small>{{ s.clicsWhatsappTotal }} depuis le lancement</small>
+          </span>
+        </div>
+      }
+    }
+  </section>
+
+  <nav class="onglets" aria-label="Rubriques">
+    <button type="button" class="onglet" [class.is-actif]="onglet() === 'terrains'" (click)="ouvrirOnglet('terrains')">
+      Terrains <span class="onglet__compte">{{ terrains().length }}</span>
+    </button>
+    <button type="button" class="onglet" [class.is-actif]="onglet() === 'realisations'" (click)="ouvrirOnglet('realisations')">
+      Réalisations <span class="onglet__compte">{{ realisations().length }}</span>
+    </button>
+    @if (canSeeDemandes) {
+      <button type="button" class="onglet" [class.is-actif]="onglet() === 'demandes'" (click)="ouvrirOnglet('demandes')">
+        Demandes <span class="onglet__compte">{{ demandes().length }}</span>
+      </button>
+    }
+  </nav>
+
+  @if (loading()) {
+    <div class="cards">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="skeleton" style="height: 320px"></div>
+      }
+    </div>
+  } @else {
+    @switch (onglet()) {
+      @case ('terrains') {
+        <section class="page-card detail-section" aria-labelledby="coop-terrains">
+          <div class="detail-section__head">
+            <div>
+              <h2 id="coop-terrains">Terrains proposés aux coopératives</h2>
+              <p class="detail-section__hint">Le catalogue du site, avec ses filtres. Prix et disponibilités se mettent à jour ici, sans développeur.</p>
+            </div>
+            @if (canCreate) {
+              <button mat-flat-button color="primary" type="button" (click)="editerTerrain()">
+                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouveau terrain
+              </button>
+            }
+          </div>
+          @if (terrains().length === 0) {
+            <div class="empty-state">
+              <svg lucideLandPlot aria-hidden="true"></svg>
+              <h3>Aucun terrain pour le moment</h3>
+              <p>Pistes du cahier des charges : Ndayane, Diender, Yenne Ndoukhoura, Malicounda, Sebikhotane, Kounoune — à saisir une fois disponibilité et caractéristiques validées.</p>
+              @if (canCreate) {
+                <button mat-flat-button color="primary" type="button" (click)="editerTerrain()">Ajouter le premier terrain</button>
+              }
+            </div>
+          } @else {
+            <ul class="cards">
+              @for (terrain of terrains(); track terrain.id) {
+                <li class="card" [class.is-hidden]="!terrain.isActive" [class.is-busy]="busyId() === terrain.id">
+                  <div class="card__media">
+                    @if (terrain.coverUrl) {
+                      <img [src]="terrain.coverUrl" [alt]="terrain.nom" loading="lazy" />
+                    } @else {
+                      <div class="card__placeholder"><svg lucideImageOff aria-hidden="true"></svg><span>Aucune photo</span></div>
+                    }
+                    <span class="status-pill card__state" [class.status-pill--success]="terrain.isActive" [class.status-pill--warning]="!terrain.isActive">{{ terrain.isActive ? 'Publié' : 'Non publié' }}</span>
+                    <span class="card__order" matTooltip="Ordre d’affichage">#{{ terrain.ordre }}</span>
+                  </div>
+                  <div class="card__body">
+                    <h3>{{ terrain.nom }}</h3>
+                    <p class="card__meta">
+                      <span><svg lucideMapPin aria-hidden="true"></svg>{{ terrain.region }}{{ terrain.localisation ? ' — ' + terrain.localisation : '' }}</span>
+                    </p>
+                    <p class="card__facts">
+                      {{ documents[terrain.typeDocument] }} · {{ terrain.superficieParcelle | number: '1.0-0' }} m²
+                      @if (terrain.nombreParcelles !== null) {
+                        · {{ terrain.nombreParcelles }} parcelle{{ terrain.nombreParcelles > 1 ? 's' : '' }}
+                      }
+                    </p>
+                    <p class="card__price">{{ terrain.prixIndicatif !== null ? (terrain.prixIndicatif | number: '1.0-0') + ' FCFA / parcelle' : 'Prix sur demande' }}</p>
+                    <label class="card__statut">
+                      Disponibilité
+                      <select [value]="terrain.statut" [disabled]="!canModify" (change)="changerStatut(terrain, $any($event.target).value)">
+                        @for (s of statutsTerrain; track s.value) {
+                          <option [value]="s.value" [selected]="s.value === terrain.statut">{{ s.label }}</option>
+                        }
+                      </select>
+                    </label>
+                    @if (canSeeDemandes) {
+                      <button type="button" class="card__link" (click)="voirDemandesDu(terrain)">
+                        {{ terrain.nombreDemandes }} demande{{ terrain.nombreDemandes > 1 ? 's' : '' }} · {{ terrain.nombreClicsWhatsapp }} clic{{ terrain.nombreClicsWhatsapp > 1 ? 's' : '' }} WhatsApp
+                      </button>
+                    }
+                  </div>
+                  <div class="card__actions">
+                    @if (canModify) {
+                      <button mat-stroked-button type="button" (click)="photos('terrains', terrain)">
+                        <svg class="btn-icon" lucideImage aria-hidden="true"></svg>Photos ({{ terrain.photos.length }})
+                      </button>
+                      <button mat-icon-button type="button" (click)="editerTerrain(terrain)" matTooltip="Modifier" aria-label="Modifier">
+                        <svg lucidePencil aria-hidden="true"></svg>
+                      </button>
+                    }
+                    <span class="card__spacer"></span>
+                    @if (terrain.isActive && lienSite('terrains', terrain.slug); as lien) {
+                      <a mat-icon-button [href]="lien" target="_blank" rel="noopener" matTooltip="Voir sur le site" aria-label="Voir sur le site">
+                        <svg lucideExternalLink aria-hidden="true"></svg>
+                      </a>
+                    }
+                    @if (canPublish) {
+                      <button mat-icon-button type="button" (click)="basculerPublication('terrains', terrain)" [matTooltip]="terrain.isActive ? 'Retirer du site' : 'Publier sur le site'" [attr.aria-label]="terrain.isActive ? 'Retirer du site' : 'Publier'">
+                        @if (terrain.isActive) {
+                          <svg lucideEyeOff aria-hidden="true"></svg>
+                        } @else {
+                          <svg lucideEye aria-hidden="true"></svg>
+                        }
+                      </button>
+                    }
+                    @if (canDelete) {
+                      <button mat-icon-button type="button" class="card__delete" (click)="supprimer('terrains', terrain)" matTooltip="Supprimer" aria-label="Supprimer">
+                        <svg lucideTrash2 aria-hidden="true"></svg>
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+
+      @case ('realisations') {
+        <section class="page-card detail-section" aria-labelledby="coop-realisations">
+          <div class="detail-section__head">
+            <div>
+              <h2 id="coop-realisations">Réalisations avec les coopératives</h2>
+              <p class="detail-section__hint">
+                Seulement des références réelles, avec l’accord de l’organisation. Tant qu’aucune n’est publiée, la section ne s’affiche pas sur le site.
+              </p>
+            </div>
+            @if (canCreate) {
+              <button mat-flat-button color="primary" type="button" (click)="editerRealisation()">
+                <svg class="btn-icon" lucidePlus aria-hidden="true"></svg>Nouvelle réalisation
+              </button>
+            }
+          </div>
+          @if (realisations().length === 0) {
+            <div class="empty-state">
+              <svg lucideUsers aria-hidden="true"></svg>
+              <h3>Aucune réalisation enregistrée</h3>
+              <p>Ajoutez les coopératives que MTM a accompagnées : nom, lieu, année, parcelles, mission, photos.</p>
+            </div>
+          } @else {
+            <ul class="cards">
+              @for (realisation of realisations(); track realisation.id) {
+                <li class="card" [class.is-hidden]="!realisation.isActive" [class.is-busy]="busyId() === realisation.id">
+                  <div class="card__media">
+                    @if (realisation.coverUrl) {
+                      <img [src]="realisation.coverUrl" [alt]="realisation.nom" loading="lazy" />
+                    } @else {
+                      <div class="card__placeholder"><svg lucideImageOff aria-hidden="true"></svg><span>Aucune photo</span></div>
+                    }
+                    <span class="status-pill card__state" [class.status-pill--success]="realisation.isActive" [class.status-pill--warning]="!realisation.isActive">{{ realisation.isActive ? 'Publié' : 'Non publié' }}</span>
+                    <span class="card__order" matTooltip="Ordre d’affichage">#{{ realisation.ordre }}</span>
+                  </div>
+                  <div class="card__body">
+                    <h3>
+                      @if (realisation.logoUrl) {
+                        <img class="card__logo" [src]="realisation.logoUrl" alt="" />
+                      }
+                      {{ realisation.nom }}
+                    </h3>
+                    <p class="card__meta">
+                      @if (realisation.localisation) {
+                        <span><svg lucideMapPin aria-hidden="true"></svg>{{ realisation.localisation }}</span>
+                      }
+                      @if (realisation.annee) {
+                        <span>{{ realisation.annee }}</span>
+                      }
+                      <span>{{ libelleStatutRealisation(realisation.statut) }}</span>
+                    </p>
+                    @if (realisation.nombreParcelles || realisation.surfaceParcelle) {
+                      <p class="card__facts">
+                        {{ realisation.nombreParcelles ? realisation.nombreParcelles + ' parcelles' : '' }}{{ realisation.nombreParcelles && realisation.surfaceParcelle ? ' × ' : '' }}{{ realisation.surfaceParcelle ?? '' }}
+                      </p>
+                    }
+                    @if (realisation.description) {
+                      <p class="card__text">{{ realisation.description }}</p>
+                    }
+                  </div>
+                  <div class="card__actions">
+                    @if (canModify) {
+                      <button mat-stroked-button type="button" (click)="photos('realisations', realisation)">
+                        <svg class="btn-icon" lucideImage aria-hidden="true"></svg>Logo et photos ({{ realisation.photos.length }})
+                      </button>
+                      <button mat-icon-button type="button" (click)="editerRealisation(realisation)" matTooltip="Modifier" aria-label="Modifier">
+                        <svg lucidePencil aria-hidden="true"></svg>
+                      </button>
+                    }
+                    <span class="card__spacer"></span>
+                    @if (canPublish) {
+                      <button mat-icon-button type="button" (click)="basculerPublication('realisations', realisation)" [matTooltip]="realisation.isActive ? 'Retirer du site' : 'Publier sur le site'" [attr.aria-label]="realisation.isActive ? 'Retirer du site' : 'Publier'">
+                        @if (realisation.isActive) {
+                          <svg lucideEyeOff aria-hidden="true"></svg>
+                        } @else {
+                          <svg lucideEye aria-hidden="true"></svg>
+                        }
+                      </button>
+                    }
+                    @if (canDelete) {
+                      <button mat-icon-button type="button" class="card__delete" (click)="supprimer('realisations', realisation)" matTooltip="Supprimer" aria-label="Supprimer">
+                        <svg lucideTrash2 aria-hidden="true"></svg>
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+
+      @case ('demandes') {
+        <section class="page-card detail-section" aria-labelledby="coop-demandes">
+          <div class="detail-section__head">
+            <div>
+              <h2 id="coop-demandes">Demandes de partenariat</h2>
+              <p class="detail-section__hint">Chaque demande est aussi envoyée par e-mail à l’adresse désignée (Contenus du site › Coopérative d’habitat) et le demandeur reçoit un accusé de réception.</p>
+            </div>
+            <button mat-stroked-button type="button" (click)="exporter()" [disabled]="demandesFiltrees().length === 0">
+              <svg class="btn-icon" lucideDownload aria-hidden="true"></svg>Exporter (CSV)
+            </button>
+          </div>
+
+          <div class="list-filters">
+            <div class="view-switch" role="group" aria-label="Filtrer par statut">
+              <button type="button" class="view-switch__text" [class.is-active]="filtreStatut() === null" (click)="setFiltreStatut(null)">Toutes</button>
+              @for (s of statutsDemande; track s.value) {
+                <button type="button" class="view-switch__text" [class.is-active]="filtreStatut() === s.value" (click)="setFiltreStatut(s.value)">{{ s.label }} ({{ compteStatut(s.value) }})</button>
+              }
+            </div>
+            @if (nomTerrainFiltre(); as nom) {
+              <button mat-button type="button" (click)="effacerFiltreTerrain()">Terrain : {{ nom }} ✕</button>
+            }
+          </div>
+
+          @if (demandesFiltrees().length === 0) {
+            <div class="empty-state">
+              <svg lucideInbox aria-hidden="true"></svg>
+              <h3>Aucune demande{{ filtreStatut() || filtreTerrain() ? ' pour ce filtre' : ' pour le moment' }}</h3>
+              <p>Les demandes envoyées depuis la page « Coopérative d’habitat » arrivent ici.</p>
+            </div>
+          } @else {
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Coopérative</th>
+                    <th scope="col">Représentant</th>
+                    <th scope="col">Projet</th>
+                    <th scope="col">Terrain</th>
+                    <th scope="col">Reçue le</th>
+                    <th scope="col">Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of demandesFiltrees(); track d.id) {
+                    <tr class="is-clickable" [class.is-unread]="d.statut === 'nouvelle'" (click)="ouvrirDemande(d)" (keydown.enter)="ouvrirDemande(d)" tabindex="0">
+                      <td><strong>{{ d.nomCooperative }}</strong></td>
+                      <td>
+                        {{ d.nomRepresentant }}<br />
+                        <small class="cell-muted">{{ d.fonction }} · {{ d.telephone }}</small>
+                      </td>
+                      <td>
+                        {{ d.nombreMembres ? d.nombreMembres + ' membres' : '—' }}
+                        @if (d.region) {
+                          <br /><small class="cell-muted">{{ d.region }}</small>
+                        }
+                      </td>
+                      <td>{{ d.offer?.nom ?? 'Demande générale' }}</td>
+                      <td>{{ d.createdAt | date: 'd MMM yyyy' }}</td>
+                      <td>
+                        <span class="status-pill" [class.status-pill--warning]="d.statut === 'nouvelle'" [class.status-pill--info]="d.statut === 'en_cours'" [class.status-pill--success]="d.statut === 'traitee'">{{ libelleStatutDemande(d.statut) }}</span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+</div>

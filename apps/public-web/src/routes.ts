@@ -20,6 +20,10 @@ export const ROUTES = {
   gestionLocative: '/gestion-locative',
   construction: '/construction',
   demarches: '/demarches-administratives',
+  /** Page des coopératives d'habitat : réalisations, terrains proposés et demande de partenariat. */
+  cooperative: '/cooperative-habitat',
+  cooperativeTerrain: (slug: string) => `/cooperative-habitat/terrains/${slug}`,
+  cooperativeRealisation: (slug: string) => `/cooperative-habitat/realisations/${slug}`,
   realisations: '/realisations',
   projetsAVenir: '/projets-a-venir',
   /** Fiche d'une réalisation ou d'un projet à venir, sous sa liste d'origine. */

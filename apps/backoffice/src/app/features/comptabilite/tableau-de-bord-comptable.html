@@ -49,41 +49,99 @@
     <section class="page-section etat" [class.is-chargement]="lecture()">
       @switch (vue()) {
         @case ('accueil') {
-          <dl class="resume-analytique">
-            <div class="resume-analytique__resultat" [class.is-perte]="d.accueil.resultat < 0">
-              <dt>{{ d.accueil.resultat < 0 ? 'Perte' : 'Ce que MTM a gagné' }}</dt>
-              <dd>{{ f(d.accueil.resultat) }}</dd>
-              @if (marge() !== null) {
-                <small>{{ marge() }} % du chiffre d’affaires</small>
+          <div class="tuiles">
+            @for (t of tuiles(); track t.cle) {
+              <article class="tuile" [class]="'tuile tuile--' + t.ton">
+                <div class="tuile__texte">
+                  <p class="tuile__titre">{{ t.titre }}</p>
+                  <strong class="tuile__valeur">{{ t.valeur }}</strong>
+                  <small class="tuile__note">{{ t.note }}</small>
+                </div>
+                <div echarts [options]="t.courbe" class="tuile__courbe" aria-hidden="true"></div>
+              </article>
+            }
+          </div>
+
+          <div class="grille-graphiques">
+            <section class="carte-graphique carte-graphique--large">
+              <h2 class="etat__titre">Produits, charges et résultat, mois par mois</h2>
+              @if (graphique(); as options) {
+                <div
+                  echarts
+                  [options]="options"
+                  class="graphique-compta"
+                  role="img"
+                  aria-label="Produits, charges et résultat cumulé par mois"
+                ></div>
+              } @else {
+                <p class="etat-vide">Aucune écriture validée sur l’exercice.</p>
               }
-              @if (d.accueil.precedent; as pr) {
-                <small>Exercice {{ pr.code }} entier : {{ f(pr.resultat) }}</small>
+            </section>
+            <section class="carte-graphique">
+              <h2 class="etat__titre">Où va l’argent</h2>
+              @if (graphiqueCharges(); as options) {
+                <div
+                  echarts
+                  [options]="options"
+                  class="graphique-compta graphique-compta--anneau"
+                  role="img"
+                  aria-label="Répartition des charges par famille"
+                ></div>
+              } @else {
+                <p class="etat-vide">Aucune charge validée sur l’exercice.</p>
               }
-            </div>
-            <div>
-              <dt>Chiffre d’affaires</dt>
-              <dd>{{ f(d.accueil.chiffreAffaires) }}</dd>
-              @if (d.accueil.precedent; as pr) {
-                <small>Exercice {{ pr.code }} entier : {{ f(pr.chiffreAffaires) }}</small>
+            </section>
+          </div>
+
+          <div class="grille-graphiques grille-graphiques--trois">
+            <section class="carte-graphique">
+              <h2 class="etat__titre">Du chiffre d’affaires au résultat</h2>
+              @if (graphiqueCascade(); as options) {
+                <div
+                  echarts
+                  [options]="options"
+                  class="graphique-compta graphique-compta--court"
+                  role="img"
+                  aria-label="Produits, charges et résultat de l’exercice"
+                ></div>
+              } @else {
+                <p class="etat-vide">Rien à montrer pour l’instant.</p>
               }
-            </div>
-            <div>
-              <dt>Argent disponible (banques et caisses)</dt>
-              <dd>{{ f(d.accueil.tresorerie) }}</dd>
-            </div>
-          </dl>
-          <h2 class="etat__titre">Produits, charges et résultat, mois par mois</h2>
-          @if (graphique(); as options) {
-            <div
-              echarts
-              [options]="options"
-              class="graphique-compta"
-              role="img"
-              aria-label="Produits, charges et résultat cumulé par mois"
-            ></div>
-          } @else {
-            <p class="etat-vide">Aucune écriture validée sur l’exercice.</p>
-          }
+            </section>
+            <section class="carte-graphique">
+              <h2 class="etat__titre">Argent disponible</h2>
+              @if (graphiqueTresorerie(); as options) {
+                <div
+                  echarts
+                  [options]="options"
+                  class="graphique-compta graphique-compta--court"
+                  role="img"
+                  aria-label="Argent disponible à la fin de chaque mois"
+                ></div>
+              } @else {
+                <p class="etat-vide">Aucun mouvement de banque ou de caisse validé.</p>
+              }
+            </section>
+            <section class="carte-graphique">
+              <h2 class="etat__titre">Dernières pièces validées</h2>
+              @if (d.accueil.dernieresPieces.length > 0) {
+                <ul class="dernieres">
+                  @for (pc of d.accueil.dernieresPieces; track pc.id) {
+                    <li>
+                      <span class="dernieres__date">{{ pc.date | date: 'dd/MM' }}</span>
+                      <span class="dernieres__libelle" [title]="pc.libelle">{{ pc.libelle }}</span>
+                      <strong class="dernieres__montant">{{ f(pc.montant) }}</strong>
+                    </li>
+                  }
+                </ul>
+                <a class="lien-suite" routerLink="/comptabilite/pieces"
+                  >Voir toutes les pièces<svg lucideChevronRight aria-hidden="true"></svg
+                ></a>
+              } @else {
+                <p class="etat-vide">Aucune pièce validée pour l’instant.</p>
+              }
+            </section>
+          </div>
           @if (d.accueil.parActivite.length > 0) {
             <h2 class="etat__titre">Ce que rapporte chaque activité</h2>
             @if (graphiqueActivites(); as options) {

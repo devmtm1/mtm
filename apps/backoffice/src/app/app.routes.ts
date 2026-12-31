@@ -291,6 +291,18 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'content/cooperatives',
+        pathMatch: 'full',
+        redirectTo: 'content/cooperatives/terrains',
+      },
+      {
+        path: 'content/cooperatives/:onglet',
+        title: 'Coopératives d’habitat',
+        canActivate: [permissionsGuard(['content:consulter'])],
+        loadComponent: () =>
+          import('./features/content/cooperatives/cooperatives').then((m) => m.Cooperatives),
+      },
+      {
         path: 'content/actualites',
         title: 'Actualités et conseils',
         canActivate: [permissionsGuard(['content:consulter'])],

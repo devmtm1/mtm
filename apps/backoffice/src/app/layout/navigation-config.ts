@@ -274,6 +274,7 @@ export const NAVIGATION_SECTIONS: NavSection[] = [
         children: [
           { label: 'Contenus du site', route: '/content', permission: 'content:consulter', exact: true },
           { label: 'Réalisations & projets', route: '/content/showcase', permission: 'content:consulter' },
+          { label: 'Coopératives d’habitat', route: '/content/cooperatives', permission: 'content:consulter' },
           { label: 'Actualités et conseils', route: '/content/actualites', permission: 'content:consulter' },
           { label: 'Publicités du bandeau', route: '/content/promotions', permission: 'content:consulter' },
           { label: 'Pôles et services', route: '/content/poles', permission: 'content:consulter' },

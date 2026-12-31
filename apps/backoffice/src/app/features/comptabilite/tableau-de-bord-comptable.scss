@@ -166,3 +166,155 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* ----- Tuiles de chiffres : une teinte par sujet, la forme de l'année en petit ----- */
+
+.tuiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tuile {
+  --teinte: var(--mtm-primary);
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 14px 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--teinte) 22%, var(--mtm-surface));
+  border-radius: var(--mtm-radius-lg);
+  background: color-mix(in srgb, var(--teinte) 7%, var(--mtm-surface));
+}
+
+.tuile--bleu {
+  --teinte: var(--mtm-primary);
+}
+
+.tuile--rouge {
+  --teinte: var(--mtm-error);
+}
+
+.tuile--vert {
+  --teinte: var(--mtm-success);
+}
+
+.tuile--ciel {
+  --teinte: var(--mtm-primary-medium);
+}
+
+.tuile__texte {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tuile__titre {
+  margin: 0;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-sm);
+  font-weight: 600;
+}
+
+.tuile__valeur {
+  color: var(--teinte);
+  font-size: var(--mtm-fs-xl);
+  line-height: 1.15;
+}
+
+.tuile__note {
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-xs);
+}
+
+.tuile__courbe {
+  flex: 0 0 38%;
+  height: 56px;
+}
+
+/* ----- Cartes de graphiques ----- */
+
+.grille-graphiques {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.grille-graphiques--trois {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.carte-graphique {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-lg);
+  background: var(--mtm-surface);
+
+  .etat__titre {
+    margin-top: 0;
+  }
+}
+
+.graphique-compta--anneau {
+  height: 260px;
+}
+
+.graphique-compta--court {
+  height: 240px;
+}
+
+.dernieres {
+  display: grid;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--mtm-border);
+    font-size: var(--mtm-fs-sm);
+  }
+}
+
+.dernieres__date {
+  color: var(--mtm-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dernieres__libelle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dernieres__montant {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 1200px) {
+  .tuiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grille-graphiques--trois {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .tuiles,
+  .grille-graphiques,
+  .grille-graphiques--trois {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

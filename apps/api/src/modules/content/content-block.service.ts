@@ -27,6 +27,12 @@ type ContentEditor = { id: string; roles: string[]; permissions: string[] };
  * ce sont des contenus visibles de tous les visiteurs, et la section 24 du
  * cahier des charges exige la traçabilité de l'action « publier ».
  */
+/**
+ * Réglages internes rangés parmi les contenus pour être modifiables dans le back-office (ex. l'adresse qui reçoit les
+ * demandes des coopératives) : jamais servis au site public, où un robot les récolterait.
+ */
+export const CLES_INTERNES = { key: { endsWith: '.notification.email' } };
+
 @Injectable()
 export class ContentBlockService {
   constructor(
@@ -37,7 +43,7 @@ export class ContentBlockService {
 
   async findAll() {
     return this.prisma.contentBlock.findMany({
-      where: { isActive: true },
+      where: { isActive: true, NOT: CLES_INTERNES },
       select: this.publicSelect,
       orderBy: [{ type: 'asc' }, { ordre: 'asc' }],
     });
@@ -61,17 +67,19 @@ export class ContentBlockService {
   }
 
   async findByKey(key: string) {
-    const block = await this.prisma.contentBlock.findUnique({
-      where: { key, isActive: true },
-      select: this.publicSelect,
-    });
+    const block = key.endsWith('.notification.email')
+      ? null
+      : await this.prisma.contentBlock.findUnique({
+          where: { key, isActive: true },
+          select: this.publicSelect,
+        });
     if (!block) throw new NotFoundException('Bloc de contenu introuvable');
     return block;
   }
 
   async findByType(type: string) {
     return this.prisma.contentBlock.findMany({
-      where: { type, isActive: true },
+      where: { type, isActive: true, NOT: CLES_INTERNES },
       select: this.publicSelect,
       orderBy: { ordre: 'asc' },
     });

@@ -10,6 +10,10 @@
 
 .onglets {
   @include onglets.barre-onglets('button', '.is-actif');
+
+  /* Pas de défilement horizontal : quand les onglets ne tiennent pas sur une ligne, ils passent à la suivante. */
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .onglet-classe {
@@ -51,6 +55,19 @@
 
 .table-defilante {
   overflow-x: auto;
+
+  /* La zone tactile invisible des boutons dépasse de deux pixels : elle faisait apparaître une barre de défilement. */
+  ::ng-deep .mat-mdc-button-touch-target {
+    display: none;
+  }
+}
+
+/* Sur un écran d'ordinateur, aucune barre de défilement horizontale : les tableaux sont dimensionnés pour tenir,
+   et les quelques pixels de marge des boutons ne doivent pas en faire apparaître une. En dessous, la barre reste. */
+@media (min-width: 1200px) {
+  .table-defilante {
+    overflow-x: clip;
+  }
 }
 
 .bouton-danger.mat-mdc-outlined-button:not(:disabled) {

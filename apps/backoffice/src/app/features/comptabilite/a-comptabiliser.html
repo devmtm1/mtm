@@ -356,143 +356,137 @@
             <a routerLink="/comptabilite/parametres">Paramètres comptables › Rattachements</a>. Ici,
             ce que les opérations ne disent pas : le compte d’une avance, d’une remise de fonds,
             d’un remboursement, des honoraires de gestion et de leur TVA, des cautions. Les
-            propriétaires et les locataires passent sur le compte collectif de leur type. Sans
-            journal choisi, la pièce va dans le journal de la caisse ou de la banque.
+            propriétaires et les locataires passent sur le compte collectif de leur type.
           </p>
-          <div class="table-defilante">
-            <table class="data-table data-table--douce table-etat table-regles">
-              <thead>
-                <tr>
-                  <th scope="col">Règle</th>
-                  <th scope="col">Journal</th>
-                  <th scope="col">Compte</th>
-                  <th scope="col">Tiers</th>
-                  <th scope="col">Section</th>
-                  @if (peutRegler) {
-                    <th scope="col" class="col-actions"><span class="sr-only">Actions</span></th>
-                  }
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of regles(); track r.code) {
-                  <tr [formGroup]="form(r.code)" [class.is-incomplete]="r.incomplete">
-                    <td>
-                      <strong>{{ r.intitule }}</strong>
-                      @if (r.incomplete) {
-                        <span class="status-pill status-pill--warning">Compte à régler</span>
-                      }
-                      <span class="message-evenement">{{ r.aide }}</span>
-                    </td>
-                    <td>
-                      <mat-form-field
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                        class="champ-regle"
-                      >
-                        <mat-select
-                          formControlName="journalId"
-                          placeholder="Journal de la trésorerie"
-                          aria-label="Journal"
-                        >
-                          <mat-option [value]="null">Journal de la trésorerie</mat-option>
-                          @for (j of journaux(); track j.id) {
-                            <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
-                          }
-                        </mat-select>
-                      </mat-form-field>
-                    </td>
-                    <td>
-                      <mat-form-field
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                        class="champ-regle champ-regle--court"
-                      >
-                        <input
-                          matInput
-                          formControlName="compteNumero"
-                          [placeholder]="r.contrepartie ? 'À régler' : 'Facultatif'"
-                          aria-label="Compte"
-                          autocomplete="off"
-                        />
-                      </mat-form-field>
-                      @if (r.compte) {
-                        <span class="message-evenement">{{ r.compte.intitule }}</span>
-                      }
-                      @if (r.avecTaxe) {
-                        <mat-form-field
-                          appearance="outline"
-                          subscriptSizing="dynamic"
-                          class="champ-regle champ-regle--taxe"
-                        >
-                          <mat-select formControlName="taxeCode" aria-label="TVA">
-                            <mat-option [value]="null">Sans TVA</mat-option>
-                            @for (t of taxes(); track t.id) {
-                              <mat-option [value]="t.code"
-                                >{{ t.code }} · {{ t.taux }} %</mat-option
-                              >
-                            }
-                          </mat-select>
-                        </mat-form-field>
-                      }
-                      @if (r.avecDepuis) {
-                        <label class="champ-depuis">
-                          <span>Loyers appelés à partir de l’échéance du</span>
-                          <input type="date" formControlName="depuis" aria-label="Date de départ de l’appel" />
-                        </label>
-                      }
-                    </td>
-                    <td>
-                      <mat-form-field
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                        class="champ-regle champ-regle--court"
-                      >
-                        <input
-                          matInput
-                          formControlName="tiersCode"
-                          placeholder="—"
-                          aria-label="Tiers"
-                          autocomplete="off"
-                        />
-                      </mat-form-field>
-                    </td>
-                    <td>
-                      <mat-form-field
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                        class="champ-regle champ-regle--court"
-                      >
-                        <mat-select
-                          formControlName="sectionCode"
-                          placeholder="—"
-                          aria-label="Section"
-                        >
-                          <mat-option [value]="null">—</mat-option>
-                          @for (s of sections(); track s.id) {
-                            <mat-option [value]="s.code"
-                              >{{ s.code }} · {{ s.intitule }}</mat-option
-                            >
-                          }
-                        </mat-select>
-                      </mat-form-field>
-                    </td>
-                    @if (peutRegler) {
-                      <td class="col-actions">
-                        <button
-                          mat-stroked-button
-                          type="button"
-                          [disabled]="form(r.code).pristine || occupe()"
-                          (click)="enregistrerRegle(r)"
-                        >
-                          Enregistrer
-                        </button>
-                      </td>
-                    }
-                  </tr>
-                }
-              </tbody>
-            </table>
+
+          <div class="regles-entete" [class.is-ok]="reglesIncompletes() === 0">
+            @if (reglesIncompletes() > 0) {
+              <p class="regles-entete__texte">
+                <svg lucideCircleAlert aria-hidden="true"></svg>
+                <span>
+                  <strong
+                    >{{ reglesIncompletes() }} règle{{ reglesIncompletes() > 1 ? 's attendent' : ' attend' }}
+                    un compte.</strong
+                  >
+                  Elles sont en haut de la liste.
+                </span>
+              </p>
+              <label class="case">
+                <input type="checkbox" [checked]="seulementARegler()" (change)="seulementARegler.set(!seulementARegler())" />
+                À régler seulement
+              </label>
+            } @else {
+              <p class="regles-entete__texte">
+                <svg lucideCircleCheck aria-hidden="true"></svg>
+                <span><strong>Toutes les règles ont leur compte.</strong></span>
+              </p>
+            }
           </div>
+
+          <ul class="liste-regles">
+            @for (r of reglesAffichees(); track r.code) {
+              <li class="regle" [formGroup]="form(r.code)" [class.is-incomplete]="r.incomplete">
+                <div class="regle__texte">
+                  <strong>{{ r.intitule }}</strong>
+                  @if (r.incomplete) {
+                    <span class="status-pill status-pill--warning">Compte à régler</span>
+                  }
+                  <span class="message-evenement">{{ r.aide }}</span>
+                </div>
+
+                <div class="regle__compte">
+                  <mat-form-field
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                    class="champ-regle champ-regle--court"
+                  >
+                    <input
+                      matInput
+                      formControlName="compteNumero"
+                      [placeholder]="r.contrepartie ? 'N° de compte' : 'N° de compte (facultatif)'"
+                      aria-label="Compte"
+                      autocomplete="off"
+                    />
+                  </mat-form-field>
+                  @if (r.compte) {
+                    <span class="message-evenement">{{ r.compte.intitule }}</span>
+                  }
+                  @if (r.avecTaxe) {
+                    <mat-form-field
+                      appearance="outline"
+                      subscriptSizing="dynamic"
+                      class="champ-regle champ-regle--taxe"
+                    >
+                      <mat-select formControlName="taxeCode" aria-label="TVA">
+                        <mat-option [value]="null">Sans TVA</mat-option>
+                        @for (t of taxes(); track t.id) {
+                          <mat-option [value]="t.code">{{ t.code }} · {{ t.taux }} %</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  }
+                  @if (r.avecDepuis) {
+                    <label class="champ-depuis">
+                      <span>Loyers appelés à partir de l’échéance du</span>
+                      <input type="date" formControlName="depuis" aria-label="Date de départ de l’appel" />
+                    </label>
+                  }
+                </div>
+
+                <div class="regle__actions">
+                  @if (peutRegler && form(r.code).dirty) {
+                    <button
+                      mat-flat-button
+                      color="primary"
+                      type="button"
+                      [disabled]="occupe()"
+                      (click)="enregistrerRegle(r)"
+                    >
+                      Enregistrer
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="lien-options"
+                    [attr.aria-expanded]="optionsOuvertes(r)"
+                    (click)="basculerOptions(r.code)"
+                  >
+                    {{ optionsOuvertes(r) ? 'Masquer les options' : 'Options' }}
+                    <svg lucideChevronDown [class.is-ouvert]="optionsOuvertes(r)" aria-hidden="true"></svg>
+                  </button>
+                </div>
+
+                @if (optionsOuvertes(r)) {
+                  <div class="regle__options">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="champ-regle">
+                      <mat-label>Journal</mat-label>
+                      <mat-select formControlName="journalId" aria-label="Journal">
+                        <mat-option [value]="null">Automatique (celui de la caisse ou banque)</mat-option>
+                        @for (j of journaux(); track j.id) {
+                          <mat-option [value]="j.id">{{ j.code }} · {{ j.intitule }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="champ-regle">
+                      <mat-label>Tiers</mat-label>
+                      <input matInput formControlName="tiersCode" aria-label="Tiers" autocomplete="off" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="champ-regle">
+                      <mat-label>Section</mat-label>
+                      <mat-select formControlName="sectionCode" aria-label="Section">
+                        <mat-option [value]="null">Aucune</mat-option>
+                        @for (s of sections(); track s.id) {
+                          <mat-option [value]="s.code">{{ s.code }} · {{ s.intitule }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                }
+              </li>
+            } @empty {
+              <li class="etat-vide">Aucune règle à afficher.</li>
+            }
+          </ul>
         </section>
       }
     }

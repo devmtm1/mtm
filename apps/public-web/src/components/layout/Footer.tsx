@@ -11,6 +11,7 @@ const SERVICE_LINKS = [
   { to: ROUTES.services, label: 'Tous nos services' },
   { to: ROUTES.catalog, label: 'Terrains et villas' },
   { to: ROUTES.lotissements, label: 'Lotissements' },
+  { to: ROUTES.cooperative, label: 'Coopératives d’habitat' },
   { to: ROUTES.locations, label: 'Locations disponibles' },
   { to: ROUTES.gestionLocative, label: 'Gestion locative' },
   { to: ROUTES.construction, label: 'Construction' },

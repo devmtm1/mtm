@@ -42,16 +42,26 @@ describe('ContentBlockService public contract', () => {
     );
   });
 
-  it('ne retourne que les contenus actifs et les champs publics', async () => {
+  it('ne retourne que les contenus actifs et les champs publics, sans les réglages internes', async () => {
     prismaMock.contentBlock.findMany.mockResolvedValue([]);
 
     await service.findAll();
 
     expect(prismaMock.contentBlock.findMany).toHaveBeenCalledWith({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        NOT: { key: { endsWith: '.notification.email' } },
+      },
       select: { key: true, title: true, content: true, type: true },
       orderBy: [{ type: 'asc' }, { ordre: 'asc' }],
     });
+  });
+
+  it('ne sert jamais l’adresse de notification au site public', async () => {
+    await expect(
+      service.findByKey('cooperative.notification.email'),
+    ).rejects.toThrow(NotFoundException);
+    expect(prismaMock.contentBlock.findUnique).not.toHaveBeenCalled();
   });
 
   it('exclut un contenu désactivé lors de la recherche par clé', async () => {

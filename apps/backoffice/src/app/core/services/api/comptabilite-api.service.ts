@@ -1236,6 +1236,12 @@ export interface TableauDeBordComptable {
     tresorerie: number;
     precedent: { code: string; resultat: number; chiffreAffaires: number } | null;
     mensuel: ({ periode: string } & ResultatAnalytique)[];
+    /** Les charges de l'exercice par famille de comptes (deux chiffres), de la plus lourde à la plus légère. */
+    chargesParCategorie: { code: string; intitule: string; montant: number }[];
+    /** L'argent disponible à la fin de chaque mois de l'exercice. */
+    tresorerieMensuelle: { periode: string; solde: number }[];
+    /** Les cinq dernières pièces validées. */
+    dernieresPieces: { id: string; date: string; journal: string; numero: number | null; libelle: string; montant: number }[];
     parActivite: { code: string; intitule: string; resultat: number }[];
   };
   aVerifier: {

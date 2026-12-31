@@ -44,6 +44,7 @@ import { FinancesModule } from './modules/finances/finances.module';
 import { ExportsModule } from './modules/exports/exports.module';
 import { PilotageModule } from './modules/pilotage/pilotage.module';
 import { NavigationModule } from './modules/navigation/navigation.module';
+import { CooperativeModule } from './modules/cooperative/cooperative.module';
 
 @Module({
   imports: [
@@ -96,6 +97,7 @@ import { NavigationModule } from './modules/navigation/navigation.module';
     PilotageModule,
     ExportsModule,
     NavigationModule,
+    CooperativeModule,
     GedModule,
     CronModule,
     HealthModule,
