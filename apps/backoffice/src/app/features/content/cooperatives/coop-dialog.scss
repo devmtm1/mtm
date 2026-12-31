@@ -1,0 +1,153 @@
+.dialog-content {
+  display: grid;
+  gap: 10px;
+  min-width: min(560px, calc(100vw - 96px));
+}
+
+.dialog-intro {
+  margin: 0 0 4px;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-md);
+  line-height: 1.5;
+}
+
+.two-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.full-width {
+  width: 100%;
+}
+
+.order-field {
+  max-width: 280px;
+}
+
+// Galerie de photos d'une fiche.
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--mtm-border);
+  border-radius: var(--mtm-radius-md);
+  background: var(--mtm-card-bg);
+
+  &.is-couverture {
+    border-color: var(--mtm-primary);
+    box-shadow: 0 0 0 1px var(--mtm-primary);
+  }
+
+  &.is-busy {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--mtm-radius-sm, 6px);
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  &__badge {
+    font-size: var(--mtm-fs-xs);
+    font-weight: 700;
+    color: var(--mtm-primary);
+  }
+
+  &__spacer {
+    flex: 1;
+  }
+
+  input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--mtm-border);
+    border-radius: var(--mtm-radius-sm, 6px);
+    font: inherit;
+    font-size: var(--mtm-fs-sm);
+  }
+}
+
+.upload-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px dashed var(--mtm-primary);
+  border-radius: var(--mtm-radius-md);
+  color: var(--mtm-primary);
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    display: none;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.logo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  img {
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--mtm-border);
+    border-radius: 50%;
+    object-fit: contain;
+    background: #fff;
+  }
+}
+
+// Fiche d'une demande.
+.demande {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+
+  dt {
+    color: var(--mtm-text-muted);
+    font-size: var(--mtm-fs-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    white-space: pre-line;
+  }
+}
+
+.hint {
+  margin: 0;
+  color: var(--mtm-text-muted);
+  font-size: var(--mtm-fs-sm);
+}

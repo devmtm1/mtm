@@ -5,6 +5,7 @@ export const PRIMARY_LINKS = [
   { to: ROUTES.home, label: 'Accueil' },
   { to: ROUTES.catalog, label: 'Nos biens' },
   { to: ROUTES.lotissements, label: 'Lotissements' },
+  { to: ROUTES.cooperative, label: 'Coopératives' },
   { to: ROUTES.locations, label: 'Locations' },
   { to: ROUTES.realisations, label: 'Nos réalisations' },
   { to: ROUTES.projetsAVenir, label: 'Projets à venir' },

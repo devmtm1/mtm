@@ -93,12 +93,14 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-mtm-border bg-mtm-surface/95 shadow-[0_1px_0_rgba(31,41,55,0.04)] backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <NavLink to={ROUTES.home} className="flex items-center gap-2" aria-label="MTM Immobilier, accueil">
+      {/* Un peu plus large que les pages dès 1280 px : le menu complet (avec « Coopératives ») tient sans écraser le logo. */}
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 xl:max-w-7xl">
+        <NavLink to={ROUTES.home} className="flex shrink-0 items-center gap-2" aria-label="MTM Immobilier, accueil">
           {/* Le symbole seul (le cube) : le logo rond complet, réduit à cette
               taille, rendait son texte illisible ; le nom est écrit à côté. */}
           <img src="/logomtm-mark.png" alt="" className="h-10 w-10 object-contain" />
-          <span className="whitespace-nowrap font-display text-lg font-bold">
+          {/* Entre 1024 et 1279 px, le cube seul : la place va au menu. */}
+          <span className="hidden whitespace-nowrap font-display text-lg font-bold xl:inline">
             <span className="text-mtm-accent">MTM</span> <span className="text-mtm-primary">Immobilier</span>
           </span>
         </NavLink>
@@ -120,6 +122,19 @@ export function Header() {
                 }
               >
                 <KeyRound className="hidden h-4 w-4 xl:block" aria-hidden="true" />
+                {link.label}
+              </NavLink>
+            ) : link.to === ROUTES.cooperative ? (
+              // Comme sur la maquette de la page : ouverte, l'entrée devient une pastille rouge.
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  `rounded-md px-2.5 py-1.5 text-sm font-bold transition-colors xl:px-3 ${
+                    isActive ? 'bg-mtm-accent text-white' : 'text-mtm-text hover:text-mtm-accent'
+                  }`
+                }
+              >
                 {link.label}
               </NavLink>
             ) : link.to === ROUTES.lotissements ? (

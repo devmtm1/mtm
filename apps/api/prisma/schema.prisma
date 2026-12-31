@@ -4529,3 +4529,136 @@ model RegleComptabilisation {
 
   @@map("compta_regles")
 }
+
+// ============================================================
+// Coopérative d'habitat : réalisations, terrains proposés aux
+// coopératives et demandes de partenariat (page publique
+// « Coopérative d'habitat », gérée dans Site web › Coopératives).
+// ============================================================
+
+/// Une réalisation menée avec une coopérative ou une organisation collective. Aucune référence fictive : la fiche
+/// n'apparaît sur le site qu'une fois publiée par une personne autorisée.
+model CooperativeProject {
+  id              String   @id @default(uuid())
+  /// Adresse lisible de la fiche publique (ex. « cooperative-soco-sim »).
+  slug            String   @unique
+  nom             String
+  annee           Int?
+  localisation    String?
+  nombreParcelles Int?
+  /// Superficie d'une parcelle, texte libre (ex. « 150 m² » ou « 150 à 300 m² »).
+  surfaceParcelle String?
+  /// La mission réalisée par MTM.
+  description     String?
+  /// realise | livre | en_cours
+  statut          String   @default("livre")
+  /// Logo de l'organisation (Cloudinary), si disponible.
+  logoKey         String?
+  ordre           Int      @default(0)
+  isActive        Boolean  @default(false)
+  createdById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  medias CooperativeMedia[]
+
+  @@index([isActive, ordre])
+  @@map("cooperative_projects")
+}
+
+/// Un site foncier proposé aux coopératives. Seuls les terrains sous Titre Foncier ou Bail y figurent (politique de
+/// commercialisation de MTM) ; prix et disponibilités se mettent à jour depuis le back-office.
+model CooperativeOffer {
+  id                 String   @id @default(uuid())
+  slug               String   @unique
+  nom                String
+  region             String
+  localisation       String?
+  /// Superficie d'une parcelle, en m².
+  superficieParcelle Int
+  /// Superficie totale disponible sur le site, en m², si connue.
+  superficieTotale   Int?
+  /// titre_foncier | bail
+  typeDocument       String
+  /// Prix indicatif d'une parcelle, en FCFA.
+  prixIndicatif      Decimal? @db.Decimal(15, 0)
+  nombreParcelles    Int?
+  /// Affichées seulement quand elles ont été validées par MTM.
+  modalitesPaiement  String?
+  description        String?
+  /// disponible | option | reserve | indisponible
+  statut             String   @default("disponible")
+  ordre              Int      @default(0)
+  isActive           Boolean  @default(false)
+  createdById        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  medias   CooperativeMedia[]
+  demandes CooperativeRequest[]
+  clics    CooperativeClic[]
+
+  @@index([isActive, ordre])
+  @@map("cooperative_offers")
+}
+
+/// Une photo d'une réalisation ou d'un terrain. La première (ordre le plus petit) sert de couverture.
+model CooperativeMedia {
+  id           String              @id @default(uuid())
+  projectId    String?
+  project      CooperativeProject? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  offerId      String?
+  offer        CooperativeOffer?   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  storageKey   String
+  resourceType String              @default("image")
+  legende      String?
+  ordre        Int                 @default(0)
+  createdAt    DateTime            @default(now())
+
+  @@index([projectId])
+  @@index([offerId])
+  @@map("cooperative_medias")
+}
+
+/// Une demande de partenariat déposée depuis la page publique (formulaire général ou fiche d'un terrain).
+model CooperativeRequest {
+  id                  String            @id @default(uuid())
+  nomCooperative      String
+  nomRepresentant     String
+  fonction            String
+  telephone           String
+  email               String
+  region              String?
+  nombreMembres       Int?
+  nombreParcelles     Int?
+  superficieSouhaitee String?
+  /// Budget prévu par membre, en FCFA.
+  budgetParMembre     Decimal?          @db.Decimal(15, 0)
+  /// titre_foncier | bail | indifferent
+  typeTitre           String?
+  delai               String?
+  informations        String?
+  consentementLe      DateTime
+  /// nouvelle | en_cours | traitee | sans_suite
+  statut              String            @default("nouvelle")
+  noteInterne         String?
+  offerId             String?
+  offer               CooperativeOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([statut, createdAt])
+  @@index([offerId])
+  @@map("cooperative_requests")
+}
+
+/// Un clic sur un bouton WhatsApp de la page Coopérative (mesure des conversions, anonyme : ni cookie ni adresse).
+model CooperativeClic {
+  id        String            @id @default(uuid())
+  offerId   String?
+  offer     CooperativeOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  createdAt DateTime          @default(now())
+
+  @@index([createdAt])
+  @@map("cooperative_clics")
+}

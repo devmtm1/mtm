@@ -54,6 +54,18 @@ const LAZY_ROUTES: { path: string; Page: ComponentType }[] = [
     Page: lazyPage(() => import('./pages/DemarchesPage').then((m) => m.DemarchesPage)),
   },
   {
+    path: ROUTES.cooperative,
+    Page: lazyPage(() => import('./pages/CooperativePage').then((m) => m.CooperativePage)),
+  },
+  {
+    path: ROUTES.cooperativeTerrain(':slug'),
+    Page: lazyPage(() => import('./pages/CooperativeTerrainPage').then((m) => m.CooperativeTerrainPage)),
+  },
+  {
+    path: ROUTES.cooperativeRealisation(':slug'),
+    Page: lazyPage(() => import('./pages/CooperativeRealisationPage').then((m) => m.CooperativeRealisationPage)),
+  },
+  {
     path: ROUTES.realisations,
     Page: lazyPage(() => import('./pages/RealisationsPage').then((m) => m.RealisationsPage)),
   },

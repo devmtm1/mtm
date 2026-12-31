@@ -15,6 +15,7 @@ import {
   Sparkles,
   Hammer,
   UserRound,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { ROUTES } from '../../routes';
@@ -31,6 +32,7 @@ const ICONS: Record<string, LucideIcon> = {
   [ROUTES.home]: Home,
   [ROUTES.catalog]: Building2,
   [ROUTES.lotissements]: LayoutGrid,
+  [ROUTES.cooperative]: UsersRound,
   [ROUTES.locations]: KeyRound,
   [ROUTES.realisations]: Sparkles,
   [ROUTES.projetsAVenir]: Hammer,
@@ -46,6 +48,7 @@ const MAIN_LINKS = [
   { to: ROUTES.home, label: 'Accueil' },
   { to: ROUTES.catalog, label: 'Nos biens à vendre' },
   { to: ROUTES.lotissements, label: 'Lotissements' },
+  { to: ROUTES.cooperative, label: 'Coopérative d’habitat' },
   { to: ROUTES.locations, label: 'Locations' },
   { to: ROUTES.realisations, label: 'Nos réalisations' },
   { to: ROUTES.projetsAVenir, label: 'Projets à venir' },
